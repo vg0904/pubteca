@@ -9,11 +9,11 @@ import { ESTADO_INICIAL, reducir, type Accion, type Estado } from '../src/app/es
 import { exportar } from '../src/app/exportar'
 import { agruparAvisos } from '../src/app/impreso/avisos'
 import { aGris, pixelesDestino, tamanosImpresos } from '../src/app/impreso/grises'
-import { ColaDeComposicion } from '../src/app/impreso/hilo'
+import { ColaDeComposicion, idDePedido } from '../src/app/impreso/hilo'
 import { cacheDeTrazos, pintarPagina, type Pincel } from '../src/app/impreso/lienzo'
 import { MotorImpreso, type PedidoComponer, type RespuestaImpreso } from '../src/app/impreso/motor'
 import { configDe, extrasDelImpreso, prepararImpreso } from '../src/app/impreso/preparar'
-import { versionNecesaria, type Proyecto } from '../src/app/modelo'
+import { versionNecesaria, type Bloque, type Capitulo, type Imagen, type Proyecto } from '../src/app/modelo'
 import { CONFIG_IMPRESO_POR_DEFECTO } from '../src/core/impreso/config'
 import { familia } from '../src/core/impreso/familias'
 import { componerImpreso } from '../src/core/impreso/plan'
@@ -187,6 +187,38 @@ describe('el motor del impreso (lo que corre en su hilo)', () => {
     // La misma composicion, el mismo objeto: no se recompuso.
     const otra = m.atender(pedido)
     expect(otra.tipo === 'componer' && otra.impreso).toBe(r.impreso)
+  })
+
+  it('volver a la pantalla tras borrar una imagen compone el libro sin ella, no la composicion de antes', () => {
+    // El motor vive lo que vive el hilo, y cada vez que se abre una pantalla
+    // (Libro impreso, Cubierta) pide de nuevo. Con un contador por pantalla,
+    // el primer pedido al volver repetia el 1 y el motor devolvia la
+    // composicion vieja: la imagen borrada seguia dentro, y en el PDF salia
+    // como un recuadro gris.
+    const img: Imagen = { id: 'img-faro', nombreOriginal: 'faro.png', tipo: 'png', bytes: 10, ancho: 1800, alto: 1200 }
+    const cap = p.capitulos[0] as Capitulo
+    const faro: Bloque = { id: 'b-faro', tipo: 'ilustracion', imagenId: img.id, alt: 'El faro', decorativa: false }
+    const conFaro: Proyecto = { ...p, capitulos: [{ ...cap, bloques: [...cap.bloques, faro] }, ...p.capitulos.slice(1)] }
+    const m = new MotorImpreso()
+    const abrirPantalla = (e: Estado): { pedido: PedidoComponer; claves: string[] } => {
+      const x = prepararImpreso(e.proyecto as Proyecto, e.imagenes, 2026)
+      const pedidoX: PedidoComponer = { ...pedido, id: idDePedido(), contenido: x.contenido, config: x.config, imagenes: x.imagenes }
+      const r = m.atender(pedidoX)
+      if (r.tipo !== 'componer') throw new Error(r.tipo === 'error' ? r.error : r.tipo)
+      return { pedido: pedidoX, claves: [...tamanosImpresos(r.impreso.paginas).keys()] }
+    }
+
+    let e = reducir(ESTADO_INICIAL, { tipo: 'abrir', proyecto: conFaro, imagenes: [img] })
+    const antes = abrirPantalla(e)
+    expect(antes.claves).toEqual(['cap01-01'])
+    e = reducir(e, { tipo: 'borrarBloque', donde: { tipo: 'capitulo', id: cap.id }, bloque: 'b-faro' })
+    const despues = abrirPantalla(e)
+    expect(despues.pedido.id).not.toBe(antes.pedido.id)
+    expect(despues.claves).toEqual([])
+    // El PDF sale sin imagen ninguna: ni la borrada ni un recuadro en su sitio.
+    const pdf = m.atender({ tipo: 'pdf', componer: despues.pedido, pixeles: {}, titulo: 'T', autor: 'A', fecha: Date.UTC(2026, 10, 11) })
+    if (pdf.tipo !== 'pdf') throw new Error(pdf.tipo === 'error' ? pdf.error : pdf.tipo)
+    expect(new TextDecoder('latin1').decode(pdf.pdf)).not.toContain('/Subtype /Image')
   })
 
   it('un error vuelve como error, con su id, y no rompe el hilo', () => {

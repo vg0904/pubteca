@@ -16,6 +16,20 @@ let hilo: Worker | null | undefined
 let enLaPagina: MotorImpreso | null = null
 const esperando: ((r: RespuestaImpreso) => void)[] = []
 const pedidos: PedidoImpreso[] = []
+let ultimoId = 0
+
+/**
+ * El numero de un pedido de composicion: uno para toda la pagina, nunca uno
+ * por pantalla. El motor vive lo que vive el hilo y reconoce su ultima
+ * composicion por este numero, asi que dos pedidos distintos no pueden llevar
+ * el mismo. Con un contador en cada pantalla, que empezaba en 0 al abrirla,
+ * volver a «Libro impreso» (o pasar por «Cubierta») repetia un numero ya
+ * visto y el motor devolvia aquella composicion vieja: con una imagen ya
+ * borrada dentro, que en el PDF salia como un recuadro gris.
+ */
+export function idDePedido(): number {
+  return ++ultimoId
+}
 
 async function aqui(p: PedidoImpreso): Promise<RespuestaImpreso> {
   if (!enLaPagina) {
