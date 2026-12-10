@@ -31,7 +31,7 @@ import type { Estado } from '../estado'
 import { motivoIsbn } from '../isbn'
 import { conPpi } from '../../core/png'
 import { bytesDeFamilia } from '../impreso/fuentes'
-import { ColaDeComposicion } from '../impreso/hilo'
+import { ColaDeComposicion, idDePedido } from '../impreso/hilo'
 import { configDe, prepararImpreso } from '../impreso/preparar'
 import type { AvisoCubierta } from '../../core/impreso/cubierta'
 import type { Proyecto } from '../modelo'
@@ -380,7 +380,6 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
   const [anio] = useState(() => new Date().getFullYear())
   const preparado = useMemo(() => prepararImpreso(p, estado.imagenes, anio), [p, estado.imagenes, anio])
   const cola = useMemo(() => new ColaDeComposicion(), [])
-  const siguiente = useRef(0)
   const [paginas, setPaginas] = useState<{ para: unknown; n: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -389,7 +388,7 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
       void (async () => {
         try {
           const caras = await bytesDeFamilia(preparado.config.fuente)
-          const r = await cola.componer({ tipo: 'componer', id: ++siguiente.current, contenido: preparado.contenido, config: preparado.config, imagenes: preparado.imagenes, fuente: { id: preparado.config.fuente, caras } })
+          const r = await cola.componer({ tipo: 'componer', id: idDePedido(), contenido: preparado.contenido, config: preparado.config, imagenes: preparado.imagenes, fuente: { id: preparado.config.fuente, caras } })
           if (!vivo || !r) return
           if (r.tipo === 'componer') setPaginas({ para: preparado.contenido, n: r.impreso.paginas.length })
           else if (r.tipo === 'error') setError(t.error(r.error))

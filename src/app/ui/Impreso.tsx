@@ -23,7 +23,7 @@ import { motivoIsbn } from '../isbn'
 import { agruparAvisos, type GrupoImpreso } from '../impreso/avisos'
 import { bytesDeFamilia, fuentesDeFamilia } from '../impreso/fuentes'
 import { imagenEnGris, pixelesDestino, tamanosImpresos } from '../impreso/grises'
-import { ColaDeComposicion, pedirAlImpreso } from '../impreso/hilo'
+import { ColaDeComposicion, idDePedido, pedirAlImpreso } from '../impreso/hilo'
 import { cacheDeTrazos, pintarPagina, type ParaPintar } from '../impreso/lienzo'
 import type { PedidoComponer } from '../impreso/motor'
 import { configDe, extrasDelImpreso, prepararImpreso } from '../impreso/preparar'
@@ -346,6 +346,8 @@ function PlanDePaginas({ impreso, pintar }: { impreso: Impreso; pintar: ParaPint
 interface Compuesto {
   readonly pedido: PedidoComponer
   readonly impreso: Impreso
+  /** Clave -> id de imagen, de ESTA composicion: las claves van por posicion y cambian de imagen al borrar una. */
+  readonly idDeClave: ReadonlyMap<string, string>
 }
 
 export default function PantallaImpreso({ estado }: { estado: Estado }) {
@@ -363,7 +365,6 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
   const [anio] = useState(() => new Date().getFullYear())
   const preparado = useMemo(() => prepararImpreso(p, estado.imagenes, anio), [p, estado.imagenes, anio])
   const cola = useMemo(() => new ColaDeComposicion(), [])
-  const siguienteId = useRef(0)
   const [compuesto, setCompuesto] = useState<Compuesto | null>(null)
   const [error, setError] = useState<{ para: unknown; texto: string } | null>(null)
   useEffect(() => {
@@ -372,11 +373,11 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
       void (async () => {
         try {
           const caras = await bytesDeFamilia(preparado.config.fuente)
-          const pedido: PedidoComponer = { tipo: 'componer', id: ++siguienteId.current, contenido: preparado.contenido, config: preparado.config, imagenes: preparado.imagenes, fuente: { id: preparado.config.fuente, caras } }
+          const pedido: PedidoComponer = { tipo: 'componer', id: idDePedido(), contenido: preparado.contenido, config: preparado.config, imagenes: preparado.imagenes, fuente: { id: preparado.config.fuente, caras } }
           const r = await cola.componer(pedido)
           if (!vivo || !r) return
           if (r.tipo === 'componer') {
-            setCompuesto({ pedido, impreso: r.impreso })
+            setCompuesto({ pedido, impreso: r.impreso, idDeClave: preparado.idDeClave })
             setError(null)
           } else if (r.tipo === 'error') setError({ para: preparado, texto: t.error(r.error) })
         } catch {
@@ -404,34 +405,46 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
       vivo = false
     }
   }, [c.fuente])
+  // Por el id de la imagen, no por su clave: la clave va por posicion
+  // (`cap01-02`), y al borrar o deshacer una ilustracion pasa a ser otra
+  // imagen. Guardadas por clave, la vista previa seguia pintando la borrada.
   const [bitmaps, setBitmaps] = useState<ReadonlyMap<string, ImageBitmap>>(new Map())
   useEffect(() => {
-    if (!impreso || !repo || typeof createImageBitmap !== 'function') return undefined
+    if (!compuesto || !repo || typeof createImageBitmap !== 'function') return undefined
     let vivo = true
-    const faltan = [...tamanosImpresos(impreso.paginas).keys()].filter((k) => !bitmaps.has(k))
+    const usadas = [...tamanosImpresos(compuesto.impreso.paginas).keys()].flatMap((k) => compuesto.idDeClave.get(k) ?? [])
+    const faltan = [...new Set(usadas)].filter((id) => !bitmaps.has(id))
     if (faltan.length === 0) return undefined
     void (async () => {
       const nuevas = new Map(bitmaps)
-      for (const k of faltan) {
-        const id = preparado.idDeClave.get(k)
-        const blob = id ? repo.blob(id) : undefined
+      for (const id of faltan) {
+        const blob = repo.blob(id)
         if (!blob) continue
         try {
-          nuevas.set(k, await createImageBitmap(blob))
+          nuevas.set(id, await createImageBitmap(blob))
         } catch {
           // Sin decodificar se pinta un recuadro gris: la vista previa no se rompe por una imagen.
         }
       }
-      if (vivo) setBitmaps(nuevas)
+      // Solo si entro alguna: un mapa nuevo sin nada nuevo relanzaria este efecto sin fin.
+      if (vivo && nuevas.size > bitmaps.size) setBitmaps(nuevas)
     })()
     return () => {
       vivo = false
     }
-  }, [impreso, repo, preparado, bitmaps])
+  }, [compuesto, repo, bitmaps])
   const pintar = useMemo<ParaPintar | null>(() => {
     // La letra que se pinta tiene que ser la de la composicion que se ve.
     if (!fuentes || !compuesto || fuentes.id !== compuesto.pedido.fuente.id) return null
-    return { fuentes: fuentes.f, trazo: cacheDeTrazos(fuentes.f), imagen: (k) => bitmaps.get(k) ?? null }
+    const { idDeClave } = compuesto
+    return {
+      fuentes: fuentes.f,
+      trazo: cacheDeTrazos(fuentes.f),
+      imagen: (k) => {
+        const id = idDeClave.get(k)
+        return (id && bitmaps.get(id)) || null
+      },
+    }
   }, [fuentes, compuesto, bitmaps])
 
   // -- el PDF -----------------------------------------------------------------------
@@ -452,7 +465,7 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
       const pixeles: Record<string, ImagenGris> = {}
       const sin: string[] = []
       for (const [clave, tam] of tamanosImpresos(compuesto.impreso.paginas)) {
-        const id = preparado.idDeClave.get(clave)
+        const id = compuesto.idDeClave.get(clave)
         const img = id ? estado.imagenes.get(id) : undefined
         const blob = id ? repo.blob(id) : undefined
         try {
