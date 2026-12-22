@@ -437,6 +437,8 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .verso:focus { outline: none; background: color-mix(in srgb, var(--azul-fondo) 35%, transparent) !important; }
 .ayuda-bloque { font-size: 0.78rem; color: var(--suave); margin: 0.2rem 0 0; display: none; }
 .bloque-versos:focus-within .ayuda-bloque, .bloque-ilustracion:focus-within .ayuda-bloque { display: block; }
+/* La del audio y el video, siempre: dice en que tienda va y hasta donde suena. */
+.bloque-medio .ayuda-bloque { display: block; }
 
 /* La ilustracion ocupa su propia pagina: se ensena con las dos lineas. */
 .bloque-ilustracion, .apertura { margin: 1.2rem 0; font-family: var(--interfaz); font-size: 0.95rem; line-height: 1.45; }

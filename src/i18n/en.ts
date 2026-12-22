@@ -220,7 +220,7 @@ export const ui: Ui = {
     video: 'Video',
     audio: 'Audio',
     soloApple: 'Only in the Apple Books EPUB: Kindle does not take audio or video.',
-    acompana: 'The reader starts it, and it keeps playing as they turn the pages of this chapter. It stops shortly after they move on to the next one. If it is the narration or the music for the chapter, put it at the beginning.',
+    acompana: 'It keeps playing while this chapter is being read, and stops shortly after moving on to the next one. If it is the chapter’s narration or music, put it at the beginning.',
     sinDescripcion: 'No description',
     sinPoster: 'The video has no cover image (poster): Apple Books requires one.',
     menu: 'Audio or video options',
