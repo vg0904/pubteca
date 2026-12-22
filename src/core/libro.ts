@@ -7,11 +7,12 @@
  */
 import { CONFIG_DEFAULT, anio as calcularAnio, si, type Config } from './config'
 import { Imagenes, type Registro } from './imagenes'
+import { giradaPorExif } from './imagen-inspeccion'
 import { Medios } from './medios'
 import type { Diagnosticos } from './mensajes'
 import { nav, type EntradaIndice } from './nav'
 import { RE_SEPARADOR_TITULO, RE_TITULO, parsear, type Bloque } from './parser'
-import { paginaImagen, xhtml } from './plantillas'
+import { ilustracionSeguida, paginaImagen, xhtml } from './plantillas'
 import { buscarEn, type Archivo, type Proyecto } from './proyecto'
 import { secuencia, type ResolverMedio, type Tramo } from './secuencia'
 import { enLinea, esc, nombreSeguro, ordenarNatural, textoPlano, valorDigitos } from './texto'
@@ -31,6 +32,11 @@ export interface Pagina {
   readonly contenidoKindle?: string
   /** La pagina solo tenia audio o video: en Kindle no existe. */
   readonly soloApple?: boolean
+  /**
+   * En Apple Books esto va dentro de la pagina del audio que esta sonando, y
+   * esta pagina no existe. Ver `seccionConTitulo`.
+   */
+  readonly soloKindle?: boolean
 }
 
 export interface ResumenCapitulo {
@@ -87,7 +93,7 @@ export class Libro {
     // Kindle, asi que cada uno necesita su clase de body. Sin esto, el body de
     // Kindle salia con `pagina-imagen` y su titulo se quedaba sin margenes.
     claseBodyKindle = claseBody,
-    soloApple = false,
+    solo: Pick<Pagina, 'soloApple' | 'soloKindle'> = {},
   ): string {
     const href = `texto/${nombre}.xhtml`
     const pagina: Pagina = {
@@ -98,7 +104,7 @@ export class Libro {
       ...(cuerpoKindle === undefined
         ? {}
         : { contenidoKindle: xhtml(titulo, cuerpoKindle, this.idioma, claseBodyKindle) }),
-      ...(soloApple ? { soloApple: true } : {}),
+      ...solo,
     }
     this.paginas.push(pagina)
     return href
@@ -110,8 +116,9 @@ export class Libro {
     alt: string,
     titulo: string,
     seccion: Seccion,
+    solo: Pick<Pagina, 'soloKindle'> = {},
   ): string {
-    return this.agregar(nombre, titulo, paginaImagen(img.href, alt), seccion, 'pagina-imagen')
+    return this.agregar(nombre, titulo, paginaImagen(img.href, alt), seccion, 'pagina-imagen', undefined, undefined, solo)
   }
 
   anio(): string {
@@ -403,6 +410,39 @@ export class Libro {
     cab += `<h1 class="titulo-capitulo" id="${hid}">${enLinea(tituloCrudo)}</h1>\n</div>`
 
     const tramos = secuencia(bloques, this.cfg.separador_de_escena || '* * *', medio)
+
+    // EL AUDIO Y LOS ARCHIVOS. Apple Books descarga el XHTML que queda dos
+    // archivos atras, y con el calla su audio: pasada una ilustracion, que abre
+    // archivo, la narracion del capitulo se cortaba. Asi que desde el primer
+    // audio el capitulo sigue en UN archivo, con las ilustraciones dentro.
+    // Comprobado en Libros (iOS y macOS 27.3): el mismo capitulo se corta
+    // partido y no se corta entero. Ni el sonido de fondo de Apple ni los Media
+    // Overlays sirven aqui: en un libro de texto fluido no suenan.
+    //
+    // Un video no cuenta: se mira parado, no de fondo. Y Kindle, que no lleva
+    // audio, conserva sus paginas de siempre.
+    const conAudio = tramos.findIndex((t) => t.tipo === 'texto' && t.medios?.some((m) => m.clase === 'audio'))
+    const trasElAudio = (n: number): boolean => conAudio !== -1 && n > conAudio
+
+    const laminas = tramos.map((t) => {
+      const img = t.tipo === 'ilus' ? this.imagenes.buscar(t.nombre, donde) : null
+      if (t.tipo !== 'ilus' || !img) return null
+      k += 1
+      return { nombre: `${base}-ilus${String(k).padStart(2, '0')}`, img, alt: this.alt(t.alt, t.nombre, donde) }
+    })
+    const seguido = tramos.flatMap((t, n) => {
+      if (!trasElAudio(n)) return []
+      if (t.tipo === 'texto') return t.lineas
+      const l = laminas[n]
+      if (!l) return []
+      const { ancho, alto } = l.img.info
+      const girada = giradaPorExif(l.img.origen.bytes)
+      return [ilustracionSeguida(l.img.href, l.alt, girada ? alto : ancho, girada ? ancho : alto)]
+    })
+    /** Las lineas de un tramo en Apple Books. */
+    const enApple = (t: Extract<Tramo, { tipo: 'texto' }>, n: number): readonly string[] =>
+      n === conAudio ? [...t.lineas, ...seguido] : t.lineas
+
     const abrir =
       epubType === 'chapter'
         ? `<section epub:type="${epubType}" role="doc-chapter" aria-labelledby="${hid}">`
@@ -413,7 +453,7 @@ export class Libro {
     let cuerpoKindle: string | undefined
     const primerTramo = tramos[0]
     if (primerTramo && primerTramo.tipo === 'texto') {
-      cuerpo += '\n' + primerTramo.lineas.join('\n')
+      cuerpo += '\n' + enApple(primerTramo, 0).join('\n')
       if (primerTramo.medios) {
         const resto = sinMedios(primerTramo)
         cuerpoKindle = resto.length > 0 ? `${cab}\n${resto.join('\n')}` : cab
@@ -433,34 +473,40 @@ export class Libro {
     if (primerTramo && primerTramo.tipo === 'texto') anotar(primerTramo, h)
 
     let parte = 1
-    for (const t of tramos.slice(i)) {
+    // La pagina del audio: ahi estan los medios de todo lo que la sigue.
+    let paginaDelAudio = h
+    for (const [n, t] of tramos.entries()) {
+      if (n < i) continue
+      const solo = trasElAudio(n) ? { soloKindle: true } : {}
       if (t.tipo === 'ilus') {
-        const img = this.imagenes.buscar(t.nombre, donde)
-        if (img) {
-          k += 1
-          this.paginaDeIlustracion(
-            `${base}-ilus${String(k).padStart(2, '0')}`,
-            img,
-            this.alt(t.alt, t.nombre, donde),
-            this.t.ilustracionDe(tituloTxt),
-            seccion,
-          )
+        const l = laminas[n]
+        if (l) this.paginaDeIlustracion(l.nombre, l.img, l.alt, this.t.ilustracionDe(tituloTxt), seccion, solo)
+      } else if (trasElAudio(n)) {
+        // Solo la vera Kindle, asi que va ya sin medios. El numero de parte
+        // corre aunque se quede vacia: los nombres no cambian.
+        parte += 1
+        const resto = sinMedios(t)
+        if (resto.length > 0) {
+          const cuerpoParte = '<div class="continuacion">\n' + resto.join('\n') + '\n</div>'
+          this.agregar(`${base}-${parte}`, tituloTxt, cuerpoParte, seccion, '', undefined, undefined, solo)
         }
+        anotar(t, paginaDelAudio)
       } else {
         parte += 1
         const resto = sinMedios(t)
         const hp = this.agregar(
           `${base}-${parte}`,
           tituloTxt,
-          '<div class="continuacion">\n' + t.lineas.join('\n') + '\n</div>',
+          '<div class="continuacion">\n' + enApple(t, n).join('\n') + '\n</div>',
           seccion,
           '',
           t.medios && resto.length > 0 ? '<div class="continuacion">\n' + resto.join('\n') + '\n</div>' : undefined,
           '',
           // Una pagina que solo tenia audio o video no existe en Kindle: le
           // quedaria un div vacio.
-          resto.length === 0,
+          resto.length === 0 ? { soloApple: true } : {},
         )
+        if (n === conAudio) paginaDelAudio = hp
         anotar(t, hp)
       }
     }

@@ -160,6 +160,15 @@ div.medio {
 }
 div.medio video { width: 100%; }
 div.medio audio { width: 90%; }
+/* Una ilustración detrás de un audio: en su página, pero en el mismo archivo.
+   Apple Books calla el audio al alejarse del archivo que lo lleva. */
+div.ilustracion-seguida {
+  margin: 0 auto; padding: 0; text-align: center; text-indent: 0;
+  page-break-before: always; break-before: page;
+  page-break-after: always; break-after: page;
+  page-break-inside: avoid; break-inside: avoid;
+}
+div.ilustracion-seguida img { display: block; margin: 0 auto; max-width: 100%; }
 /* En el índice, los medios van anidados bajo su capítulo. */
 ol.indice ol { list-style-type: none; margin: 0.6em 0 0 1.4em; padding: 0; }
 ol.indice ol li { margin: 0 0 0.4em 0; font-size: 0.9em; }
