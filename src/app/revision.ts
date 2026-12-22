@@ -11,10 +11,10 @@ import { identificador } from '../core/identificador'
 import { revisarImagen, type RolImagen } from '../core/imagen-validacion'
 import { Diagnosticos } from '../core/mensajes'
 import { agrupar, tiendasDe, type Grupo, type Nivel, type Tienda } from './avisos'
-import { arreglableEnLote } from './imagen-ajuste'
+import { arreglableEnLote, seArreglaEnKindle } from './imagen-ajuste'
 import { partirCabecera } from './importar/dialecto'
 import { capituloConTexto } from './estado'
-import { pesoDeMedios } from './entrega'
+import { idsParaKindle, pesoDeMedios } from './entrega'
 import { esMedio, textoDeTramos, type Capitulo, type Extra, type Imagen, type Medio, type Proyecto } from './modelo'
 
 export type ClaveProblema =
@@ -208,7 +208,7 @@ export function nombresLegibles(
  * Los avisos de UNA imagen, para su tarjeta: los mismos que dara el motor al
  * generar, con el mismo codigo (`revisarImagen`), solo que antes.
  */
-export function avisosDeImagen(imagen: Imagen, rol: RolImagen): Grupo[] {
+export function avisosDeImagen(imagen: Imagen, rol: RolImagen, kindleLaComprime = false): Grupo[] {
   const dg = new Diagnosticos()
   revisarImagen(
     imagen.nombreOriginal,
@@ -226,7 +226,8 @@ export function avisosDeImagen(imagen: Imagen, rol: RolImagen): Grupo[] {
     rol,
     dg,
   )
-  return agrupar(dg)
+  const grupos = agrupar(dg)
+  return kindleLaComprime ? grupos.filter((g) => !seArreglaEnKindle(g.clave)) : grupos
 }
 
 // ---------------------------------------------------------------------------
@@ -294,10 +295,14 @@ export function pendientesDeImagenes(
   imagenes: ReadonlyMap<string, Imagen>,
 ): Pendiente[] {
   const grupos = new Map<Grupo['clave'], { nivel: Nivel; imagenes: string[] }>()
+  const viajan = idsParaKindle(p)
   for (const [id, rol] of rolesDeImagenes(p)) {
     const imagen = imagenes.get(id)
     if (!imagen) continue
-    for (const g of avisosDeImagen(imagen, rol)) {
+    // La que ya tiene su ajuste de Kindle esta contestada, aunque el de todas
+    // siga apagado.
+    const conPropio = p.kindlePorImagen?.[id] !== undefined && viajan.has(id)
+    for (const g of avisosDeImagen(imagen, rol, conPropio)) {
       // «otro» no se agrupa ni se sabe arreglar: no es de esta pantalla.
       if (g.clave === 'otro') continue
       const ya = grupos.get(g.clave) ?? { nivel: g.nivel, imagenes: [] }

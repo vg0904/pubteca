@@ -12,6 +12,7 @@ function Ranura({
   ayuda,
   imagenId,
   rolAvisos,
+  pideJpg = false,
   alElegir,
   alQuitar,
   oscura = false,
@@ -21,6 +22,8 @@ function Ranura({
   ayuda: ReactNode
   imagenId: string | undefined
   rolAvisos: 'portada' | 'logo'
+  /** La portada de Kindle se sube aparte, y ese campo no acepta PNG. */
+  pideJpg?: boolean
   alElegir: (archivos: File[]) => void
   alQuitar: () => void
   oscura?: boolean
@@ -62,7 +65,13 @@ function Ranura({
               {imagen.nombreOriginal} · {ui.portada.medidas(imagen.ancho, imagen.alto, ui.formato.tamano(imagen.bytes))}
             </p>
           )}
-          {imagen && <AvisosDeImagen imagen={imagen} rol={rolAvisos} />}
+          {imagen && (
+            <AvisosDeImagen
+              imagen={imagen}
+              rol={rolAvisos}
+              notaKindle={pideJpg && imagen.tipo === 'png' ? ui.portada.kindlePideJpg : undefined}
+            />
+          )}
           <div className="botones">
             <button type="button" onClick={() => void elegir()}>
               {imagen ? ui.portada.cambiar : ui.portada.elegir}
@@ -160,6 +169,7 @@ export function PantallaPortada({ proyecto }: { proyecto: Proyecto }) {
         ayuda={<strong>{ui.portada.portadaAyuda}</strong>}
         imagenId={p.portada}
         rolAvisos="portada"
+        pideJpg
         alElegir={(a) => void poner('portada', a)}
         alQuitar={() => despachar({ tipo: 'portada', cambios: { portada: null } })}
       />

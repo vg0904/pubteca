@@ -340,21 +340,21 @@ export function PantallaImportar({
               <VistaCapitulo capitulo={capitulo} separador="* * *" url={url} />
             </div>
           )}
-
-          <div className="importar-acciones">
-            <button
-              type="button"
-              className="boton-principal"
-              disabled={vista.capitulos.length === 0 || ocupado}
-              onClick={alConfirmar}
-            >
-              {ocupado ? ui.importar.importando : ui.importar.confirmar(vista.capitulos.length)}
-            </button>
-            <button type="button" className="boton-secundario" disabled={ocupado} onClick={() => despachar({ tipo: 'cancelarImportacion' })}>
-              {ui.importar.descartar}
-            </button>
-          </div>
         </aside>
+      </div>
+
+      <div className="importar-acciones">
+        <button
+          type="button"
+          className="boton-principal"
+          disabled={vista.capitulos.length === 0 || ocupado}
+          onClick={alConfirmar}
+        >
+          {ocupado ? ui.importar.importando : ui.importar.confirmar(vista.capitulos.length)}
+        </button>
+        <button type="button" className="boton-secundario" disabled={ocupado} onClick={() => despachar({ tipo: 'cancelarImportacion' })}>
+          {ui.importar.descartar}
+        </button>
       </div>
     </div>
   )

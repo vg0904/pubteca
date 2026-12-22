@@ -14,6 +14,9 @@
  * almacen sigue con un blob por imagen, la copia (.zip) con un archivo por
  * imagen, y deshacer sigue siendo un id.
  *
+ * NADA se guarda hasta pulsar el boton de guardar, en las dos pestañas. La de
+ * Kindle guardaba al tocar, y entonces «Cancelar» no cancelaba.
+ *
  * Es la respuesta al aviso, no otra pantalla: desde la tarjeta de una
  * ilustracion o desde el propio aviso («Arreglar»), se abre encima, se ajusta
  * y se vuelve. Un aviso que manda al autor a otro programa es un aviso que no
@@ -30,18 +33,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ASPECTOS,
+  aspectoInicial,
   conSufijo,
-  ASPECTO_RECOMENDADO,
   KINDLE_PROPIO_POR_DEFECTO,
   ZOOM_MAXIMO,
   ZOOM_MINIMO,
   centroDe,
   conProporcion,
   ladoLargo,
+  mismoKindle,
   moverRecorte,
   necesitaAlfa,
   quedaCorta,
   rangoDeResolucion,
+  recortado,
   recorteDesde,
   reparoDe,
   sinCambios,
@@ -55,32 +60,32 @@ import {
 import { ajustarImagen } from '../imagen-canvas'
 import type { EntregaKindle, Imagen } from '../modelo'
 import { TIENDAS, type Tienda } from '../avisos'
-import { useAvisar, useDespacho, useMedios, useTextos } from './contexto'
+import type { Accion } from '../estado'
+import { useAvisar, useDespacho, useMedios, useTextos, type MotivoAjuste } from './contexto'
 
-/** El lado mayor de la ventana de encuadre, en pixeles de pantalla. */
-const VISTA = 300
+/** El lado mayor del marco, en pixeles de pantalla. */
+const VISTA = 270
+
+/** Lo que se ve del dibujo alrededor del marco: apagado, porque se recorta. */
+const MARGEN = 22
 
 /** Lo que mueven las flechas del teclado, en pixeles de la imagen. */
 const PASO_TECLADO = 20
 
-export interface Ajustada {
-  readonly imagen: Imagen
-}
-
 export function AjustarImagen({
   imagen,
+  motivo,
   kindleGeneral,
   kindlePropio,
-  alHecho,
   alCerrar,
 }: {
   imagen: Imagen
+  /** El aviso que se viene a arreglar, si se abrio desde uno. */
+  motivo?: MotivoAjuste | undefined
   /** Lo que la pantalla de descarga tiene puesto para TODAS las imagenes. */
   kindleGeneral: EntregaKindle
   /** El ajuste propio de ESTA imagen, si el autor le dio uno. */
   kindlePropio: KindlePropio | undefined
-  /** Llega la imagen nueva; quien abrio el cuadro decide donde ponerla. */
-  alHecho: (nueva: Imagen) => void
   alCerrar: () => void
 }) {
   const ui = useTextos()
@@ -90,11 +95,11 @@ export function AjustarImagen({
   const marco = useRef<HTMLDialogElement>(null)
   const url = repo?.url(imagen.id)
 
-  const [tienda, setTienda] = useState<Tienda>('apple')
-  const [aspecto, setAspecto] = useState<ClaveAspecto>(ASPECTO_RECOMENDADO)
+  const [tienda, setTienda] = useState<Tienda>(motivo?.enKindle ? 'kindle' : 'apple')
+  const [aspecto, setAspecto] = useState<ClaveAspecto>(() => aspectoInicial(motivo?.clave))
   const [zoom, setZoom] = useState(ZOOM_MINIMO)
   const [recorte, setRecorte] = useState(() =>
-    recorteDesde(imagen.ancho, imagen.alto, ASPECTO_RECOMENDADO, ZOOM_MINIMO, {
+    recorteDesde(imagen.ancho, imagen.alto, aspecto, ZOOM_MINIMO, {
       x: imagen.ancho / 2,
       y: imagen.alto / 2,
     }),
@@ -106,21 +111,27 @@ export function AjustarImagen({
   // no deja un tamano que ya no pega con lo encuadrado.
   const [tamanoPedido, setTamanoPedido] = useState<{ ancho: number; alto: number } | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // Si el autor toco algo de la imagen. Lo que el cuadro PROPONE al abrirse no
+  // se guarda desde la pestaña de Kindle si el no lo ha mirado.
+  const [tocada, setTocada] = useState(false)
 
   const recomendado = useMemo(() => tamanoRecomendado(recorte), [recorte])
   const destino = tamanoPedido ?? recomendado
   const rango = useMemo(() => rangoDeResolucion(recorte), [recorte])
 
-  // El ajuste de Kindle no es estado local: vive en el proyecto, asi que se
-  // guarda solo con el autoguardado y entra en «Deshacer» como todo lo demas.
-  const propio = kindlePropio
-  const kindleAhora: KindlePropio = propio ?? {
+  // El ajuste de Kindle es un BORRADOR hasta que se guarda. Sin uno propio, se
+  // parte de lo que haya puesto para todas.
+  const comoTodas: KindlePropio = {
     ...KINDLE_PROPIO_POR_DEFECTO,
     calidad: kindleGeneral.calidad,
     grises: kindleGeneral.grises,
   }
+  const [propio, setPropio] = useState<KindlePropio | undefined>(
+    () => kindlePropio ?? (motivo?.enKindle ? comoTodas : undefined),
+  )
+  const kindleAhora = propio ?? comoTodas
   const cambiarKindle = (cambios: Partial<KindlePropio> | null): void =>
-    despachar({ tipo: 'kindleDeImagen', imagen: imagen.id, cambios, ahora: Date.now() })
+    setPropio(cambios === null ? undefined : { ...kindleAhora, ...cambios })
 
   // Lo que le queda a Kindle se mide sobre la imagen GUARDADA, no sobre el
   // encuadre a medias de la otra pestaña: hasta que no se aplique, la imagen
@@ -144,7 +155,9 @@ export function AjustarImagen({
     conservarAlfa: necesitaAlfa(formato, imagen.alfa ?? false),
   }
   const reparo = reparoDe(ajuste)
-  const nada = sinCambios(ajuste, imagen)
+  const cambiaImagen = !sinCambios(ajuste, imagen) && (tienda === 'apple' || tocada)
+  const cambiaKindle = !mismoKindle(propio, kindlePropio)
+  const fuera = recortado(recorte, imagen.ancho, imagen.alto)
 
   /**
    * El peso NO se estima: se codifica la imagen de verdad y se miran sus bytes.
@@ -217,6 +230,7 @@ export function AjustarImagen({
     )
   }
   const alSoltar = (): void => {
+    if (arrastre.current && arrastre.current.recorte !== recorte) setTocada(true)
     arrastre.current = null
   }
 
@@ -225,25 +239,41 @@ export function AjustarImagen({
     if (!d) return
     e.preventDefault()
     const paso = e.shiftKey ? PASO_TECLADO * 5 : PASO_TECLADO
+    setTocada(true)
     setRecorte(moverRecorte(recorte, (d[0] as number) * paso, (d[1] as number) * paso, imagen.ancho, imagen.alto))
   }
 
-  // -- aplicar -----------------------------------------------------------------
-  const aplicar = async (): Promise<void> => {
+  // -- guardar -----------------------------------------------------------------
+  // La imagen primero, que es lo que puede fallar: si falla, no se ha guardado
+  // nada y el cuadro sigue abierto con todo como estaba.
+  const guardar = async (): Promise<void> => {
     if (!repo || ocupado) return
     setOcupado(true)
     try {
-      const origen = repo.blob(imagen.id)
-      if (!origen) throw new Error(ui.ajustar.error)
-      const salida = await ajustarImagen(origen, ajuste)
-      // Se sube por el mismo camino que cualquier imagen: la inspeccion de
-      // bytes vuelve a correr sobre el resultado, asi que lo que el modelo diga
-      // de la imagen nueva sale de sus bytes de verdad y no de lo que se pidio.
-      const nombre = conSufijo(imagen.nombreOriginal, salida.tipo)
-      const [nueva] = await subir([new File([salida.blob], nombre, { type: salida.blob.type })])
-      if (!nueva) return
-      alHecho(nueva)
-      avisar(ui.ajustar.hecho, { deshacer: true })
+      let id = imagen.id
+      const vuelta: Accion[] = []
+      if (cambiaImagen) {
+        const origen = repo.blob(imagen.id)
+        if (!origen) throw new Error(ui.ajustar.error)
+        const salida = await ajustarImagen(origen, ajuste)
+        // Se sube por el mismo camino que cualquier imagen: la inspeccion de
+        // bytes vuelve a correr sobre el resultado, asi que lo que el modelo diga
+        // de la imagen nueva sale de sus bytes de verdad y no de lo que se pidio.
+        const nombre = conSufijo(imagen.nombreOriginal, salida.tipo)
+        const [nueva] = await subir([new File([salida.blob], nombre, { type: salida.blob.type })])
+        if (!nueva) return
+        // Es una imagen NUEVA, y se cambia en todos los sitios donde estaba.
+        despachar({ tipo: 'sustituirImagen', viejo: imagen.id, nuevo: nueva.id })
+        id = nueva.id
+        vuelta.push({ tipo: 'sustituirImagen', viejo: id, nuevo: imagen.id })
+      }
+      if (cambiaKindle) {
+        const ahora = Date.now()
+        despachar({ tipo: 'kindleDeImagen', imagen: id, cambios: propio ?? null, ahora })
+        // Antes que la imagen: el ajuste va por su id, y al devolverla cambia.
+        vuelta.unshift({ tipo: 'kindleDeImagen', imagen: id, cambios: kindlePropio ?? null, ahora })
+      }
+      avisar(cambiaImagen ? ui.ajustar.hecho : ui.ajustar.kindle.hecho, { deshacer: vuelta })
       alCerrar()
     } catch (e) {
       avisar(e instanceof Error ? e.message : ui.ajustar.error, { tipo: 'error' })
@@ -292,10 +322,11 @@ export function AjustarImagen({
 
       <div className="ajustar-cuerpo">
         <div className="ajustar-vista">
-          {/* El marco es el hueco; dentro se arrastra la imagen entera. */}
+          {/* El marco es el hueco; debajo se arrastra la imagen entera, y lo que
+              se sale se ve apagado: recortar un dibujo no puede ser callado. */}
           <div
             className="encuadre"
-            style={{ width: `${vistaAncho}px`, height: `${vistaAlto}px` }}
+            style={{ width: `${vistaAncho + MARGEN * 2}px`, height: `${vistaAlto + MARGEN * 2}px` }}
             role="application"
             aria-label={ui.ajustar.encuadre}
             tabIndex={0}
@@ -313,14 +344,18 @@ export function AjustarImagen({
                 style={{
                   width: `${imagen.ancho * escala}px`,
                   height: `${imagen.alto * escala}px`,
-                  marginLeft: `${-recorte.x * escala}px`,
-                  marginTop: `${-recorte.y * escala}px`,
+                  left: `${MARGEN - recorte.x * escala}px`,
+                  top: `${MARGEN - recorte.y * escala}px`,
                 }}
               />
             ) : (
               <p className="ayuda">{ui.ilustracion.falta(imagen.nombreOriginal)}</p>
             )}
+            <div className="encuadre-marco" style={{ inset: `${MARGEN}px` }} />
           </div>
+          <p className="encuadre-fuera" role="status">
+            {fuera.ancho > 0 || fuera.alto > 0 ? ui.ajustar.recorta(fuera.ancho, fuera.alto) : ui.ajustar.entera}
+          </p>
           <p className="ayuda">{ui.ajustar.encuadreAyuda}</p>
         </div>
 
@@ -330,6 +365,7 @@ export function AjustarImagen({
           id="ajustar-panel-apple"
           aria-labelledby="ajustar-pestana-apple"
           hidden={tienda !== 'apple'}
+          onChange={() => setTocada(true)}
         >
           <fieldset>
             <legend>{ui.ajustar.proporcion}</legend>
@@ -340,7 +376,10 @@ export function AjustarImagen({
                   type="button"
                   className={`boton-aspecto${clave === aspecto ? ' activo' : ''}`}
                   aria-pressed={clave === aspecto}
-                  onClick={() => encuadrar(clave, zoom)}
+                  onClick={() => {
+                    encuadrar(clave, zoom)
+                    setTocada(true)
+                  }}
                 >
                   {ui.ajustar.aspectos[clave] ?? clave}
                 </button>
@@ -530,24 +569,23 @@ export function AjustarImagen({
           <p className="ayuda">{ui.ajustar.ayuda}</p>
         </>
       ) : (
-        /* En Kindle no se guarda ninguna imagen: el ajuste ya queda guardado al
-           tocarlo, y la version se codifica al preparar los EPUB. */
+        /* En Kindle no se guarda ninguna imagen, solo el ajuste: la version se
+           codifica al preparar los EPUB. */
         <p className="ajustar-resultado">{ui.ajustar.kindle.cuando}</p>
       )}
       <div className="botones">
-        {tienda === 'apple' ? (
-          <button type="button" className="boton-principal" disabled={ocupado || nada || !url} onClick={() => void aplicar()}>
-            {ocupado ? ui.ajustar.aplicando : ui.ajustar.aplicar}
-          </button>
-        ) : (
-          <button type="button" className="boton-principal" onClick={alCerrar}>
-            {ui.ajustar.listo}
-          </button>
-        )}
+        <button
+          type="button"
+          className="boton-principal"
+          disabled={ocupado || !(cambiaImagen || cambiaKindle) || (cambiaImagen && !url)}
+          onClick={() => void guardar()}
+        >
+          {ocupado ? ui.ajustar.aplicando : tienda === 'apple' ? ui.ajustar.aplicar : ui.ajustar.guardarKindle}
+        </button>
         <button type="button" className="boton-secundario" onClick={alCerrar}>
           {ui.ajustar.cancelar}
         </button>
-        {tienda === 'apple' && nada && <span className="ayuda">{ui.ajustar.sinCambios}</span>}
+        {!cambiaImagen && !cambiaKindle && <span className="ayuda">{ui.ajustar.sinCambios}</span>}
       </div>
     </dialog>
   )

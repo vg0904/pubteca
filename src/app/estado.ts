@@ -173,7 +173,9 @@ export type Accion =
       readonly bloques: readonly Bloque[]
       readonly nuevoId: string
     }
-  | { readonly tipo: 'borrarBloque'; readonly donde: Donde; readonly bloque: string }
+  /** `nuevoId` es para el parrafo vacio que queda si era el unico bloque: con el
+      id del borrado, «Deshacer» ya no sabria distinguirlos. */
+  | { readonly tipo: 'borrarBloque'; readonly donde: Donde; readonly bloque: string; readonly nuevoId?: string }
   | { readonly tipo: 'moverBloque'; readonly donde: Donde; readonly bloque: string; readonly delta: -1 | 1 }
   | {
       readonly tipo: 'convertir'
@@ -244,6 +246,13 @@ export type Accion =
     }
   | { readonly tipo: 'descargado'; readonly uid: string; readonly cuando: number }
   | { readonly tipo: 'copiaGuardada'; readonly cuando: number }
+  // Devolver algo borrado SIN deshacer lo que se hizo despues. Es el «Deshacer»
+  // de los avisos: el de la barra deshace lo ultimo, y entre borrar un capitulo
+  // y pulsar el boton del aviso el autor ha podido escribir o borrar otro.
+  | { readonly tipo: 'devolverCapitulo'; readonly id: string }
+  | { readonly tipo: 'devolverExtra'; readonly id: string }
+  | { readonly tipo: 'devolverBloque'; readonly donde: Donde; readonly bloque: string }
+  | { readonly tipo: 'devolverApertura'; readonly capitulo: string; readonly indice: number; readonly apertura: Capitulo['aperturas'][number] }
   // historia
   | { readonly tipo: 'deshacer' }
   | { readonly tipo: 'rehacer' }
@@ -509,6 +518,44 @@ function viajar(e: Estado, desde: 'pasado' | 'futuro'): Estado {
   }
 }
 
+/**
+ * Una lista del proyecto con lo borrado otra vez en su sitio, o null si no hay
+ * nada que devolver (ya esta, o no se borro en esta sesion).
+ *
+ * Lo borrado se saca de la historia, asi que el aviso solo tiene que recordar
+ * un id. El sitio es detras de su vecino de antes que siga estando, y detras
+ * tambien de los que se devolvieron primero: al borrar el 3 y luego el 4, la
+ * foto donde esta el 4 ya no tiene al 3, y hay que mirar una mas vieja para
+ * saber que el 3 iba delante.
+ */
+function conDevuelto<T extends { readonly id: string }>(
+  e: Estado,
+  id: string,
+  listaDe: (p: Proyecto) => readonly T[] | undefined,
+): { readonly lista: readonly T[]; readonly foto: readonly T[] } | null {
+  const ahora = e.proyecto ? listaDe(e.proyecto) : undefined
+  if (!ahora || ahora.some((x) => x.id === id)) return null
+  const fotos = e.pasado
+    .map((s) => listaDe(s.proyecto) ?? [])
+    .filter((l) => l.some((x) => x.id === id))
+    .reverse()
+  const foto = fotos[0]
+  if (!foto) return null
+  const i = foto.findIndex((x) => x.id === id)
+  const estan = new Set(ahora.map((x) => x.id))
+  const previo = foto.slice(0, i).findLast((x) => estan.has(x.id))
+  const ibaDelante = (otro: string): boolean => {
+    for (const l of fotos) {
+      const j = l.findIndex((x) => x.id === otro)
+      if (j !== -1) return j < l.findIndex((x) => x.id === id)
+    }
+    return false
+  }
+  let sitio = previo ? ahora.findIndex((x) => x.id === previo.id) + 1 : 0
+  while (sitio < ahora.length && ibaDelante((ahora[sitio] as T).id)) sitio++
+  return { lista: [...ahora.slice(0, sitio), foto[i] as T, ...ahora.slice(sitio)], foto }
+}
+
 /** Abre el proyecto en el editor, con la historia limpia. */
 function abrirEn(e: Estado, proyecto: Proyecto, imagenes: ReadonlyMap<string, Imagen>): Estado {
   return {
@@ -632,6 +679,12 @@ export function reducir(e: Estado, a: Accion): Estado {
         ...cambiar(e, { ...p, capitulos }),
         capituloActivo: e.capituloActivo === a.id ? vecino : e.capituloActivo,
       }
+    }
+    case 'devolverCapitulo': {
+      const r = conDevuelto(e, a.id, (x) => x.capitulos)
+      if (!r) return e
+      // Se va a el, como al deshacer desde la barra: que se vea que ha vuelto.
+      return { ...cambiar(e, { ...p, capitulos: r.lista }), seccion: 'capitulos', capituloActivo: a.id, bloqueActivo: null }
     }
     case 'moverCapitulo': {
       const i = p.capitulos.findIndex((c) => c.id === a.id)
@@ -829,10 +882,12 @@ export function reducir(e: Estado, a: Accion): Estado {
       // cursor posible.
       if (lista.length === 0) {
         if (esBloqueDeTexto(bs[0]) && longitud(bs[0].tramos) === 0) return e
-        lista = [parrafoVacio(a.bloque)]
+        const id = a.nuevoId ?? a.bloque
+        lista = [parrafoVacio(id)]
         return {
           ...cambiar(e, conBloques(p, a.donde, () => lista)),
-          ...pedirFoco(e, a.bloque, 'inicio'),
+          bloqueActivo: id,
+          ...pedirFoco(e, id, 'inicio'),
         }
       }
       const vecino = lista[Math.max(0, i - 1)] as Bloque
@@ -841,6 +896,27 @@ export function reducir(e: Estado, a: Accion): Estado {
         ...cambiar(e, conBloques(p, a.donde, () => lista)),
         bloqueActivo: vecino.id,
         ...pedirFoco(e, objetivo, i === 0 ? 'inicio' : 'fin'),
+      }
+    }
+
+    case 'devolverBloque': {
+      const r = conDevuelto(e, a.bloque, (x) => bloquesDe(x, a.donde))
+      if (!r) return e
+      // El parrafo vacio que se puso para no dejar el capitulo sin cursor ya
+      // sobra; uno que el autor tenia de antes, o en el que ha escrito, no.
+      const relleno = bloquesDe(p, a.donde)?.length === 1 ? bloquesDe(p, a.donde)?.[0] : undefined
+      const sobra =
+        esBloqueDeTexto(relleno) && longitud(relleno.tramos) === 0 && !r.foto.some((b) => b.id === relleno.id)
+      const lista = sobra ? r.lista.filter((b) => b.id !== relleno.id) : r.lista
+      const b = lista.find((x) => x.id === a.bloque) as Bloque
+      const objetivo = b.tipo === 'versos' ? objetivoVerso(b.id, ultimoVerso(b)) : b.id
+      return {
+        ...cambiar(e, conBloques(p, a.donde, () => lista)),
+        ...(a.donde.tipo === 'capitulo'
+          ? { seccion: 'capitulos' as const, capituloActivo: a.donde.id }
+          : { seccion: 'extras' as const, extraActivo: a.donde.id }),
+        bloqueActivo: b.id,
+        ...pedirFoco(e, objetivo, 'fin'),
       }
     }
 
@@ -993,6 +1069,21 @@ export function reducir(e: Estado, a: Accion): Estado {
         e,
         conCapitulo(p, a.capitulo, (c) => ({ ...c, aperturas: c.aperturas.filter((_, k) => k !== a.indice) })),
       )
+    case 'devolverApertura': {
+      const cap = p.capitulos.find((c) => c.id === a.capitulo)
+      if (!cap || cap.aperturas.some((x) => x.imagenId === a.apertura.imagenId)) return e
+      return {
+        ...cambiar(
+          e,
+          conCapitulo(p, a.capitulo, (c) => ({
+            ...c,
+            aperturas: [...c.aperturas.slice(0, a.indice), a.apertura, ...c.aperturas.slice(a.indice)],
+          })),
+        ),
+        seccion: 'capitulos',
+        capituloActivo: a.capitulo,
+      }
+    }
     case 'aperturaAlt': {
       const alt = limpiarTexto(a.alt)
       return cambiar(
@@ -1113,6 +1204,13 @@ export function reducir(e: Estado, a: Accion): Estado {
         ...cambiar(e, conExtras(p, extras)),
         extraActivo: e.extraActivo === a.id ? (extras[Math.min(i, extras.length - 1)]?.id ?? null) : e.extraActivo,
       }
+    }
+    case 'devolverExtra': {
+      const r = conDevuelto(e, a.id, (x) => x.extras)
+      const x = r?.lista.find((y) => y.id === a.id)
+      // Si entretanto se creo otra dedicatoria (u otro epigrafe), no caben dos.
+      if (!r || !x || (x.tipo !== 'conTitulo' && p.extras.some((y) => y.tipo === x.tipo))) return e
+      return { ...cambiar(e, conExtras(p, r.lista)), seccion: 'extras', extraActivo: a.id, bloqueActivo: null }
     }
     case 'moverExtra': {
       const i = p.extras.findIndex((x) => x.id === a.id)
@@ -1242,6 +1340,16 @@ export function capituloActual(e: Estado): Capitulo | null {
 
 export function extraActual(e: Estado): Extra | null {
   return e.proyecto?.extras.find((x) => x.id === e.extraActivo) ?? null
+}
+
+/**
+ * Lo que queda al pulsar «Deshacer» en un aviso, o null si ya no hay nada que
+ * deshacer. Puede ser mas de una accion: «Arreglarlas todas» toca varias
+ * imagenes, y su boton tiene que devolverlas todas.
+ */
+export function trasAviso(e: Estado, acciones: readonly Accion[]): Estado | null {
+  const r = acciones.reduce(reducir, e)
+  return r === e ? null : r
 }
 
 export const puedeDeshacer = (e: Estado): boolean => e.pasado.length > 0

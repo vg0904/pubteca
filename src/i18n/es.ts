@@ -184,6 +184,16 @@ export const ui = {
     subirBloque: 'Subir el bloque',
     bajarBloque: 'Bajar el bloque',
     borrarBloque: 'Borrar el bloque',
+    /** Lo que dice el aviso al quitar un bloque, por su tipo. */
+    quitado: {
+      parrafo: 'Quitaste el párrafo.',
+      subtitulo: 'Quitaste el subtítulo.',
+      escena: 'Quitaste el cambio de escena.',
+      versos: 'Quitaste los versos.',
+      ilustracion: 'Quitaste la ilustración.',
+      audio: 'Quitaste el audio.',
+      video: 'Quitaste el video.',
+    },
     // insertar
     insertar: 'Insertar aquí',
     insertarAlFinal: 'Añadir:',
@@ -317,7 +327,7 @@ export const ui = {
     arreglar: 'Arreglar',
     pestanas: 'Para qué tienda',
     resolucion: 'Resolución',
-    listo: 'Listo',
+    guardarKindle: 'Guardar para Kindle',
     // La pestaña de Kindle no ajusta OTRA imagen: dice que hacerle a esta al
     // entregarla. Ver la cabecera de ui/AjustarImagen.tsx.
     kindle: {
@@ -331,7 +341,8 @@ export const ui = {
       sinComprimir: 'Ahora mismo Kindle recibe esta imagen tal cual, como Apple Books. Se cambia para todas en «Descargar EPUB».',
       resolucionAyuda: (ancho: number, alto: number) => `A Kindle le llegará en ${ancho} × ${alto} px.`,
       volverAlGeneral: 'Volver al ajuste de todas',
-      cuando: 'Esto se guarda al tocarlo. La versión de Kindle se prepara al descargar los EPUB.',
+      cuando: 'La versión de Kindle se prepara al descargar los EPUB, con lo que guardes aquí.',
+      hecho: 'Ajuste de Kindle guardado.',
     },
     titulo: 'Ajustar la imagen',
     ayuda: 'Se guarda como una imagen nueva; la que subiste no se toca, y «Deshacer» la devuelve.',
@@ -349,7 +360,10 @@ export const ui = {
     zoom: 'Acercar',
     zoomAyuda: 'Acerca el marco para dejar fuera lo que no quieras.',
     encuadre: 'Qué parte se ve',
-    encuadreAyuda: 'Arrastra el dibujo para encuadrarlo. Lo que queda fuera del marco no entra al libro.',
+    encuadreAyuda: 'Arrastra el dibujo para encuadrarlo. Lo que se ve apagado, fuera del marco, no entra al libro.',
+    entera: 'Entra el dibujo entero: no se recorta nada.',
+    recorta: (ancho: number, alto: number) =>
+      `Se recorta ${[ancho > 0 && `un ${ancho} % del ancho`, alto > 0 && `un ${alto} % del alto`].filter(Boolean).join(' y ')}.`,
     centrar: 'Centrar',
     todo: 'La imagen entera',
     tamano: 'Tamaño final',
@@ -392,6 +406,7 @@ export const ui = {
     contraportada: 'Contraportada',
     contraportadaAyuda: 'Va al final del libro, como última página.',
     incluirContraportada: 'Incluir la contraportada en el libro',
+    kindlePideJpg: 'KDP no acepta PNG: descárgala en JPG al final de «Cubierta».',
     logo: 'La portadilla',
     logoAyuda:
       'La portadilla es la página del título, antes del primer capítulo. Kindle no usa imagen aquí: allí el título va en texto, que se adapta solo.',
@@ -478,7 +493,7 @@ export const ui = {
     identidad: (titulo: string, autor: string) =>
       `Ya descargaste este libro como «${titulo}»${autor ? ` de ${autor}` : ''}. Si ya lo publicaste, cambiar el título o el autor lo convierte en OTRO libro para las tiendas (sin ISBN, su identificador sale de esos dos datos). Si aún no lo has publicado, no pasa nada.`,
     revision: 'Antes de generar',
-    todoBien: 'Nada que revisar antes de generar.',
+    todoBien: 'Al texto y a los datos del libro no les falta nada.',
     ir: 'Ir',
     generar: 'Preparar los dos EPUB',
     regenerar: 'Volver a prepararlos',
@@ -506,7 +521,7 @@ export const ui = {
     antes: {
       titulo: 'Antes de descargar',
       ayuda:
-        'Esto es lo que les queda a tus imágenes. Los avisos están también en la tarjeta de cada una, pero ahí hay que ir capítulo por capítulo, y después de subir el libro a KDP ya no hay vuelta atrás.',
+        'Esto es lo que les queda a tus imágenes. Los avisos están también en la tarjeta de cada una; aquí los ves todos juntos, antes de subir el libro.',
       cuales: (n: number, lista: string) => (n === 1 ? lista : `${n}: ${lista}`),
       conComprimir: 'Se arregla con «Comprimirlas en JPEG para Kindle», aquí arriba.',
       arreglar: (n: number) => (n === 1 ? 'Arreglarlo (1 imagen)' : `Arreglarlas todas (${n})`),
@@ -516,7 +531,7 @@ export const ui = {
       hecho: (n: number) => (n === 1 ? 'Arreglada 1 imagen.' : `Arregladas ${n} imágenes.`),
       nadaQueHacer: 'No había nada que arreglar sin recortar el dibujo.',
       noBloquea:
-        'Puedes descargar igual: nada de esto impide publicar. Las imágenes grandes solo encarecen la entrega en Amazon y se ven peor en pantallas grandes. Lo que se arregla recortando no se toca aquí: eso se decide en cada dibujo.',
+        'Puedes descargar igual: nada de esto impide publicar. Las imágenes que pesan mucho encarecen la entrega en Amazon, y las que se quedan pequeñas se ven borrosas en pantallas grandes. Lo que se arregla recortando no se toca aquí: eso se decide en cada dibujo.',
     },
 
     // Decision de ENTREGA, no de autor: va aqui y vale para todas las imagenes
