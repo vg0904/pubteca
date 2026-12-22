@@ -138,6 +138,34 @@ export const ui = {
     rehacer: 'Rehacer',
   },
 
+  /** Como se llama lo que el autor no ha nombrado, y cada imagen por su papel. */
+  nombres: {
+    libro: 'El libro',
+    capituloSinTitulo: (n: number) => `Capítulo sin título (${n}.º)`,
+    paginaSinTitulo: 'Página sin título',
+    dedicatoria: 'Dedicatoria',
+    epigrafe: 'Epígrafe',
+    portadaYLaminas: 'Portada y láminas',
+    lamina: (n: number) => `Lámina a color ${n}`,
+    ilustracion: (n: number) => `ilustración ${n}`,
+    roles: {
+      portada: 'La portada',
+      contraportada: 'La contraportada',
+      logo: 'El logo',
+      logoBlanco: 'El logo para modo oscuro',
+      sello: 'El logo del sello',
+      selloBlanco: 'El logo del sello, en claro',
+      isotipo: 'El isotipo del sello',
+      isotipoBlanco: 'El isotipo del sello, en claro',
+    } as Record<string, string>,
+  },
+
+  /** Enlaces que solo se ven al llegar con el teclado. */
+  saltar: {
+    contenido: 'Saltar al contenido',
+    capitulos: 'Saltar la lista de capítulos',
+  },
+
   secciones: {
     capitulos: 'Capítulos',
     portada: 'Portada y láminas',
@@ -168,7 +196,7 @@ export const ui = {
     etiqueta: 'Etiqueta',
     etiquetaAyuda: 'Capítulo 3, Prólogo, Epílogo, Interludio… o nada.',
     etiquetaNoReconocida: (etiqueta: string) =>
-      `El libro solo separa «Capítulo N», «Prólogo», «Epílogo» o «Interludio». «${etiqueta}» saldrá pegada al título.`,
+      `El libro solo separa «Capítulo N», «Prólogo», «Epílogo» o «Interludio», también en inglés. «${etiqueta}» saldrá pegada al título.`,
     titulo: 'Título del capítulo',
     tituloPagina: 'Título de la página',
     parrafo: 'Escribe aquí, o pega tu texto…',
@@ -181,6 +209,9 @@ export const ui = {
     tipos: { parrafo: 'Párrafo', subtitulo: 'Subtítulo', versos: 'Versos' },
     cursiva: 'Cursiva',
     negrita: 'Negrita',
+    /** Lo que se ve en el boton: la inicial de cada una. */
+    letraCursiva: 'C',
+    letraNegrita: 'N',
     subirBloque: 'Subir el bloque',
     bajarBloque: 'Bajar el bloque',
     borrarBloque: 'Borrar el bloque',
@@ -571,7 +602,6 @@ export const ui = {
         'Con estas imágenes, comprimir no ahorra nada: el PNG ya las guarda mejor que el JPEG. Las que no mejoren se mandan tal cual.',
       calculando: 'Calculando…',
       noSePudo: 'No pude calcular el tamaño aquí. Prepara los EPUB y verás el de verdad.',
-      sinImagenes: 'Este libro no tiene imágenes, así que no hay nada que comprimir.',
       transparencia:
         'JPEG no guarda transparencias: lo transparente saldrá blanco. Kindle hace eso de todas formas.',
       soloKindle: 'La portada y el logo no entran al EPUB de Kindle, así que no se comprimen.',
@@ -658,10 +688,12 @@ export const ui = {
   importar: {
     titulo: 'Importar',
     elegir: 'Elegir archivos…',
-    soltar: 'Suelta aquí tu manuscrito',
+    soltar: 'o suelta el archivo en cualquier parte de esta página',
     soltarDetalle:
       'Un .docx de Word con el libro entero, o tus capítulos en .md o .txt (con sus imágenes, si las tienen). También puedes pegar el texto.',
     pegar: 'Pegar texto…',
+    /** El nombre de lo que se importa cuando no viene de un archivo. */
+    textoPegado: 'Texto pegado',
     pegarAyuda: 'Pega aquí el texto (Cmd+V o Ctrl+V). La cursiva se conserva si viene de Word, Pages o Google Docs.',
     pegarListo: 'Usar este texto',
     leyendo: 'Leyendo el documento…',
@@ -730,6 +762,19 @@ export const ui = {
       sub: 'subíndices',
       br: 'saltos de línea sueltos',
       nota: 'notas al pie',
+    } as Record<string, string>,
+    /** Por que se queda fuera cada cosa. Las claves son DESCARTABLES, de importar/docx.ts. */
+    descartadoPorque: {
+      table: 'Un EPUB de novela no lleva tablas, y en la pantalla de un móvil no caben.',
+      ul: 'Las listas no forman parte del formato del libro.',
+      ol: 'Las listas no forman parte del formato del libro.',
+      s: 'El tachado no se conserva.',
+      u: 'El subrayado no se conserva: en un libro se usa la cursiva.',
+      a: 'Los enlaces se quedan como texto.',
+      sup: 'Los superíndices no se conservan.',
+      sub: 'Los subíndices no se conservan.',
+      br: 'Un salto de línea suelto se convierte en un párrafo nuevo (y dentro de una cita, en un verso nuevo).',
+      nota: 'El formato del libro no tiene notas al pie: la llamada se queda como [1] en el texto y la nota, como un párrafo al final del documento. Revisa dónde quieres que vayan.',
     } as Record<string, string>,
     faltan: (n: number) =>
       n === 1

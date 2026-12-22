@@ -24,7 +24,7 @@ import { ENTREGA_KINDLE_POR_DEFECTO, idsDeImagenes, idsDeMedios, type Imagen, ty
 import { lineasDeHtml, lineasDeTexto } from '../pegar'
 import { Repositorio } from '../repositorio'
 import { decodifica, inspeccionarArchivo } from '../subir'
-import { elegirArchivos } from './archivos'
+import { elegirArchivos, esArrastreDeArchivos } from './archivos'
 import { CLAVE_GUARDADA, idiomaInicial, textos, type Idioma } from '../../i18n'
 import { AjustarCtx, AvisosCtx, conMod, DespachoCtx, LenguaCtx, MediosCtx, MultimediaCtx, TextosCtx, type Aviso, type Lengua, type Medios, type MotivoAjuste, type Multimedia } from './contexto'
 import { AjustarImagen } from './AjustarImagen'
@@ -99,6 +99,32 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = idioma
   }, [idioma])
+
+  // El titulo de la pestaña: con dos libros abiertos en dos pestañas, las dos
+  // decian «Pubteca».
+  const tituloAbierto = estado.proyecto ? estado.proyecto.datos.titulo.trim() || ui.inicio.sinTitulo : null
+  useEffect(() => {
+    document.title = tituloAbierto === null ? ui.nombre : `${tituloAbierto} · ${ui.nombre}`
+  }, [tituloAbierto, ui])
+
+  // Un archivo soltado donde nadie lo recoge lo abria el navegador, y la app
+  // desaparecia de la pestaña. Quien si lo recoge ya ha llamado a preventDefault.
+  useEffect(() => {
+    const encima = (e: DragEvent): void => {
+      if (e.defaultPrevented || !esArrastreDeArchivos(e)) return
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
+    }
+    const soltar = (e: DragEvent): void => {
+      if (esArrastreDeArchivos(e)) e.preventDefault()
+    }
+    window.addEventListener('dragover', encima)
+    window.addEventListener('drop', soltar)
+    return () => {
+      window.removeEventListener('dragover', encima)
+      window.removeEventListener('drop', soltar)
+    }
+  }, [])
 
   // -- avisos breves ---------------------------------------------------------
   const avisar = useCallback((texto: string, opciones: { tipo?: 'info' | 'error'; deshacer?: readonly Accion[] } = {}) => {
@@ -266,8 +292,8 @@ export default function App() {
     const id = crearId('libro')
     guardador?.conocer(id, null)
     cambiarRepo(new Repositorio(db, id))
-    despachar({ tipo: 'nuevoProyecto', id, capitulo: crearId('cap'), bloque: crearId('b') })
-  }, [db, cambiarRepo, guardador])
+    despachar({ tipo: 'nuevoProyecto', id, capitulo: crearId('cap'), bloque: crearId('b'), idioma })
+  }, [db, cambiarRepo, guardador, idioma])
 
   const abrir = useCallback(
     async (id: string) => {
@@ -444,10 +470,10 @@ export default function App() {
       const lineas = html ? lineasDeHtml(html) : lineasDeTexto(texto)
       despachar({
         tipo: 'empezarImportacion',
-        importacion: desdeParrafos(lineas.length > 0 ? lineas : lineasDeTexto(texto), 'Texto pegado', crearId, tieneDedicatoria),
+        importacion: desdeParrafos(lineas.length > 0 ? lineas : lineasDeTexto(texto), ui.importar.textoPegado, crearId, tieneDedicatoria),
       })
     },
-    [tieneDedicatoria],
+    [tieneDedicatoria, ui],
   )
 
   const confirmarImportacion = useCallback(async () => {
@@ -470,13 +496,13 @@ export default function App() {
         guardador?.conocer(idP, null)
       }
       cambiarRepo(destino)
-      despachar({ tipo: 'incorporar', idProyecto: idP, capitulos: r.capitulos, extras: r.extras, imagenes })
+      despachar({ tipo: 'incorporar', idProyecto: idP, idioma, capitulos: r.capitulos, extras: r.extras, imagenes })
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e), { tipo: 'error' })
     } finally {
       setImportando(false)
     }
-  }, [estado.importacion, estado.proyecto, repo, db, avisar, cambiarRepo, guardador])
+  }, [estado.importacion, estado.proyecto, repo, db, avisar, cambiarRepo, guardador, idioma])
 
   // -- copia (.zip) -----------------------------------------------------------
   const guardarCopia = useCallback(async () => {

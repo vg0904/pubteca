@@ -23,10 +23,10 @@ function Grupo({ titulo, extras, activo, todos }: { titulo: string; extras: read
           return (
             <li key={x.id} className={x.id === activo ? 'activo' : ''}>
               <button type="button" className="extra-nombre" onClick={() => despachar({ tipo: 'abrirExtra', id: x.id })}>
-                {nombreDeExtra(x)}
+                {nombreDeExtra(x, ui.nombres)}
               </button>
               <Menu
-                etiqueta={ui.capitulos.menu(nombreDeExtra(x))}
+                etiqueta={ui.capitulos.menu(nombreDeExtra(x, ui.nombres))}
                 opciones={[
                   x.tipo === 'conTitulo' && {
                     etiqueta: ui.extras.subir,
@@ -47,7 +47,7 @@ function Grupo({ titulo, extras, activo, todos }: { titulo: string; extras: read
                     peligro: true,
                     accion: () => {
                       despachar({ tipo: 'borrarExtra', id: x.id })
-                      avisar(ui.capitulos.borrado(nombreDeExtra(x)), { deshacer: [{ tipo: 'devolverExtra', id: x.id }] })
+                      avisar(ui.capitulos.borrado(nombreDeExtra(x, ui.nombres)), { deshacer: [{ tipo: 'devolverExtra', id: x.id }] })
                     },
                   },
                 ]}
@@ -81,7 +81,7 @@ export function PantallaExtras({
     despachar({ tipo: 'nuevoExtra', id: crearId('extra'), clase, donde, bloque: crearId('b') })
 
   return (
-    <div className="pantalla pantalla-extras">
+    <div className={`pantalla pantalla-extras${extra ? '' : ' sin-pagina'}`}>
       <div className="extras-lista">
         <h1>{ui.extras.titulo}</h1>
         <p className="ayuda">{ui.extras.ayuda}</p>
@@ -110,7 +110,7 @@ export function PantallaExtras({
       </div>
       {extra && (
         <div className="extras-editor">
-          <p className="rotulo">{extra.tipo === 'conTitulo' ? (extra.donde === 'inicio' ? ui.extras.inicio : ui.extras.final) : nombreDeExtra(extra)}</p>
+          <p className="rotulo">{extra.tipo === 'conTitulo' ? (extra.donde === 'inicio' ? ui.extras.inicio : ui.extras.final) : nombreDeExtra(extra, ui.nombres)}</p>
           <EditorExtra key={extra.id} extra={extra} foco={foco} separador={separador} bloqueActivo={bloqueActivo} />
         </div>
       )}

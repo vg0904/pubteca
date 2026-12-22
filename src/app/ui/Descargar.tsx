@@ -243,75 +243,73 @@ function ImagenesPorTienda({ p, imagenes }: { p: Proyecto; imagenes: ReadonlyMap
   const cambiar = (cambios: Partial<EntregaKindle>): void =>
     despachar({ tipo: 'entregaKindle', cambios, ahora: Date.now() })
 
+  // Casi ninguna novela lleva imagenes: una caja para decir que no hay nada que
+  // decidir es una cosa mas que leer.
+  if (todas.length === 0) return null
+
   return (
     <section className="por-tienda">
       <h2>{ui.descargar.imagenes.titulo}</h2>
       <p className="ayuda">{ui.descargar.imagenes.ayuda}</p>
-      {todas.length === 0 ? (
-        <p className="ayuda">{ui.descargar.imagenes.sinImagenes}</p>
-      ) : (
-        <>
-          <p className="tienda-apple">
-            <strong>{ui.descargar.imagenes.apple}</strong>{' '}
-            <span className="ayuda">
-              {ui.descargar.imagenes.appleDetalle(todas.length, ui.formato.tamano(pesoApple))}
-            </span>
-          </p>
-          <fieldset className="tienda-kindle">
-            <legend>
-              {ui.descargar.imagenes.kindle}{' '}
-              <span className="ayuda">{ui.descargar.imagenes.kindleDetalle(suyas.length, ui.formato.tamano(pesoOriginal))}</span>
-            </legend>
-            <label className="casilla">
-              <input type="checkbox" checked={k.comprimir} onChange={(e) => cambiar({ comprimir: e.target.checked })} />
-              {ui.descargar.imagenes.comprimir}
+      <p className="tienda-apple">
+        <strong>{ui.descargar.imagenes.apple}</strong>{' '}
+        <span className="ayuda">
+          {ui.descargar.imagenes.appleDetalle(todas.length, ui.formato.tamano(pesoApple))}
+        </span>
+      </p>
+      <fieldset className="tienda-kindle">
+        <legend>
+          {ui.descargar.imagenes.kindle}{' '}
+          <span className="ayuda">{ui.descargar.imagenes.kindleDetalle(suyas.length, ui.formato.tamano(pesoOriginal))}</span>
+        </legend>
+        <label className="casilla">
+          <input type="checkbox" checked={k.comprimir} onChange={(e) => cambiar({ comprimir: e.target.checked })} />
+          {ui.descargar.imagenes.comprimir}
+        </label>
+        {k.comprimir && (
+          <div className="mandos-kindle">
+            <label className="campo">
+              <span>
+                {ui.descargar.imagenes.calidad} · {k.calidad}
+              </span>
+              <input
+                type="range"
+                min={40}
+                max={95}
+                step={1}
+                value={k.calidad}
+                onChange={(e) => cambiar({ calidad: Number(e.target.value) })}
+              />
+              <small>{ui.descargar.imagenes.calidadAyuda}</small>
             </label>
-            {k.comprimir && (
-              <div className="mandos-kindle">
-                <label className="campo">
-                  <span>
-                    {ui.descargar.imagenes.calidad} · {k.calidad}
+            <label className="casilla">
+              <input type="checkbox" checked={k.grises} onChange={(e) => cambiar({ grises: e.target.checked })} />
+              {ui.descargar.imagenes.grises}
+            </label>
+            <p className="ayuda">{ui.descargar.imagenes.grisesAyuda}</p>
+            <p className="estimado">
+              {midiendo ? (
+                ui.descargar.imagenes.calculando
+              ) : conKindle >= pesoOriginal ? (
+                // Comprimir no siempre adelgaza: un dibujo de linea plana
+                // lo guarda mejor el PNG. Decirlo es mas util que ensenar
+                // «105 kB → 105 kB» y dejar al autor pensando.
+                <span className="ayuda">{ui.descargar.imagenes.sinAhorro}</span>
+              ) : (
+                <>
+                  <strong>{ui.descargar.imagenes.estimado(ui.formato.tamano(conKindle))}</strong>{' '}
+                  <span className="ayuda">
+                    {ui.descargar.imagenes.ahorro(ui.formato.tamano(pesoOriginal), ui.formato.tamano(conKindle))}
                   </span>
-                  <input
-                    type="range"
-                    min={40}
-                    max={95}
-                    step={1}
-                    value={k.calidad}
-                    onChange={(e) => cambiar({ calidad: Number(e.target.value) })}
-                  />
-                  <small>{ui.descargar.imagenes.calidadAyuda}</small>
-                </label>
-                <label className="casilla">
-                  <input type="checkbox" checked={k.grises} onChange={(e) => cambiar({ grises: e.target.checked })} />
-                  {ui.descargar.imagenes.grises}
-                </label>
-                <p className="ayuda">{ui.descargar.imagenes.grisesAyuda}</p>
-                <p className="estimado">
-                  {midiendo ? (
-                    ui.descargar.imagenes.calculando
-                  ) : conKindle >= pesoOriginal ? (
-                    // Comprimir no siempre adelgaza: un dibujo de linea plana
-                    // lo guarda mejor el PNG. Decirlo es mas util que ensenar
-                    // «105 kB → 105 kB» y dejar al autor pensando.
-                    <span className="ayuda">{ui.descargar.imagenes.sinAhorro}</span>
-                  ) : (
-                    <>
-                      <strong>{ui.descargar.imagenes.estimado(ui.formato.tamano(conKindle))}</strong>{' '}
-                      <span className="ayuda">
-                        {ui.descargar.imagenes.ahorro(ui.formato.tamano(pesoOriginal), ui.formato.tamano(conKindle))}
-                      </span>
-                    </>
-                  )}
-                </p>
-                {noSePudo && <p className="alerta nivel-nota">{ui.descargar.imagenes.noSePudo}</p>}
-                {suyas.some((i) => i.alfa) && <p className="alerta nivel-nota">{ui.descargar.imagenes.transparencia}</p>}
-                <p className="ayuda">{ui.descargar.imagenes.soloKindle}</p>
-              </div>
-            )}
-          </fieldset>
-        </>
-      )}
+                </>
+              )}
+            </p>
+            {noSePudo && <p className="alerta nivel-nota">{ui.descargar.imagenes.noSePudo}</p>}
+            {suyas.some((i) => i.alfa) && <p className="alerta nivel-nota">{ui.descargar.imagenes.transparencia}</p>}
+            <p className="ayuda">{ui.descargar.imagenes.soloKindle}</p>
+          </div>
+        )}
+      </fieldset>
     </section>
   )
 }
@@ -477,7 +475,7 @@ export function PantallaDescargar({ estado }: { estado: Estado }) {
   const p = estado.proyecto as Proyecto
   const [generado, setGenerado] = useState<{ g: Generado; huella: readonly unknown[]; ahora: Date } | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const problemas = useMemo(() => revisar(p, estado.imagenes, repo?.medios() ?? new Map()), [p, estado.imagenes, repo])
+  const problemas = useMemo(() => revisar(p, estado.imagenes, repo?.medios() ?? new Map(), ui.nombres), [p, estado.imagenes, repo, ui])
   const identidad = cambioDeIdentidad(p)
   const viejo = generado !== null && !mismaHuella(generado.huella, huella(p))
 
@@ -498,8 +496,8 @@ export function PantallaDescargar({ estado }: { estado: Estado }) {
   const c = generado?.g.motor
   const grupos = useMemo(() => (c ? agrupar(c.diagnosticos) : []), [c])
   const nombres = useMemo(
-    () => (generado ? nombresLegibles(p, estado.imagenes, generado.g.exportado.nombres) : new Map<string, string>()),
-    [generado, p, estado.imagenes],
+    () => (generado ? nombresLegibles(p, estado.imagenes, generado.g.exportado.nombres, ui.nombres) : new Map<string, string>()),
+    [generado, p, estado.imagenes, ui],
   )
 
   const bajar = (tienda: 'Kindle' | 'AppleBooks'): void => {

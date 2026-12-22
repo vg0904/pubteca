@@ -17,6 +17,8 @@ import {
   type Estado,
 } from '../src/app/estado'
 import type { Bloque, Capitulo, Extra, Marca, Proyecto, Tramo } from '../src/app/modelo'
+import { etiquetaNumerada, etiquetasSueltas } from '../src/app/etiquetas'
+import { etiquetaReconocida } from '../src/app/revision'
 import { construir } from '../src/core/construir'
 
 /**
@@ -585,5 +587,42 @@ describe('devolver lo borrado desde su aviso', () => {
     const e = [cambia('img-1', 'x1'), cambia('img-2', 'x2')].reduce(reducir, antes)
     const r = trasAviso(e, [cambia('x1', 'img-1'), cambia('x2', 'img-2')]) as Estado
     expect(bloques(r)).toEqual(bloques(antes))
+  })
+})
+
+describe('un libro en ingles empieza en ingles', () => {
+  const cabecera = (etiqueta: string, titulo = 'x'): Capitulo => ({ id: etiqueta || titulo, etiqueta, titulo: [t(titulo)], aperturas: [], bloques: [par(`${etiqueta}-b`)] })
+  const importar = (idioma: string, ...capitulos: Capitulo[]): Proyecto =>
+    con({ tipo: 'incorporar', idProyecto: 'p', idioma, capitulos, extras: [], imagenes: [] }).proyecto as Proyecto
+
+  it('libro nuevo: el idioma, la linea de derechos y la primera etiqueta', () => {
+    const en = con({ tipo: 'nuevoProyecto', id: 'p', capitulo: 'c', bloque: 'b', idioma: 'en' }).proyecto as Proyecto
+    expect(en.datos.idioma).toBe('en')
+    expect(en.datos.derechos).toBe('© {año} {autor}. All rights reserved.')
+    expect(en.capitulos[0]?.etiqueta).toBe('Chapter 1')
+    // Sin decir nada, como siempre.
+    expect(libroNuevo().proyecto?.datos.idioma).toBe('es')
+    expect(libroNuevo().proyecto?.capitulos[0]?.etiqueta).toBe('Capítulo 1')
+  })
+
+  it('al importar mandan las cabeceras del manuscrito, no la interfaz', () => {
+    expect(importar('es', cabecera('Chapter 1'), cabecera('Chapter 2')).datos.idioma).toBe('en')
+    expect(importar('en', cabecera('Capítulo 1'), cabecera('Capítulo 2')).datos.idioma).toBe('es')
+    // Una etiqueta a solas se queda de titulo, y tambien cuenta.
+    expect(importar('es', cabecera('', 'CHAPTER ONE')).datos.idioma).toBe('en')
+    // Sin cabeceras que lo digan, el de la interfaz.
+    expect(importar('en', cabecera('', 'La sal')).datos.idioma).toBe('en')
+  })
+
+  it('el capitulo siguiente sigue la palabra del libro, y se numeran igual', () => {
+    expect(etiquetaSiguiente([cabecera('Chapter 1'), cabecera('Chapter 2')])).toBe('Chapter 3')
+    expect(etiquetaSiguiente([], 'en')).toBe('Chapter 1')
+    expect(renumerar([cabecera('Prologue'), cabecera('Chapter 5'), cabecera('Chapter 2')]).map((c) => c.etiqueta)).toEqual(['Prologue', 'Chapter 1', 'Chapter 2'])
+  })
+
+  it('cada etiqueta que se sugiere la separa el motor', () => {
+    for (const idioma of ['es', 'en', 'fr']) {
+      for (const e of [...etiquetasSueltas(idioma), etiquetaNumerada(idioma, 3)]) expect(etiquetaReconocida(e), e).toBe(true)
+    }
   })
 })

@@ -918,7 +918,7 @@ export function BarraFormato({
         onMouseDown={sinRobarFoco}
         onClick={() => marcar('cursiva')}
       >
-        <span aria-hidden="true">C</span>
+        <span aria-hidden="true">{ui.editor.letraCursiva}</span>
         <span className="sr">{ui.editor.cursiva}</span>
       </button>
       <button
@@ -931,7 +931,7 @@ export function BarraFormato({
         onMouseDown={sinRobarFoco}
         onClick={() => marcar('negrita')}
       >
-        <span aria-hidden="true">N</span>
+        <span aria-hidden="true">{ui.editor.letraNegrita}</span>
         <span className="sr">{ui.editor.negrita}</span>
       </button>
       <span className="separador" />

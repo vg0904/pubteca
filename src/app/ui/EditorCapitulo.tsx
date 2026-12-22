@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { entrarEn, porObjetivo, vecino } from '../editor-dom'
 import { objetivoTitulo, type Donde, type Foco } from '../estado'
+import { etiquetasSueltas } from '../etiquetas'
 import { crearId } from '../ids'
 import { textoDeTramos, type Capitulo, type Extra, type Tramo } from '../modelo'
 import { etiquetaReconocida } from '../revision'
@@ -9,8 +10,6 @@ import { AvisosDeImagen, BarraFormato, EditorBloques } from './EditorBloques'
 import { Menu } from './Menu'
 import { PAGINA, SOLO_TEXTO, TODO_PERMITIDO } from './permitidos'
 import { TextoEditable } from './TextoEditable'
-
-const ETIQUETAS = ['Prólogo', 'Epílogo', 'Interludio']
 
 /** El titulo de un capitulo o de una pagina extra: una linea con cursiva y negrita. */
 function Titulo({
@@ -124,11 +123,16 @@ function Aperturas({ capitulo }: { capitulo: Capitulo }) {
 
 export function EditorCapitulo({
   capitulo,
+  nombre,
+  idiomaLibro,
   foco,
   separador,
   bloqueActivo,
 }: {
   capitulo: Capitulo
+  /** Como lo llama la interfaz: es el encabezado de la pantalla. */
+  nombre: string
+  idiomaLibro: string
   foco: Foco | null
   separador: string
   bloqueActivo: string | null
@@ -160,6 +164,9 @@ export function EditorCapitulo({
 
   return (
     <article className="editor" data-editor="" aria-label={textoDeTramos(capitulo.titulo) || capitulo.etiqueta}>
+      {/* El titulo que se ve es un campo de texto: sin esto, la pantalla no tiene
+          encabezado al que saltar con un lector de pantalla. */}
+      <h1 className="sr">{nombre}</h1>
       <Aperturas capitulo={capitulo} />
       <header className={`cabecera${encima ? ' encima' : ''}`} {...soltar}>
         {encima && <p className="cabecera-soltar">{ui.editor.soltarApertura}</p>}
@@ -183,7 +190,7 @@ export function EditorCapitulo({
           }}
         />
         <datalist id="etiquetas-capitulo">
-          {ETIQUETAS.map((x) => (
+          {etiquetasSueltas(idiomaLibro).map((x) => (
             <option key={x} value={x} />
           ))}
         </datalist>

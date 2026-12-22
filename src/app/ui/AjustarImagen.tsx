@@ -62,6 +62,7 @@ import type { EntregaKindle, Imagen } from '../modelo'
 import { TIENDAS, type Tienda } from '../avisos'
 import type { Accion } from '../estado'
 import { useAvisar, useDespacho, useMedios, useTextos, type MotivoAjuste } from './contexto'
+import { useDevolverFoco } from './enfocar'
 
 /** El lado mayor del marco, en pixeles de pantalla. */
 const VISTA = 270
@@ -93,6 +94,7 @@ export function AjustarImagen({
   const despachar = useDespacho()
   const { repo, subir } = useMedios()
   const marco = useRef<HTMLDialogElement>(null)
+  useDevolverFoco()
   const url = repo?.url(imagen.id)
 
   const [tienda, setTienda] = useState<Tienda>(motivo?.enKindle ? 'kindle' : 'apple')
@@ -302,7 +304,21 @@ export function AjustarImagen({
 
       {/* Una pestaña por tienda. El encuadre es el mismo en las dos y se ve
           siempre al lado: lo que cambia de pestaña a pestaña es cuanto pesa. */}
-      <div className="ajustar-pestanas" role="tablist" aria-label={ui.ajustar.pestanas}>
+      <div
+        className="ajustar-pestanas"
+        role="tablist"
+        aria-label={ui.ajustar.pestanas}
+        onKeyDown={(e) => {
+          // Como en cualquier fila de pestañas: el tabulador entra en la activa
+          // y las flechas cambian de una a otra.
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+          e.preventDefault()
+          const i = TIENDAS.indexOf(tienda) + (e.key === 'ArrowRight' ? 1 : -1)
+          const otra = TIENDAS[(i + TIENDAS.length) % TIENDAS.length] as Tienda
+          setTienda(otra)
+          document.getElementById(`ajustar-pestana-${otra}`)?.focus()
+        }}
+      >
         {TIENDAS.map((x) => (
           <button
             key={x}
@@ -311,6 +327,7 @@ export function AjustarImagen({
             id={`ajustar-pestana-${x}`}
             aria-selected={x === tienda}
             aria-controls={`ajustar-panel-${x}`}
+            tabIndex={x === tienda ? 0 : -1}
             className={`pestana${x === tienda ? ' activa' : ''}`}
             onClick={() => setTienda(x)}
           >

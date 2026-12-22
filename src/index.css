@@ -10,7 +10,8 @@
   --suave: #6b635c;
   --borde: #e2dad0;
   --borde-fuerte: #cbbfb1;
-  --ambar: #a8620f;
+  /* 4,75:1 sobre su fondo: con #a8620f los avisos no llegaban al minimo de 4,5. */
+  --ambar: #9c5a0d;
   --ambar-fondo: #fbefd9;
   --rojo: #a3321f;
   --rojo-fondo: #fbe5df;
@@ -94,6 +95,8 @@ h1 { font-size: 1.7rem; margin: 0 0 0.5rem; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.4rem; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Lo que se pide en un campo vacio hay que poder leerlo. */
+::placeholder { color: var(--suave); opacity: 1; }
 
 button {
   cursor: pointer;
@@ -144,6 +147,13 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   text-transform: uppercase;
   color: var(--suave);
 }
+/* Llevan el foco al cambiar de pantalla, pero no son algo que se pulse. */
+main:focus, h1:focus, .confirmar-copia:focus { outline: none; }
+/* Atajos del teclado: fuera de la vista hasta que el tabulador llega a ellos. */
+.saltar:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.saltar:focus { position: relative; z-index: 40; align-self: flex-start; margin: 0.4rem; background: var(--papel); border-color: var(--azul); }
+/* El primero, encima de la barra: aparecer no puede mover la pagina. */
+.libro > .saltar:focus { position: absolute; top: 0; left: 0; }
 .sr {
   position: absolute;
   width: 1px;
@@ -400,11 +410,11 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   padding: 0.2rem !important;
   margin-bottom: 0.4rem;
 }
-.etiqueta::placeholder { color: var(--borde-fuerte); letter-spacing: 0.1em; }
+.etiqueta::placeholder { letter-spacing: 0.1em; }
 .aviso-linea { font-size: 0.82rem; color: var(--ambar); margin: 0.3rem 0; }
 
 .editable { outline: none; white-space: pre-wrap; overflow-wrap: break-word; min-height: 1.65em; }
-.editable[data-vacio='true']::before { content: attr(data-marcador); color: var(--borde-fuerte); pointer-events: none; position: absolute; }
+.editable[data-vacio='true']::before { content: attr(data-marcador); color: var(--suave); pointer-events: none; position: absolute; }
 .editable[data-vacio='true']:not(:focus)::before { opacity: 0; }
 .fila-bloque:first-child .editable[data-vacio='true']::before, .texto-titulo[data-vacio='true']::before { opacity: 1; }
 .texto-titulo { font-size: 1.6em; line-height: 1.25; text-align: center; hyphens: none; }
@@ -770,6 +780,10 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .extra-nombre { flex: 1; border: 0; background: none; text-align: left; font-family: var(--libro); }
 .extras-anadir { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
 .extras-editor { min-width: 0; }
+/* Sin ninguna pagina abierta no hay segunda columna: la pantalla va centrada y a
+   su ancho, como las demas, en vez de dejar vacia la mitad derecha. */
+.pantalla-extras.sin-pagina { max-width: 46rem; grid-template-columns: 1fr; }
+.pantalla-extras.sin-pagina .extras-anadir { flex-direction: row; flex-wrap: wrap; }
 @media (max-width: 800px) { .pantalla-extras { grid-template-columns: 1fr; } }
 
 .rejilla-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 1rem; }
@@ -958,13 +972,13 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 
 /* El recordatorio de antes de descargar. Recuerda, NO bloquea: por eso lleva
    el mismo papel que el resto y no el rojo de un error. */
-.antes-de-descargar { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
+.antes-de-descargar { margin: 1rem 0; border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
 .antes-de-descargar h2 { margin-top: 0; }
 .antes-de-descargar .avisos-imagen { margin: 0.6rem 0 0.9rem; font-size: 0.88rem; }
 .antes-de-descargar .avisos-imagen li { margin-bottom: 0.45rem; }
 
 /* Las imagenes en cada tienda, en la pantalla de descarga. */
-.por-tienda { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
+.por-tienda { margin: 1rem 0; border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
 .por-tienda h2 { margin-top: 0; }
 .tienda-apple { margin: 0.8rem 0; }
 .tienda-kindle { border: 0; border-top: 1px solid var(--borde); padding: 0.8rem 0 0; margin: 0.8rem 0 0; }

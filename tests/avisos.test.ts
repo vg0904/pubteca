@@ -5,18 +5,14 @@ import { construir } from '../src/core/construir'
 import { Diagnosticos } from '../src/core/mensajes'
 import { agrupar, cuentas, porTienda, tiendasDe, TIENDAS, type ClaveGrupo } from '../src/app/avisos'
 import { exportar } from '../src/app/exportar'
-import {
-  DATOS_POR_DEFECTO,
-  VERSION_PROYECTO,
-  type Bloque,
-  type Imagen,
-  type Proyecto,
-} from '../src/app/modelo'
+import { DATOS_POR_DEFECTO, VERSION_PROYECTO, type Bloque, type Imagen, type Proyecto, type Capitulo, type Extra } from '../src/app/modelo'
 import {
   bloquea,
   cambioDeIdentidad,
   etiquetaReconocida,
   imagenesDelLote,
+  nombreDeCapitulo,
+  nombreDeExtra,
   nombresLegibles,
   pendientesDeImagenes,
   pendientesDeKindle,
@@ -26,6 +22,7 @@ import {
 import { ARREGLABLES_EN_LOTE, ajusteEnLote } from '../src/app/imagen-ajuste'
 import { MAX_PIXELES } from '../src/core/imagen-validacion'
 import { identificador } from '../src/core/identificador'
+import { ui as en } from '../src/i18n/en'
 
 /**
  * Los avisos AGRUPADOS. Treinta ilustraciones de Procreate daban una pared de
@@ -126,6 +123,28 @@ describe('agrupar', () => {
   })
 })
 
+describe('los nombres de las cosas, en el idioma de la interfaz', () => {
+  it('lo que el autor no nombro sale en ingles si la interfaz esta en ingles', () => {
+    const cap: Capitulo = { id: 'c', etiqueta: '', titulo: [], aperturas: [], bloques: [] }
+    expect(nombreDeCapitulo(cap, 2)).toBe('Capítulo sin título (3.º)')
+    expect(nombreDeCapitulo(cap, 2, en.nombres)).toBe('Untitled chapter (no. 3)')
+    const extra: Extra = { id: 'x', donde: 'inicio', tipo: 'dedicatoria', titulo: [], bloques: [], nombreArchivo: 'dedicatoria' }
+    expect(nombreDeExtra(extra)).toBe('Dedicatoria')
+    expect(nombreDeExtra(extra, en.nombres)).toBe('Dedication')
+  })
+
+  it('en la revision y en los nombres de las imagenes tampoco queda español', () => {
+    const { p, imagenes, bytes } = libroIlustrado(2)
+    const sin = { ...p, datos: { ...p.datos, titulo: '' }, capitulos: [...p.capitulos, { id: 'v', etiqueta: '', titulo: [], aperturas: [], bloques: [] }] }
+    const lam = { ...sin, laminas: ['img-0'], portada: { portada: 'img-1' } }
+    // La etiqueta del capitulo la escribio el autor: esa si esta en español.
+    expect(revisar(lam, new Map(), new Map(), en.nombres).map((x) => x.que.replace('Capítulo 1: Uno', '')).join(' | ')).not.toMatch(/[áéíóúñ]|sin título|libro/iu)
+    const nombres = nombresLegibles(lam, imagenes, exportar(lam, imagenes, bytes).nombres, en.nombres)
+    expect([...nombres.values()].map((x) => x.replace('Capítulo 1: Uno', '')).join(' | ')).not.toMatch(/[áéíóúñ]|portada|lámina/iu)
+    expect([...nombres.values()].join()).toContain('illustration 1')
+  })
+})
+
 describe('revision antes de generar', () => {
   const base = (): Proyecto => libroIlustrado(0).p
 
@@ -168,7 +187,7 @@ describe('revision antes de generar', () => {
   })
 
   it('etiquetaReconocida: el motor solo separa las etiquetas que conoce', () => {
-    for (const e of ['', 'Capítulo 3', 'CAPÍTULO UNO', 'Cap. 7', 'Prólogo', 'Epílogo', 'Interludio']) {
+    for (const e of ['', 'Capítulo 3', 'CAPÍTULO UNO', 'Cap. 7', 'Prólogo', 'Epílogo', 'Interludio', 'Chapter 3', 'Prologue', 'Epilogue', 'Interlude']) {
       expect(etiquetaReconocida(e)).toBe(true)
     }
     for (const e of ['Parte uno', 'Libro I', '3']) expect(etiquetaReconocida(e)).toBe(false)
