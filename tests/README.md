@@ -49,7 +49,7 @@ proteger. Un test que nunca falla no protege nada.
 | `avisos.test.ts` | Los avisos agrupados (30 ilustraciones -> 4 renglones) y la revision antes de generar |
 | `editor-dom.test.ts` | El puente `contenteditable` <-> tramos y el pegado desde Word y Google Docs |
 | `almacen.test.ts` | IndexedDB, incluido que una pestaña atrasada no pise lo guardado por otra, y la version minima con la que se guarda cada libro |
-| `medios.test.ts` | Audio y video en el EPUB de Apple Books y su ausencia en el de Kindle, sobre `fixtures/libro-medios` (lo mismo que CI pasa por EPUBCheck): `media-type`, poster, CSS, indice en orden de lectura, accesibilidad, y que un libro sin medios no cambie ni un byte |
+| `medios.test.ts` | Audio y video en el EPUB de Apple Books y su ausencia en el de Kindle, sobre `fixtures/libro-medios` (lo mismo que CI pasa por EPUBCheck): `media-type`, poster, CSS, indice en orden de lectura, accesibilidad, que un capitulo con audio vaya en un solo archivo (y en Kindle no), y que un libro sin medios no cambie ni un byte |
 | `medios-app.test.ts` | Los bloques `video` y `audio` del modelo: al dialecto y de vuelta, a la carpeta `medios/` del motor y a la copia `.zip` |
 | `segmentos.test.ts` | El CRC-32, el zip en segmentos con un hueco por medio (rellenado, lo da por bueno `unzip -t`, que comprueba cada CRC) y que el EPUB armado con los medios como ficha es EXACTAMENTE el mismo que con sus bytes |
 | `medios-conversion.test.ts` | Añadir audio o video: el plan de cada archivo (valido, convertible o imposible, y por que), el negro, el poster, la lectura real con Mediabunny de `fixtures/medios-sueltos`, el perro guardian del hilo con un Worker de mentira, y como lo dicen el reductor, la revision y los avisos |
@@ -101,7 +101,9 @@ con un arnes desechable que corre los modulos reales en Safari 27.2 y Chromium
 
 `fixtures/libro-medios` es un libro INVENTADO con un video, su poster y dos
 audios; uno de los audios va solo tras una ilustracion, que es el caso en que a
-Kindle le quedaria una pagina vacia. Los medios los genera
+Kindle le quedaria una pagina vacia. El capitulo 3 repite medios para tener un
+audio con ilustraciones detras: en Apple Books va en un solo archivo, y es lo
+que CI pasa por EPUBCheck. Los medios los genera
 `scripts/medios-prueba.py` (`npm run medios`), que necesita ffmpeg solo para
 regenerarlos: son diminutos y estan commiteados, y CI no lo necesita. A
 diferencia de `libro-prueba`, no tiene golden del Python: el Python no conoce

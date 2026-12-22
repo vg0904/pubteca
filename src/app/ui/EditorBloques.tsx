@@ -619,6 +619,7 @@ const BloqueMedio = memo(function BloqueMedio({
               </button>
             </p>
           )}
+          {bloque.tipo === 'audio' && <p className="ayuda-bloque">{ui.medio.acompana}</p>}
           <p className="ayuda-bloque">{ui.medio.soloApple}</p>
         </div>
         <Menu
