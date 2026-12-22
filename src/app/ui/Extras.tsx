@@ -47,7 +47,7 @@ function Grupo({ titulo, extras, activo, todos }: { titulo: string; extras: read
                     peligro: true,
                     accion: () => {
                       despachar({ tipo: 'borrarExtra', id: x.id })
-                      avisar(ui.capitulos.borrado(nombreDeExtra(x)), { deshacer: true })
+                      avisar(ui.capitulos.borrado(nombreDeExtra(x)), { deshacer: [{ tipo: 'devolverExtra', id: x.id }] })
                     },
                   },
                 ]}

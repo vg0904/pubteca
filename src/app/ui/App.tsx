@@ -13,7 +13,7 @@ import {
 } from '../almacen'
 import { leerCopia, leerZip, type Copia } from '../abrir-copia'
 import { descargar, nombreDeCopia, segmentosDeCopia } from '../copia'
-import { ESTADO_INICIAL, reducir } from '../estado'
+import { ESTADO_INICIAL, reducir, trasAviso } from '../estado'
 import { exportar } from '../exportar'
 import { blobDeSegmentos, blobsDeHuecos, bytesDelProyecto, cargarFuentes } from '../generar'
 import { Guardador } from '../guardado'
@@ -26,12 +26,12 @@ import { Repositorio } from '../repositorio'
 import { decodifica, inspeccionarArchivo } from '../subir'
 import { elegirArchivos } from './archivos'
 import { CLAVE_GUARDADA, idiomaInicial, textos, type Idioma } from '../../i18n'
-import { AjustarCtx, AvisosCtx, conMod, DespachoCtx, LenguaCtx, MediosCtx, MultimediaCtx, TextosCtx, type Aviso, type Lengua, type Medios, type Multimedia } from './contexto'
+import { AjustarCtx, AvisosCtx, conMod, DespachoCtx, LenguaCtx, MediosCtx, MultimediaCtx, TextosCtx, type Aviso, type Lengua, type Medios, type MotivoAjuste, type Multimedia } from './contexto'
 import { AjustarImagen } from './AjustarImagen'
 import { ElegirPoster } from './ElegirPoster'
 import { PrepararMedio } from './PrepararMedio'
 import { limpiarOpfs } from '../medios/convertir'
-import type { Donde } from '../estado'
+import type { Accion, Donde } from '../estado'
 import type { BloqueMedio } from '../modelo'
 import { PantallaImportar } from './Importar'
 import { ACEPTA_MANUSCRITO, PantallaInicio } from './Inicio'
@@ -101,9 +101,9 @@ export default function App() {
   }, [idioma])
 
   // -- avisos breves ---------------------------------------------------------
-  const avisar = useCallback((texto: string, opciones: { tipo?: 'info' | 'error'; deshacer?: boolean } = {}) => {
+  const avisar = useCallback((texto: string, opciones: { tipo?: 'info' | 'error'; deshacer?: readonly Accion[] } = {}) => {
     const id = ++siguienteAviso.current
-    setAvisos((a) => [...a.slice(-2), { id, texto, tipo: opciones.tipo ?? 'info', ...(opciones.deshacer ? { deshacer: true } : {}) }])
+    setAvisos((a) => [...a.slice(-2), { id, texto, tipo: opciones.tipo ?? 'info', ...(opciones.deshacer ? { deshacer: opciones.deshacer } : {}) }])
     setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), opciones.tipo === 'error' ? 12_000 : 7_000)
   }, [])
 
@@ -227,14 +227,28 @@ export default function App() {
     [repo, avisar, ui],
   )
 
-  const medios = useMemo<Medios>(() => ({ repo, imagenes: estado.imagenes, subir }), [repo, estado.imagenes, subir])
+  const deTodas = estado.proyecto?.kindle ?? ENTREGA_KINDLE_POR_DEFECTO
+  const propios = estado.proyecto?.kindlePorImagen
+  const medios = useMemo<Medios>(
+    () => ({
+      repo,
+      imagenes: estado.imagenes,
+      subir,
+      comprimeKindle: (id) => deTodas.comprimir || propios?.[id] !== undefined,
+    }),
+    [repo, estado.imagenes, subir, deTodas.comprimir, propios],
+  )
 
   // -- ajustar una imagen -----------------------------------------------------
   // El cuadro se pinta una sola vez, aqui; cualquier tarjeta lo abre por el
   // contexto. Lo que sale es una imagen NUEVA y `sustituirImagen` apunta a ella
   // en todos los sitios donde se usaba la vieja, asi que «Deshacer» funciona
   // y los bytes del original siguen intactos en el almacen.
-  const [ajustando, setAjustando] = useState<Imagen | null>(null)
+  const [ajustando, setAjustando] = useState<{ imagen: Imagen; motivo?: MotivoAjuste } | null>(null)
+  const ajustar = useCallback(
+    (imagen: Imagen, motivo?: MotivoAjuste) => setAjustando({ imagen, ...(motivo ? { motivo } : {}) }),
+    [],
+  )
   // Audio y video: el archivo que se esta añadiendo, o el video cuyo poster se elige.
   const [preparando, setPreparando] = useState<{ archivo: File; donde: Donde; indice: number } | null>(null)
   const [eligiendoPoster, setEligiendoPoster] = useState<{ bloque: Extract<BloqueMedio, { tipo: 'video' }>; donde: Donde } | null>(null)
@@ -522,12 +536,16 @@ export default function App() {
     return () => document.removeEventListener('keydown', teclas)
   }, [estado.pantalla])
 
+  // Un aviso con «Deshacer» solo se ve mientras deshaga algo: si el capitulo ya
+  // volvio por otro camino (la barra, ⌘Z), «Borraste…» seria mentira.
+  const vivos = avisos.filter((a) => !a.deshacer || trasAviso(estado, a.deshacer))
+
   return (
     <TextosCtx.Provider value={ui}>
      <LenguaCtx.Provider value={lengua}>
       <DespachoCtx.Provider value={despachar}>
       <MediosCtx.Provider value={medios}>
-      <AjustarCtx.Provider value={setAjustando}>
+      <AjustarCtx.Provider value={ajustar}>
       <MultimediaCtx.Provider value={multimedia}>
         <AvisosCtx.Provider value={avisar}>
           {estado.pantalla === 'inicio' && (
@@ -576,14 +594,14 @@ export default function App() {
           )}
           <footer className="credito">{ui.credito}</footer>
           <div className="avisos" aria-live="polite">
-            {avisos.map((a) => (
+            {vivos.map((a) => (
               <div key={a.id} className={`aviso-breve aviso-${a.tipo}`} role={a.tipo === 'error' ? 'alert' : 'status'}>
                 <span>{a.texto}</span>
                 {a.deshacer && (
                   <button
                     type="button"
                     onClick={() => {
-                      despachar({ tipo: 'deshacer' })
+                      for (const accion of a.deshacer ?? []) despachar(accion)
                       setAvisos((x) => x.filter((y) => y.id !== a.id))
                     }}
                   >
@@ -603,10 +621,10 @@ export default function App() {
           </div>
           {ajustando && (
             <AjustarImagen
-              imagen={ajustando}
-              kindleGeneral={estado.proyecto?.kindle ?? ENTREGA_KINDLE_POR_DEFECTO}
-              kindlePropio={estado.proyecto?.kindlePorImagen?.[ajustando.id]}
-              alHecho={(nueva) => despachar({ tipo: 'sustituirImagen', viejo: ajustando.id, nuevo: nueva.id })}
+              imagen={ajustando.imagen}
+              motivo={ajustando.motivo}
+              kindleGeneral={deTodas}
+              kindlePropio={propios?.[ajustando.imagen.id]}
               alCerrar={() => setAjustando(null)}
             />
           )}

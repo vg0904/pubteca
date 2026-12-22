@@ -15,8 +15,8 @@ import {
   type Estrofas,
 } from '../versos'
 import type { Ui } from '../../i18n'
-import { arreglable } from '../imagen-ajuste'
-import { conMod, MOD, useAjustar, useDespacho, useMedios, useMultimedia, useTextos } from './contexto'
+import { arreglable, seArreglaEnKindle } from '../imagen-ajuste'
+import { conMod, MOD, useAjustar, useAvisar, useDespacho, useMedios, useMultimedia, useTextos } from './contexto'
 import { ACEPTA_MEDIO, elegirArchivos, esArrastreDeArchivos, imagenesDe, mediosDe } from './archivos'
 import { focoPendiente } from './foco'
 import { Menu } from './Menu'
@@ -24,6 +24,21 @@ import { TODO_PERMITIDO, type Permitidos } from './permitidos'
 import { TextoEditable } from './TextoEditable'
 
 const ahora = (): number => Date.now()
+
+/**
+ * Quitar un bloque con un boton: se dice y se ofrece deshacerlo, como al borrar
+ * un capitulo. Con el teclado no: ahi borrar es escribir, y ⌘Z esta a mano.
+ */
+function useQuitarBloque(donde: Donde): (b: Bloque) => void {
+  const ui = useTextos()
+  const despachar = useDespacho()
+  const avisar = useAvisar()
+  return (b) => {
+    despachar({ tipo: 'borrarBloque', donde, bloque: b.id, nuevoId: crearId('b') })
+    const vacio = (b.tipo === 'parrafo' || b.tipo === 'subtitulo') && b.tramos.every((t) => t.texto.trim() === '')
+    if (!vacio) avisar(ui.editor.quitado[b.tipo], { deshacer: [{ tipo: 'devolverBloque', donde, bloque: b.id }] })
+  }
+}
 
 /** El foco solo le llega al bloque al que va: asi los demas no se repintan. */
 function focoPara(foco: Foco | null, id: string): Foco | null {
@@ -315,8 +330,10 @@ const BloqueVersos = memo(function BloqueVersos({
 // Ilustracion
 // ---------------------------------------------------------------------------
 
+type RolAvisos = 'ilustracion' | 'portada' | 'logo'
+
 /** Una linea de aviso, con icono Y palabra, y su arreglo si lo tiene. */
-function LineaAviso({ grupo, imagen }: { grupo: Grupo; imagen: Imagen }) {
+function LineaAviso({ grupo, imagen, rol }: { grupo: Grupo; imagen: Imagen; rol: RolAvisos }) {
   const ui = useTextos()
   const ajustar = useAjustar()
   return (
@@ -333,7 +350,15 @@ function LineaAviso({ grupo, imagen }: { grupo: Grupo; imagen: Imagen }) {
         {/* El aviso trae su arreglo: mandar al autor a otro programa es lo
             que hacia el reporte de texto, y es lo que no se arregla nunca. */}
         {arreglable(grupo.clave) && (
-          <button type="button" className="enlace arreglar" onClick={() => ajustar(imagen)}>
+          <button
+            type="button"
+            className="enlace arreglar"
+            onClick={() =>
+              // La portada y el logo no van en el EPUB de Kindle: su ajuste de
+              // Kindle no arreglaria nada.
+              ajustar(imagen, { clave: grupo.clave, enKindle: rol === 'ilustracion' && seArreglaEnKindle(grupo.clave) })
+            }
+          >
             {ui.ajustar.arreglar}
           </button>
         )}
@@ -354,9 +379,10 @@ function LineaAviso({ grupo, imagen }: { grupo: Grupo; imagen: Imagen }) {
  * Cada tienda sale siempre, tenga avisos o no: una tienda sin avisos dice
  * «lista», que es informacion, no silencio. El reparto, en `avisos.ts`.
  */
-export function AvisosDeImagen({ imagen, rol }: { imagen: Imagen; rol: 'ilustracion' | 'portada' | 'logo' }) {
+export function AvisosDeImagen({ imagen, rol, notaKindle }: { imagen: Imagen; rol: RolAvisos; notaKindle?: string | undefined }) {
   const ui = useTextos()
-  const grupos = avisosDeImagen(imagen, rol)
+  const { comprimeKindle } = useMedios()
+  const grupos = avisosDeImagen(imagen, rol, rol === 'ilustracion' && comprimeKindle(imagen.id))
   const reparto = porTienda(grupos)
   return (
     <div className="avisos-tiendas">
@@ -365,7 +391,7 @@ export function AvisosDeImagen({ imagen, rol }: { imagen: Imagen; rol: 'ilustrac
       {TIENDAS.map((t: Tienda) => (
         <section key={t} className="avisos-tienda">
           <h4>{ui.tiendas[t]}</h4>
-          {reparto[t].length === 0 ? (
+          {reparto[t].length === 0 && !(t === 'kindle' && notaKindle) ? (
             <p className="tienda-lista">
               <span className="nivel-icono" aria-hidden="true">
                 ✓
@@ -375,8 +401,17 @@ export function AvisosDeImagen({ imagen, rol }: { imagen: Imagen; rol: 'ilustrac
           ) : (
             <ul className="avisos-imagen">
               {reparto[t].map((g) => (
-                <LineaAviso key={g.clave + g.mensajes[0]} grupo={g} imagen={imagen} />
+                <LineaAviso key={g.clave + g.mensajes[0]} grupo={g} imagen={imagen} rol={rol} />
               ))}
+              {t === 'kindle' && notaKindle && (
+                <li className="nivel-nota">
+                  <span className="nivel-icono" aria-hidden="true">
+                    {ui.niveles.nota.icono}
+                  </span>
+                  <span className="sr">{ui.niveles.nota.palabra}: </span>
+                  <span>{notaKindle}</span>
+                </li>
+              )}
             </ul>
           )}
         </section>
@@ -401,6 +436,7 @@ const BloqueIlustracion = memo(function BloqueIlustracion({
   const ui = useTextos()
   const despachar = useDespacho()
   const ajustar = useAjustar()
+  const quitar = useQuitarBloque(donde)
   const { repo, imagenes, subir } = useMedios()
   const ref = useFocoDeTarjeta(foco)
   const imagen = imagenes.get(bloque.imagenId)
@@ -518,7 +554,7 @@ const BloqueIlustracion = memo(function BloqueIlustracion({
               desactivada: indice === total - 1,
               accion: () => despachar({ tipo: 'moverBloque', donde, bloque: bloque.id, delta: 1 }),
             },
-            { etiqueta: ui.ilustracion.quitar, peligro: true, accion: () => despachar({ tipo: 'borrarBloque', donde, bloque: bloque.id }) },
+            { etiqueta: ui.ilustracion.quitar, peligro: true, accion: () => quitar(bloque) },
           ]}
         />
       </div>
@@ -554,6 +590,7 @@ const BloqueMedio = memo(function BloqueMedio({
   const despachar = useDespacho()
   const { repo } = useMedios()
   const { elegirPoster } = useMultimedia()
+  const quitar = useQuitarBloque(donde)
   const ref = useFocoDeTarjeta(foco)
   const medio = repo?.medios().get(bloque.medioId)
   const url = repo?.urlMedio(bloque.medioId)
@@ -631,7 +668,7 @@ const BloqueMedio = memo(function BloqueMedio({
               desactivada: indice === total - 1,
               accion: () => despachar({ tipo: 'moverBloque', donde, bloque: bloque.id, delta: 1 }),
             },
-            { etiqueta: ui.medio.quitar, peligro: true, accion: () => despachar({ tipo: 'borrarBloque', donde, bloque: bloque.id }) },
+            { etiqueta: ui.medio.quitar, peligro: true, accion: () => quitar(bloque) },
           ]}
         />
       </div>
@@ -799,6 +836,7 @@ export function BarraFormato({
 }) {
   const ui = useTextos()
   const despachar = useDespacho()
+  const quitar = useQuitarBloque(donde)
   const [estado, setEstado] = useState({ cursiva: false, negrita: false })
   const indice = bloques.findIndex((b) => b.id === activo)
   const bloque = bloques[indice]
@@ -922,7 +960,7 @@ export function BarraFormato({
         title={ui.editor.borrarBloque}
         aria-label={ui.editor.borrarBloque}
         disabled={!bloque}
-        onClick={() => bloque && despachar({ tipo: 'borrarBloque', donde, bloque: bloque.id })}
+        onClick={() => bloque && quitar(bloque)}
       >
         ✕
       </button>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   capituloActual,
   extraActual,
@@ -55,8 +55,27 @@ function BarraSuperior({
   const [ahora] = useState(() => Date.now())
   const ultima = proyecto.ultimaCopia
   const vieja = ultima === undefined || diasEntre(ultima, ahora) >= DIAS_COPIA_VIEJA
+
+  // Lo que se pega debajo (la barra de formato, la lista de capitulos) necesita
+  // saber cuanto mide esta, y no es fijo: en una tableta pasa a dos filas. Con
+  // un numero puesto a mano, los botones de cursiva y negrita quedaban tapados.
+  const barra = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = barra.current
+    if (!el) return undefined
+    const raiz = document.documentElement
+    const medir = (): void => raiz.style.setProperty('--alto-barra', `${el.offsetHeight}px`)
+    medir()
+    const ojo = new ResizeObserver(medir)
+    ojo.observe(el)
+    return () => {
+      ojo.disconnect()
+      raiz.style.removeProperty('--alto-barra')
+    }
+  }, [])
+
   return (
-    <header className="barra">
+    <header className="barra" ref={barra}>
       <button type="button" className="marca" onClick={() => despachar({ tipo: 'cerrar' })} title={ui.barra.inicio}>
         <img className="logo-app" src={`${import.meta.env.BASE_URL}icono-192.png`} alt="" width={22} height={22} />
         {ui.nombre}
@@ -105,7 +124,7 @@ function ListaCapitulos({ capitulos, activo, seccion }: { capitulos: readonly Ca
   const mover = (id: string, a: number): void => despachar({ tipo: 'moverCapitulo', id, a })
   const borrar = (c: Capitulo, i: number): void => {
     despachar({ tipo: 'borrarCapitulo', id: c.id })
-    avisar(ui.capitulos.borrado(nombreDeCapitulo(c, i)), { deshacer: true })
+    avisar(ui.capitulos.borrado(nombreDeCapitulo(c, i)), { deshacer: [{ tipo: 'devolverCapitulo', id: c.id }] })
   }
 
   const soltar = (e: React.DragEvent): void => {

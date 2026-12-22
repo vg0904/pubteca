@@ -3,7 +3,7 @@ import { TARIFA_POR_MB } from '../../core/reporte'
 import { agrupar, cuentas, type Grupo } from '../avisos'
 import { descargar } from '../copia'
 import { ajusteKindle, entregaKindle, imagenesDeKindle, muestrasPara, pesoDeMedios } from '../entrega'
-import type { Estado } from '../estado'
+import type { Accion, Estado } from '../estado'
 import { blobDelLibro, conLienzo, generarLibros, type Generado } from '../generar'
 import { ajusteEnLote, bppJpeg, bppMedido, conSufijo, pesoTotalEstimado, sinCambios } from '../imagen-ajuste'
 import { ajustarImagen } from '../imagen-canvas'
@@ -369,6 +369,7 @@ function AntesDeDescargar({ p, imagenes }: { p: Proyecto; imagenes: ReadonlyMap<
     if (!repo || ocupado) return
     setOcupado(true)
     let hechas = 0
+    const vuelta: Accion[] = []
     try {
       for (const id of delLote) {
         const imagen = imagenes.get(id)
@@ -383,6 +384,7 @@ function AntesDeDescargar({ p, imagenes }: { p: Proyecto; imagenes: ReadonlyMap<
           ])
           if (!nueva) continue
           despachar({ tipo: 'sustituirImagen', viejo: id, nuevo: nueva.id })
+          vuelta.push({ tipo: 'sustituirImagen', viejo: nueva.id, nuevo: id })
           hechas++
         } catch {
           // Una imagen que este navegador no sabe codificar no para a las
@@ -390,7 +392,10 @@ function AntesDeDescargar({ p, imagenes }: { p: Proyecto; imagenes: ReadonlyMap<
         }
       }
       // Y lo que solo le pasa a Kindle se resuelve con la casilla de comprimir.
-      if (faltaComprimir) despachar({ tipo: 'entregaKindle', cambios: { comprimir: true }, ahora: Date.now() })
+      if (faltaComprimir) {
+        despachar({ tipo: 'entregaKindle', cambios: { comprimir: true }, ahora: Date.now() })
+        vuelta.push({ tipo: 'entregaKindle', cambios: { comprimir: false }, ahora: Date.now() })
+      }
       // Lo que se diga tiene que ser lo que de verdad paso: tocar la casilla de
       // comprimir no es haber arreglado ninguna imagen.
       const dicho =
@@ -399,7 +404,7 @@ function AntesDeDescargar({ p, imagenes }: { p: Proyecto; imagenes: ReadonlyMap<
           : faltaComprimir
             ? ui.descargar.antes.comprimirPuesto
             : ui.descargar.antes.nadaQueHacer
-      avisar(dicho, { deshacer: hechas > 0 || faltaComprimir })
+      avisar(dicho, vuelta.length > 0 ? { deshacer: vuelta } : {})
     } finally {
       setOcupado(false)
     }

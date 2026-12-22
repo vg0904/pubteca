@@ -292,6 +292,14 @@ describe('lo que les queda a las imagenes antes de descargar', () => {
     expect(r.find((x) => x.clave === 'p3')?.tiendas).toEqual(['apple', 'kindle'])
   })
 
+  it('la que ya tiene su ajuste de Kindle no se queja de Kindle, pero si de Apple Books', () => {
+    const { p, imagenes } = conBanderas([{ alfa: true }, { alfa: true }, { p3: true }])
+    const propio = { calidad: 80, grises: false, ladoLargo: 0 }
+    const r = pendientesDeImagenes({ ...p, kindlePorImagen: { 'img-0': propio, 'img-2': propio } }, imagenes)
+    expect(r.find((x) => x.clave === 'transparencia')?.imagenes).toEqual(['img-1'])
+    expect(r.find((x) => x.clave === 'p3')?.imagenes).toEqual(['img-2'])
+  })
+
   it('sin imagenes no hay nada que recordar: la seccion no sale', () => {
     const { p, imagenes } = libroIlustrado(0)
     expect(pendientesDeImagenes(p, imagenes)).toEqual([])

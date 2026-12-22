@@ -37,6 +37,14 @@ El idioma de la interfaz NO es el idioma del libro: ese se elige en «Descargar
 EPUB», vive en `datos.idioma` y decide los textos que van DENTRO del EPUB
 (`core/textos-libro.ts`).
 
+## El «Deshacer» de los avisos
+
+El de la barra deshace lo ultimo. El de un aviso («Borraste el capitulo 3»)
+deshace lo que dice ESE aviso, aunque despues se haya escrito o borrado otra
+cosa: lleva sus propias acciones (`devolverCapitulo`, `devolverBloque`...), que
+sacan lo borrado de la historia y lo ponen en su sitio como un cambio mas. Un
+aviso cuyas acciones ya no cambian nada (`trasAviso`) deja de verse.
+
 ## Las imagenes: dos decisiones distintas
 
 - **De autor, imagen por imagen** (`imagen-ajuste.ts` + `ui/AjustarImagen.tsx`):
@@ -44,6 +52,8 @@ EPUB», vive en `datos.idioma` y decide los textos que van DENTRO del EPUB
   decide en cada imagen. El cuadro codifica la imagen de verdad para decir lo
   que va a pesar; una tabla de bytes/pixel se equivoca por mucho con un dibujo
   concreto.
+  Se abre con el dibujo entero, salvo que se venga a arreglar la proporcion, y
+  enseña apagado lo que se recorta. Nada se guarda hasta pulsar guardar.
 - **De entrega, para todas a la vez** (`entrega.ts` + la pantalla de descarga):
   si a Kindle se le manda una version mas ligera. Es la misma decision para las
   treinta ilustraciones del libro, asi que pedirla una por una serian treinta

@@ -4,7 +4,7 @@ import { objetivoTitulo, type Donde, type Foco } from '../estado'
 import { crearId } from '../ids'
 import { textoDeTramos, type Capitulo, type Extra, type Tramo } from '../modelo'
 import { etiquetaReconocida } from '../revision'
-import { useAjustar, useDespacho, useMedios, useTextos } from './contexto'
+import { useAjustar, useAvisar, useDespacho, useMedios, useTextos } from './contexto'
 import { AvisosDeImagen, BarraFormato, EditorBloques } from './EditorBloques'
 import { Menu } from './Menu'
 import { PAGINA, SOLO_TEXTO, TODO_PERMITIDO } from './permitidos'
@@ -61,6 +61,7 @@ function Titulo({
 function Aperturas({ capitulo }: { capitulo: Capitulo }) {
   const ui = useTextos()
   const ajustar = useAjustar()
+  const avisar = useAvisar()
   const despachar = useDespacho()
   const { repo, imagenes } = useMedios()
   if (capitulo.aperturas.length === 0) return null
@@ -104,7 +105,12 @@ function Aperturas({ capitulo }: { capitulo: Capitulo }) {
                   {
                     etiqueta: ui.ilustracion.quitar,
                     peligro: true,
-                    accion: () => despachar({ tipo: 'quitarApertura', capitulo: capitulo.id, indice: i }),
+                    accion: () => {
+                      despachar({ tipo: 'quitarApertura', capitulo: capitulo.id, indice: i })
+                      avisar(ui.editor.quitado.ilustracion, {
+                        deshacer: [{ tipo: 'devolverApertura', capitulo: capitulo.id, indice: i, apertura: a }],
+                      })
+                    },
                   },
                 ]}
               />

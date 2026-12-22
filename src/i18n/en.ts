@@ -181,6 +181,15 @@ export const ui: Ui = {
     subirBloque: 'Move the block up',
     bajarBloque: 'Move the block down',
     borrarBloque: 'Delete the block',
+    quitado: {
+      parrafo: 'You removed the paragraph.',
+      subtitulo: 'You removed the subheading.',
+      escena: 'You removed the scene break.',
+      versos: 'You removed the verse.',
+      ilustracion: 'You removed the illustration.',
+      audio: 'You removed the audio.',
+      video: 'You removed the video.',
+    },
     // insert
     insertar: 'Insert here',
     insertarAlFinal: 'Add:',
@@ -308,7 +317,7 @@ export const ui: Ui = {
     arreglar: 'Fix it',
     pestanas: 'Which store',
     resolucion: 'Resolution',
-    listo: 'Done',
+    guardarKindle: 'Save for Kindle',
     // La pestaña de Kindle no ajusta OTRA imagen: dice que hacerle a esta al
     // entregarla. Ver la cabecera de ui/AjustarImagen.tsx.
     kindle: {
@@ -322,7 +331,8 @@ export const ui: Ui = {
       sinComprimir: 'Right now Kindle gets this image untouched, like Apple Books. You can change it for all of them in “Download EPUB”.',
       resolucionAyuda: (ancho: number, alto: number) => `Kindle will get it at ${ancho} × ${alto} px.`,
       volverAlGeneral: 'Back to the setting for all',
-      cuando: 'This is saved as you set it. The Kindle version is prepared when you download the EPUBs.',
+      cuando: 'The Kindle version is prepared when you download the EPUBs, with whatever you save here.',
+      hecho: 'Kindle setting saved.',
     },
     titulo: 'Adjust the image',
     ayuda: 'It is saved as a new image; the one you uploaded is untouched, and “Undo” brings it back.',
@@ -340,7 +350,10 @@ export const ui: Ui = {
     zoom: 'Zoom',
     zoomAyuda: 'Zoom in to leave out whatever you do not want.',
     encuadre: 'What stays in frame',
-    encuadreAyuda: 'Drag the picture to frame it. Anything outside the frame will not reach the book.',
+    encuadreAyuda: 'Drag the picture to frame it. The dimmed part, outside the frame, will not reach the book.',
+    entera: 'The whole drawing goes in: nothing is cropped.',
+    recorta: (ancho: number, alto: number) =>
+      `This crops ${[ancho > 0 && `${ancho}% of the width`, alto > 0 && `${alto}% of the height`].filter(Boolean).join(' and ')}.`,
     centrar: 'Centre',
     todo: 'The whole image',
     tamano: 'Final size',
@@ -383,6 +396,7 @@ export const ui: Ui = {
     contraportada: 'Back cover',
     contraportadaAyuda: 'It goes at the end of the book, as the last page.',
     incluirContraportada: 'Include the back cover in the book',
+    kindlePideJpg: 'KDP does not take PNG: download it as a JPG at the bottom of “Cover”.',
     logo: 'The half-title page',
     logoAyuda:
       'The half-title is the title page, before the first chapter. Kindle uses no image here: there the title goes as text, which adapts on its own.',
@@ -468,7 +482,7 @@ export const ui: Ui = {
     identidad: (titulo: string, autor: string) =>
       `You already downloaded this book as “${titulo}”${autor ? ` by ${autor}` : ''}. If you have published it, changing the title or the author makes it ANOTHER book for the stores (without an ISBN, its identifier comes from those two fields). If you have not published it yet, nothing happens.`,
     revision: 'Before generating',
-    todoBien: 'Nothing to look at before generating.',
+    todoBien: 'Nothing is missing from the text or the book details.',
     ir: 'Go',
     generar: 'Prepare both EPUBs',
     regenerar: 'Prepare them again',
@@ -496,7 +510,7 @@ export const ui: Ui = {
     antes: {
       titulo: 'Before you download',
       ayuda:
-        'This is what your images still need. The warnings are on each image\u2019s card too, but there you have to go chapter by chapter, and once the book is up on KDP there is no going back.',
+        'This is what your images still need. The warnings are on each image\u2019s card too; here you see them all together, before you upload the book.',
       cuales: (n: number, lista: string) => (n === 1 ? lista : `${n}: ${lista}`),
       conComprimir: 'Fixed by \u201cCompress them as JPEG for Kindle\u201d, just above.',
       arreglar: (n: number) => (n === 1 ? 'Fix it (1 image)' : `Fix all of them (${n})`),
@@ -506,7 +520,7 @@ export const ui: Ui = {
       hecho: (n: number) => (n === 1 ? '1 image fixed.' : `${n} images fixed.`),
       nadaQueHacer: 'There was nothing to fix without cropping the drawing.',
       noBloquea:
-        'You can download anyway: none of this stops you publishing. Large images only make delivery dearer on Amazon and look worse on big screens. What has to be fixed by cropping is left alone here: that is decided on each drawing.',
+        'You can download anyway: none of this stops you publishing. Heavy images make delivery dearer on Amazon, and small ones look blurry on big screens. What has to be fixed by cropping is left alone here: that is decided on each drawing.',
     },
     medios: {
       titulo: 'Audio and video',
