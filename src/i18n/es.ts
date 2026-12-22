@@ -235,7 +235,7 @@ export const ui = {
     video: 'Video',
     audio: 'Audio',
     soloApple: 'Solo va en el EPUB de Apple Books: Kindle no admite audio ni video.',
-    acompana: 'Quien lee lo pone en marcha, y sigue sonando mientras pasa las páginas de este capítulo. Se corta poco después de pasar al siguiente. Si es la narración o la música del capítulo, ponlo al principio.',
+    acompana: 'Sigue sonando mientras se lee este capítulo y se corta poco después de pasar al siguiente. Si es su narración o su música, ponlo al principio.',
     sinDescripcion: 'Sin descripción',
     sinPoster: 'Falta la imagen de portada del video (el póster): Apple Books la exige.',
     menu: 'Opciones del audio o del video',
