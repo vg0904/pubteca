@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Copia } from '../abrir-copia'
 import type { ResumenProyecto } from '../almacen'
 import { diasEntre } from '../formato'
 import { ConfirmarCopia } from './AbrirCopia'
 import { esArrastreDeArchivos } from './archivos'
 import { useTextos } from './contexto'
+import { useDevolverFoco, useFocoAlEntrar } from './enfocar'
 import { SelectorIdioma } from './SelectorIdioma'
 
 export const ACEPTA_MANUSCRITO = '.docx,.md,.markdown,.txt,image/png,image/jpeg,.zip'
@@ -14,8 +15,17 @@ export function PegarTexto({ alUsar, alCancelar }: { alUsar: (texto: string, htm
   const ui = useTextos()
   const [texto, setTexto] = useState('')
   const html = useRef<{ texto: string; html: string } | null>(null)
+  useDevolverFoco()
   return (
-    <div className="pegar" role="dialog" aria-label={ui.importar.pegar}>
+    <div
+      className="pegar"
+      role="dialog"
+      aria-label={ui.importar.pegar}
+      onKeyDown={(e) => {
+        // Con texto dentro no: Escape no puede tirar un manuscrito pegado.
+        if (e.key === 'Escape' && texto.trim() === '') alCancelar()
+      }}
+    >
       <p className="ayuda">{ui.importar.pegarAyuda}</p>
       <textarea
         autoFocus
@@ -84,8 +94,52 @@ export function PantallaInicio({
   const [pegando, setPegando] = useState(false)
   // La hora de cuando se abrio la pantalla basta para «modificado hace N días».
   const [ahora] = useState(() => Date.now())
+  const pantalla = useFocoAlEntrar<HTMLElement>(true)
+  // A mano y no con useDevolverFoco: mientras se lee la copia, este boton esta
+  // desactivado, y un boton desactivado ya ha perdido el foco.
+  const abrirCopia = useRef<HTMLButtonElement>(null)
+  const cancelarCopia = (): void => {
+    alCancelarCopia()
+    abrirCopia.current?.focus()
+  }
+
+  // El manuscrito se puede soltar en CUALQUIER parte: la tarjeta es un blanco
+  // pequeño, y fallarlo por un dedo sacaba al autor de la app.
+  const recoger = useRef(alSoltar)
+  useEffect(() => {
+    recoger.current = alSoltar
+  })
+  const libre = ocupado === null
+  useEffect(() => {
+    const encimaDe = (e: DragEvent): void => {
+      if (!libre || !esArrastreDeArchivos(e)) return
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+      setEncima(true)
+    }
+    // `relatedTarget` es null solo al salir de la ventana, no al pasar de un
+    // elemento a otro.
+    const fuera = (e: DragEvent): void => {
+      if (e.relatedTarget === null) setEncima(false)
+    }
+    const soltar = (e: DragEvent): void => {
+      setEncima(false)
+      if (!libre || !esArrastreDeArchivos(e)) return
+      e.preventDefault()
+      recoger.current(Array.from(e.dataTransfer?.files ?? []))
+    }
+    window.addEventListener('dragover', encimaDe)
+    window.addEventListener('dragleave', fuera)
+    window.addEventListener('drop', soltar)
+    return () => {
+      window.removeEventListener('dragover', encimaDe)
+      window.removeEventListener('dragleave', fuera)
+      window.removeEventListener('drop', soltar)
+    }
+  }, [libre])
+
   return (
-    <main className="inicio">
+    <main className="inicio" ref={pantalla} tabIndex={-1}>
       <SelectorIdioma className="idioma-inicio" />
       <header>
         <h1>
@@ -103,21 +157,7 @@ export function PantallaInicio({
           <strong>{ui.inicio.nuevo}</strong>
           <span>{ui.inicio.nuevoDetalle}</span>
         </button>
-        <div
-          className={`tarjeta-accion soltar${encima ? ' encima' : ''}`}
-          onDragOver={(e) => {
-            if (!esArrastreDeArchivos(e)) return
-            e.preventDefault()
-            setEncima(true)
-          }}
-          onDragLeave={() => setEncima(false)}
-          onDrop={(e) => {
-            if (!esArrastreDeArchivos(e)) return
-            e.preventDefault()
-            setEncima(false)
-            alSoltar(Array.from(e.dataTransfer.files))
-          }}
-        >
+        <div className={`tarjeta-accion soltar${encima ? ' encima' : ''}`}>
           <strong>{ui.inicio.importar}</strong>
           <span>{ui.inicio.importarDetalle}</span>
           <div className="botones">
@@ -133,13 +173,13 @@ export function PantallaInicio({
       </div>
 
       <div className="abrir-copia">
-        <button type="button" className="boton-secundario" onClick={alAbrirCopia} disabled={ocupado !== null}>
+        <button ref={abrirCopia} type="button" className="boton-secundario" onClick={alAbrirCopia} disabled={ocupado !== null}>
           {ui.copia.abrir}
         </button>
         <span className="ayuda">{ui.copia.abrirDetalle}</span>
       </div>
 
-      {copia && <ConfirmarCopia copia={copia} ocupado={ocupado !== null} alAbrir={alConfirmarCopia} alCancelar={alCancelarCopia} />}
+      {copia && <ConfirmarCopia copia={copia} ocupado={ocupado !== null} alAbrir={alConfirmarCopia} alCancelar={cancelarCopia} />}
 
       {pegando && (
         <PegarTexto

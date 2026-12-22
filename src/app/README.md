@@ -37,6 +37,18 @@ El idioma de la interfaz NO es el idioma del libro: ese se elige en «Descargar
 EPUB», vive en `datos.idioma` y decide los textos que van DENTRO del EPUB
 (`core/textos-libro.ts`).
 
+Un libro nuevo empieza en el idioma de la interfaz, y al importar mandan las
+cabeceras del manuscrito («Chapter 3» es un libro en ingles). Las palabras con
+las que se numera y se sugiere estan en `etiquetas.ts`, y son las que separa el
+motor (`RE_TITULO`).
+
+## El foco del teclado
+
+Al cambiar de pantalla o cerrar un cuadro desaparece el boton que se pulso, y el
+navegador deja el foco en `<body>`. `ui/enfocar.ts` lo lleva a la pantalla nueva
+(`useFocoAlEntrar`) o lo devuelve a quien abrio el cuadro (`useDevolverFoco`).
+Una pantalla o un cuadro nuevos tienen que usar uno de los dos.
+
 ## El «Deshacer» de los avisos
 
 El de la barra deshace lo ultimo. El de un aviso («Borraste el capitulo 3»)

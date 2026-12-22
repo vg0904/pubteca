@@ -58,9 +58,12 @@ export const RE_ESCENA = /^(?:[*\-_]\s*){3,}$|^[⁂❦✦◆•~]+$/u
 /**
  * Cabecera de capitulo. La clase excluyente del numero contiene espacio, `:`,
  * `.`, `-`, EN DASH (U+2013) y EM DASH (U+2014).
+ *
+ * DIVERGENCIA: el Python solo conoce las palabras en español, y un libro en
+ * ingles salia sin separar «Chapter 3» de su titulo. Ver tests/divergencias.ts.
  */
 export const RE_TITULO =
-  /^((?:cap[ií]tulo|cap\.)\s+[^\s:.\-–—]+|pr[oó]logo|ep[ií]logo|interludio)\s*(?:[:.\-–—]\s*(.*))?$/iu
+  /^((?:cap[ií]tulo|cap\.|chapter)\s+[^\s:.\-–—]+|pr[oó]logo|ep[ií]logo|interludio|prologue|epilogue|interlude)\s*(?:[:.\-–—]\s*(.*))?$/iu
 
 /** Separador que `capitulos()` usa para partir la cabecera del titulo. */
 export const RE_SEPARADOR_TITULO = /\s*[:.\-–—]\s*/u

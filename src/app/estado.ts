@@ -21,10 +21,11 @@ import { CONFIG_IMPRESO_POR_DEFECTO, conFuente, normalizarConfig, type ConfigImp
 import { CONFIG_CUBIERTA_POR_DEFECTO, normalizarCubierta, type Ajuste, type ConfigCubierta, type EstiloId, type PiezaContra, type Punto, type QuePieza } from '../core/impreso/cubierta-config'
 import { nombreSeguro } from '../core/texto'
 import { textosLibro } from '../core/textos-libro'
+import { etiquetaNumerada, idiomaDeCabeceras } from './etiquetas'
 import { reducirImportacion, type AccionImportacion, type Importacion } from './importacion'
 import { KINDLE_PROPIO_POR_DEFECTO, type KindlePropio } from './imagen-ajuste'
 import {
-  DATOS_POR_DEFECTO,
+  datosEnIdioma,
   ENTREGA_KINDLE_POR_DEFECTO,
   versionNecesaria,
   idsDeImagenes,
@@ -123,7 +124,8 @@ export const ESTADO_INICIAL: Estado = {
 
 export type Accion =
   // ciclo de vida
-  | { readonly tipo: 'nuevoProyecto'; readonly id: string; readonly capitulo: string; readonly bloque: string }
+  /** `idioma` es el del LIBRO, que empieza siendo el de la interfaz. Se cambia en «Descargar EPUB». */
+  | { readonly tipo: 'nuevoProyecto'; readonly id: string; readonly capitulo: string; readonly bloque: string; readonly idioma?: string }
   | { readonly tipo: 'abrir'; readonly proyecto: Proyecto; readonly imagenes: readonly Imagen[] }
   | { readonly tipo: 'cerrar' }
   | { readonly tipo: 'irA'; readonly seccion: Seccion }
@@ -138,6 +140,8 @@ export type Accion =
       readonly tipo: 'incorporar'
       /** Para crear el proyecto si se importo desde la pantalla de inicio. */
       readonly idProyecto: string
+      /** El de la interfaz: vale para el libro si sus cabeceras no dicen otro. */
+      readonly idioma?: string
       readonly capitulos: readonly Capitulo[]
       readonly extras: readonly Extra[]
       readonly imagenes: readonly Imagen[]
@@ -280,13 +284,13 @@ export function capituloConTexto(c: Capitulo): boolean {
   )
 }
 
-export function proyectoVacio(id: string, capitulo: string, bloque: string): Proyecto {
+export function proyectoVacio(id: string, capitulo: string, bloque: string, idioma = 'es'): Proyecto {
   return {
     id,
     // Un libro nuevo no tiene medios: el formato minimo. Ver VERSION_PROYECTO.
     version: versionNecesaria({ capitulos: [], extras: [] }),
-    datos: DATOS_POR_DEFECTO,
-    capitulos: [{ id: capitulo, etiqueta: 'Capítulo 1', titulo: [], aperturas: [], bloques: [parrafoVacio(bloque)] }],
+    datos: datosEnIdioma(idioma),
+    capitulos: [{ id: capitulo, etiqueta: etiquetaNumerada(idioma, 1), titulo: [], aperturas: [], bloques: [parrafoVacio(bloque)] }],
     extras: [],
     laminas: [],
     portada: {},
@@ -344,7 +348,7 @@ function textoDeObjetivo(p: Proyecto, objetivo: string): string | null {
   return esBloqueDeTexto(b) ? textoDeTramos(b.tramos) : ''
 }
 
-const RE_NUMERADA = /^(cap[ií]tulo|cap\.)(\s+)(\p{Nd}+)$/iu
+const RE_NUMERADA = /^(cap[ií]tulo|cap\.|chapter)(\s+)(\p{Nd}+)$/iu
 
 /**
  * Pone en orden los numeros de las etiquetas «Capitulo N». Solo toca las que
@@ -368,8 +372,8 @@ export function numeracionDesordenada(capitulos: readonly Capitulo[]): boolean {
 }
 
 /** La etiqueta de un capitulo nuevo: el siguiente numero, si el libro numera. */
-export function etiquetaSiguiente(capitulos: readonly Capitulo[]): string {
-  if (capitulos.length === 0) return 'Capítulo 1'
+export function etiquetaSiguiente(capitulos: readonly Capitulo[], idioma = 'es'): string {
+  if (capitulos.length === 0) return etiquetaNumerada(idioma, 1)
   let max = 0
   let palabra = ''
   for (const c of capitulos) {
@@ -580,7 +584,7 @@ export function reducir(e: Estado, a: Accion): Estado {
   switch (a.tipo) {
     // -- ciclo de vida -----------------------------------------------------
     case 'nuevoProyecto': {
-      const nuevo = abrirEn(e, proyectoVacio(a.id, a.capitulo, a.bloque), new Map())
+      const nuevo = abrirEn(e, proyectoVacio(a.id, a.capitulo, a.bloque, a.idioma), new Map())
       // Entrada directa a un capitulo vacio con el cursor puesto: los datos
       // del libro se piden al descargar, no al empezar.
       return { ...nuevo, ...pedirFoco(e, objetivoTitulo(a.capitulo), 'inicio') }
@@ -614,7 +618,7 @@ export function reducir(e: Estado, a: Accion): Estado {
       for (const i of a.imagenes) imagenes.set(i.id, i)
       const primero = a.capitulos[0]?.id ?? null
       if (!p) {
-        const base = proyectoVacio(a.idProyecto, '', '')
+        const base = proyectoVacio(a.idProyecto, '', '', idiomaDeCabeceras(a.capitulos, a.idioma ?? 'es'))
         const nuevo = conExtras({ ...base, capitulos: [...a.capitulos] }, a.extras)
         return { ...abrirEn(e, nuevo, imagenes), capituloActivo: primero }
       }
@@ -655,7 +659,7 @@ export function reducir(e: Estado, a: Accion): Estado {
     case 'nuevoCapitulo': {
       const nuevo: Capitulo = {
         id: a.id,
-        etiqueta: etiquetaSiguiente(p.capitulos),
+        etiqueta: etiquetaSiguiente(p.capitulos, p.datos.idioma),
         titulo: [],
         aperturas: [],
         bloques: [parrafoVacio(a.bloque)],

@@ -13,6 +13,7 @@ import {
 } from '../importacion'
 import { textoDeTramos, type Bloque } from '../modelo'
 import { useDespacho, useTextos } from './contexto'
+import { useFocoAlEntrar } from './enfocar'
 import { Tramos, VistaCapitulo } from './VistaCapitulo'
 
 /** URL de las imagenes de la importacion, para la vista previa. Se sueltan al salir. */
@@ -148,6 +149,7 @@ export function PantallaImportar({
   const vacios = useMemo(() => capitulosVacios(imp), [imp])
   const url = useUrls(imp.imagenes)
   const documento = useRef<HTMLDivElement>(null)
+  const titulo = useFocoAlEntrar<HTMLHeadingElement>()
 
   const marcados = imp.cortes.filter((c) => c.marcado)
   const numeroDe = new Map(marcados.map((c, i) => [c.indice, i + 1]))
@@ -178,7 +180,9 @@ export function PantallaImportar({
   return (
     <div className="importar">
       <header className="importar-cabeza">
-        <h1>{ui.importar.revisa}</h1>
+        <h1 ref={titulo} tabIndex={-1}>
+          {ui.importar.revisa}
+        </h1>
         <p className="ayuda">
           <strong>{imp.nombre}</strong> · {ui.importar.revisaAyuda}
         </p>
@@ -286,7 +290,7 @@ export function PantallaImportar({
               <ul>
                 {imp.descartado.map((d) => (
                   <li key={d.que}>
-                    {ui.importar.descartadoQue[d.que] ?? d.que} ({ui.formato.numero(d.cuantos)}): {d.porque}
+                    {ui.importar.descartadoQue[d.que] ?? d.que} ({ui.formato.numero(d.cuantos)}): {ui.importar.descartadoPorque[d.que] ?? ''}
                   </li>
                 ))}
               </ul>

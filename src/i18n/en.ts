@@ -135,6 +135,32 @@ export const ui: Ui = {
     rehacer: 'Redo',
   },
 
+  nombres: {
+    libro: 'The book',
+    capituloSinTitulo: (n: number) => `Untitled chapter (no. ${n})`,
+    paginaSinTitulo: 'Untitled page',
+    dedicatoria: 'Dedication',
+    epigrafe: 'Epigraph',
+    portadaYLaminas: 'Cover and plates',
+    lamina: (n: number) => `Color plate ${n}`,
+    ilustracion: (n: number) => `illustration ${n}`,
+    roles: {
+      portada: 'The cover',
+      contraportada: 'The back cover',
+      logo: 'The logo',
+      logoBlanco: 'The logo for dark mode',
+      sello: 'The imprint’s logo',
+      selloBlanco: 'The imprint’s logo, light version',
+      isotipo: 'The imprint’s isotype',
+      isotipoBlanco: 'The imprint’s isotype, light version',
+    },
+  },
+
+  saltar: {
+    contenido: 'Skip to the content',
+    capitulos: 'Skip the chapter list',
+  },
+
   secciones: {
     capitulos: 'Chapters',
     portada: 'Cover and plates',
@@ -163,9 +189,9 @@ export const ui: Ui = {
 
   editor: {
     etiqueta: 'Label',
-    etiquetaAyuda: 'Capítulo 3, Prólogo, Epílogo, Interludio… or nothing.',
+    etiquetaAyuda: 'Chapter 3, Prologue, Epilogue, Interlude… or nothing.',
     etiquetaNoReconocida: (etiqueta: string) =>
-      `The book only splits off “Capítulo N”, “Prólogo”, “Epílogo” or “Interludio”. “${etiqueta}” will run into the title.`,
+      `The book only splits off “Chapter N”, “Prologue”, “Epilogue” or “Interlude”, in English or Spanish. “${etiqueta}” will run into the title.`,
     titulo: 'Chapter title',
     tituloPagina: 'Page title',
     parrafo: 'Write here, or paste your text…',
@@ -178,6 +204,8 @@ export const ui: Ui = {
     tipos: { parrafo: 'Paragraph', subtitulo: 'Subheading', versos: 'Verse' },
     cursiva: 'Italic',
     negrita: 'Bold',
+    letraCursiva: 'I',
+    letraNegrita: 'B',
     subirBloque: 'Move the block up',
     bajarBloque: 'Move the block down',
     borrarBloque: 'Delete the block',
@@ -553,7 +581,6 @@ export const ui: Ui = {
         'With these images, compressing saves nothing: PNG already stores them better than JPEG. The ones that do not improve are sent as they are.',
       calculando: 'Working it out…',
       noSePudo: 'I could not work out the size here. Prepare the EPUBs and you will see the real one.',
-      sinImagenes: 'This book has no images, so there is nothing to compress.',
       transparencia:
         'JPEG does not keep transparency: anything transparent will come out white. Kindle does that anyway.',
       soloKindle: 'The cover and the logo do not go into the Kindle EPUB, so they are not compressed.',
@@ -640,10 +667,11 @@ export const ui: Ui = {
   importar: {
     titulo: 'Import',
     elegir: 'Choose files…',
-    soltar: 'Drop your manuscript here',
+    soltar: 'or drop the file anywhere on this page',
     soltarDetalle:
       'A Word .docx with the whole book, or your chapters as .md or .txt (with their images, if they have any). You can paste the text instead.',
     pegar: 'Paste text…',
+    textoPegado: 'Pasted text',
     pegarAyuda: 'Paste the text here (Cmd+V or Ctrl+V). Italics survive if it comes from Word, Pages or Google Docs.',
     pegarListo: 'Use this text',
     leyendo: 'Reading the document…',
@@ -712,6 +740,18 @@ export const ui: Ui = {
       sub: 'subscripts',
       br: 'stray line breaks',
       nota: 'footnotes',
+    },
+    descartadoPorque: {
+      table: 'A novel’s EPUB carries no tables, and they do not fit on a phone screen.',
+      ul: 'Lists are not part of the book’s format.',
+      ol: 'Lists are not part of the book’s format.',
+      s: 'Strikethrough is not kept.',
+      u: 'Underlining is not kept: books use italics.',
+      a: 'Links stay as plain text.',
+      sup: 'Superscripts are not kept.',
+      sub: 'Subscripts are not kept.',
+      br: 'A stray line break becomes a new paragraph (and, inside a quotation, a new line of verse).',
+      nota: 'The book’s format has no footnotes: the mark stays as [1] in the text, and the note becomes a paragraph at the end of the document. Check where you want them.',
     },
     faltan: (n: number) =>
       n === 1

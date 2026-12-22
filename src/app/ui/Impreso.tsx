@@ -67,7 +67,9 @@ function Deslizador({ etiqueta, valor, texto, min, max, paso, alCambiar, ayuda }
       <span>
         {etiqueta} · <output>{texto}</output>
       </span>
-      <input type="range" min={min} max={max} step={paso} value={valor} onChange={(e) => alCambiar(Number(e.target.value))} />
+      {/* Con nombre propio: un <label> nombra al PRIMER campo que lleva dentro, y
+          <output> cuenta como campo, asi que el deslizador se quedaba sin el. */}
+      <input type="range" aria-label={etiqueta} aria-valuetext={texto} min={min} max={max} step={paso} value={valor} onChange={(e) => alCambiar(Number(e.target.value))} />
       <small>{ayuda}</small>
     </label>
   )

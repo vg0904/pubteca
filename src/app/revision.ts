@@ -15,6 +15,8 @@ import { arreglableEnLote, seArreglaEnKindle } from './imagen-ajuste'
 import { partirCabecera } from './importar/dialecto'
 import { capituloConTexto } from './estado'
 import { idsParaKindle, pesoDeMedios } from './entrega'
+import { ui as es } from '../i18n/es'
+import type { Ui } from '../i18n'
 import { esMedio, textoDeTramos, type Capitulo, type Extra, type Imagen, type Medio, type Proyecto } from './modelo'
 
 export type ClaveProblema =
@@ -43,17 +45,20 @@ export interface Problema {
   readonly que: string
 }
 
+/** Como se llama cada cosa del libro cuando el autor no le ha puesto nombre, en el idioma de la interfaz. */
+export type Nombres = Ui['nombres']
+
 /** Como se llama un capitulo en la interfaz: su etiqueta y su titulo, o su numero. */
-export function nombreDeCapitulo(c: Capitulo, indice: number): string {
+export function nombreDeCapitulo(c: Capitulo, indice: number, n: Nombres = es.nombres): string {
   const titulo = textoDeTramos(c.titulo).trim()
   if (c.etiqueta && titulo) return `${c.etiqueta}: ${titulo}`
-  return c.etiqueta || titulo || `Capítulo sin título (${indice + 1}.º)`
+  return c.etiqueta || titulo || n.capituloSinTitulo(indice + 1)
 }
 
-export function nombreDeExtra(x: Extra): string {
-  if (x.tipo === 'dedicatoria') return 'Dedicatoria'
-  if (x.tipo === 'epigrafe') return 'Epígrafe'
-  return textoDeTramos(x.titulo).trim() || 'Página sin título'
+export function nombreDeExtra(x: Extra, n: Nombres = es.nombres): string {
+  if (x.tipo === 'dedicatoria') return n.dedicatoria
+  if (x.tipo === 'epigrafe') return n.epigrafe
+  return textoDeTramos(x.titulo).trim() || n.paginaSinTitulo
 }
 
 /**
@@ -68,10 +73,10 @@ export function etiquetaReconocida(etiqueta: string): boolean {
   return partirCabecera(`${etiqueta}: x`).etiqueta === etiqueta
 }
 
-function imagenesUsadas(p: Proyecto): { id: string; ir: Problema['ir']; que: string }[] {
+function imagenesUsadas(p: Proyecto, n: Nombres): { id: string; ir: Problema['ir']; que: string }[] {
   const usadas: { id: string; ir: Problema['ir']; que: string }[] = []
   for (const [i, c] of p.capitulos.entries()) {
-    const nombre = nombreDeCapitulo(c, i)
+    const nombre = nombreDeCapitulo(c, i, n)
     for (const a of c.aperturas) usadas.push({ id: a.imagenId, ir: { capitulo: c.id }, que: nombre })
     for (const b of c.bloques) {
       if (b.tipo === 'ilustracion') usadas.push({ id: b.imagenId, ir: { capitulo: c.id }, que: nombre })
@@ -81,11 +86,11 @@ function imagenesUsadas(p: Proyecto): { id: string; ir: Problema['ir']; que: str
   }
   for (const x of p.extras) {
     for (const b of x.bloques) {
-      if (b.tipo === 'ilustracion') usadas.push({ id: b.imagenId, ir: { extra: x.id }, que: nombreDeExtra(x) })
+      if (b.tipo === 'ilustracion') usadas.push({ id: b.imagenId, ir: { extra: x.id }, que: nombreDeExtra(x, n) })
     }
   }
   for (const id of [...p.laminas, ...Object.values(p.portada)]) {
-    usadas.push({ id, ir: { seccion: 'portada' }, que: 'Portada y láminas' })
+    usadas.push({ id, ir: { seccion: 'portada' }, que: n.portadaYLaminas })
   }
   return usadas
 }
@@ -94,26 +99,27 @@ export function revisar(
   p: Proyecto,
   imagenes: ReadonlyMap<string, Imagen>,
   medios: ReadonlyMap<string, Medio> = new Map(),
+  n: Nombres = es.nombres,
 ): Problema[] {
   const r: Problema[] = []
-  if (p.datos.titulo.trim() === '') r.push({ clave: 'sinTitulo', nivel: 'bloquea', que: 'El libro' })
-  if (!p.capitulos.some(capituloConTexto)) r.push({ clave: 'sinTexto', nivel: 'bloquea', que: 'El libro' })
+  if (p.datos.titulo.trim() === '') r.push({ clave: 'sinTitulo', nivel: 'bloquea', que: n.libro })
+  if (!p.capitulos.some(capituloConTexto)) r.push({ clave: 'sinTexto', nivel: 'bloquea', que: n.libro })
 
   for (const [i, c] of p.capitulos.entries()) {
     if (!capituloConTexto(c)) {
-      r.push({ clave: 'capituloVacio', nivel: 'aviso', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i) })
+      r.push({ clave: 'capituloVacio', nivel: 'aviso', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i, n) })
     } else if (!c.etiqueta.trim() && !textoDeTramos(c.titulo).trim()) {
-      r.push({ clave: 'capituloSinTitulo', nivel: 'bloquea', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i) })
+      r.push({ clave: 'capituloSinTitulo', nivel: 'bloquea', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i, n) })
     }
   }
   for (const x of p.extras) {
     if (x.tipo === 'conTitulo' && !textoDeTramos(x.titulo).trim()) {
-      r.push({ clave: 'paginaSinTitulo', nivel: 'bloquea', ir: { extra: x.id }, que: nombreDeExtra(x) })
+      r.push({ clave: 'paginaSinTitulo', nivel: 'bloquea', ir: { extra: x.id }, que: nombreDeExtra(x, n) })
     }
   }
 
   const vistas = new Set<string>()
-  for (const u of imagenesUsadas(p)) {
+  for (const u of imagenesUsadas(p, n)) {
     if (imagenes.has(u.id)) continue
     const clave = `${u.que}|${u.id}`
     if (vistas.has(clave)) continue
@@ -124,15 +130,15 @@ export function revisar(
   // Audio y video: el que no esta, y lo que pesa todo junto.
   for (const [i, c] of p.capitulos.entries()) {
     if (c.bloques.some((b) => esMedio(b) && !medios.has(b.medioId))) {
-      r.push({ clave: 'faltaMedio', nivel: 'error', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i) })
+      r.push({ clave: 'faltaMedio', nivel: 'error', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i, n) })
     }
     if (c.bloques.some((b) => b.tipo === 'video' && b.posterId === null)) {
-      r.push({ clave: 'sinPoster', nivel: 'error', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i) })
+      r.push({ clave: 'sinPoster', nivel: 'error', ir: { capitulo: c.id }, que: nombreDeCapitulo(c, i, n) })
     }
   }
   const peso = pesoDeMedios(p, medios, imagenes)
-  if (peso.nivel === 'bloquea') r.push({ clave: 'mediosPasanLimite', nivel: 'bloquea', que: 'El libro' })
-  else if (peso.nivel === 'aviso') r.push({ clave: 'mediosPesan', nivel: 'aviso', que: 'El libro' })
+  if (peso.nivel === 'bloquea') r.push({ clave: 'mediosPasanLimite', nivel: 'bloquea', que: n.libro })
+  else if (peso.nivel === 'aviso') r.push({ clave: 'mediosPesan', nivel: 'aviso', que: n.libro })
   return r
 }
 
@@ -164,38 +170,29 @@ export function nombresLegibles(
   p: Proyecto,
   imagenes: ReadonlyMap<string, Imagen>,
   nombres: ReadonlyMap<string, string>,
+  n: Nombres = es.nombres,
 ): Map<string, string> {
   const r = new Map<string, string>()
   const original = (id: string): string => {
-    const n = imagenes.get(id)?.nombreOriginal
-    return n ? ` (${n})` : ''
-  }
-  const roles: Record<string, string> = {
-    portada: 'La portada',
-    contraportada: 'La contraportada',
-    logo: 'El logo',
-    logoBlanco: 'El logo para modo oscuro',
-    sello: 'El logo del sello',
-    selloBlanco: 'El logo del sello, en claro',
-    isotipo: 'El isotipo del sello',
-    isotipoBlanco: 'El isotipo del sello, en claro',
+    const suyo = imagenes.get(id)?.nombreOriginal
+    return suyo ? ` (${suyo})` : ''
   }
   for (const [rol, id] of Object.entries(p.portada)) {
     const nombre = nombres.get(id)
-    if (nombre) r.set(`portada/${nombre}`, `${roles[rol] ?? rol}${original(id)}`)
+    if (nombre) r.set(`portada/${nombre}`, `${n.roles[rol] ?? rol}${original(id)}`)
   }
   for (const [i, id] of p.laminas.entries()) {
     const nombre = nombres.get(id)
-    if (nombre) r.set(`ilustraciones/${nombre}`, `Lámina a color ${i + 1}${original(id)}`)
+    if (nombre) r.set(`ilustraciones/${nombre}`, `${n.lamina(i + 1)}${original(id)}`)
   }
   for (const [i, c] of p.capitulos.entries()) {
     const nn = String(i + 1).padStart(2, '0')
-    const cap = nombreDeCapitulo(c, i)
+    const cap = nombreDeCapitulo(c, i, n)
     r.set(`capitulos/cap${nn}.md`, cap)
     const ids = [...c.aperturas.map((a) => a.imagenId), ...c.bloques.flatMap((b) => (b.tipo === 'ilustracion' ? [b.imagenId] : []))]
     for (const [k, id] of ids.entries()) {
       const nombre = nombres.get(id)
-      const legible = `${cap} · ilustración ${k + 1}${original(id)}`
+      const legible = `${cap} · ${n.ilustracion(k + 1)}${original(id)}`
       if (nombre) r.set(`ilustraciones/${nombre}`, legible)
       // La nota de descripciones dice «capitulos/cap03.md → cap03-02».
       if (nombre) r.set(`capitulos/cap${nn}.md → ${nombre.replace(/\.(png|jpg)$/u, '')}`, legible)

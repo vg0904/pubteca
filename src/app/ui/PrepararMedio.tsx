@@ -8,6 +8,7 @@ import { ErrorConversion, convertirEnSuHilo, type Tarea } from '../medios/hilo'
 import { analizar, medirNegro } from '../medios/inspeccionar'
 import type { Bloque, Proyecto } from '../modelo'
 import { useDespacho, useMedios, useTextos } from './contexto'
+import { useDevolverFoco } from './enfocar'
 
 /**
  * Añadir un audio o un video: que es, que se le va a hacer, y hacerlo.
@@ -50,6 +51,7 @@ export function PrepararMedio({
   const despachar = useDespacho()
   const { repo } = useMedios()
   const marco = useRef<HTMLDialogElement>(null)
+  useDevolverFoco()
   const tarea = useRef<Tarea | null>(null)
   const [fase, setFase] = useState<Fase>({ f: 'leyendo' })
 
