@@ -110,6 +110,10 @@ export const ui: Ui = {
         'This backup is from an older version of Pubteca: all the text and the images come back, but not which illustrations were decorative, nor the name you uploaded each image under.',
       editadaFuera: () =>
         'The backup’s text files were changed outside Pubteca after it was made: what they say is what opened, since that is the last thing you wrote.',
+      sinPublicarPerdidos: (d: string) =>
+        d === '1'
+          ? 'One part was left unpublished in “Book for the web” and I cannot find it among the files. Check there what gets published before you prepare it.'
+          : `${d} parts were left unpublished in “Book for the web” and I cannot find them among the files. Check there what gets published before you prepare it.`,
       fuentesPropias: () => 'It carried its own fonts: Pubteca uses its own, Libre Baskerville.',
     },
   },

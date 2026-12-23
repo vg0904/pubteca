@@ -359,13 +359,37 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
     return a < b && b < c && c < fuerza && fuerza >= 2 * Math.max(1, Math.min(...fuerzas))
   }
 
+  /** Lo que hace quien lee cuando empieza a moverse por su cuenta. */
+  const MANDO = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+
   /** Lo que se toca para usarlo: tocarlo no pasa pagina. */
   const INTERACTIVO = 'a, button, input, select, textarea, label, summary, video, audio, iframe, [contenteditable], [role="button"]'
+
+  /**
+   * Los atributos que llevan una direccion, y a donde pueden apuntar. Se decide
+   * por el protocolo YA RESUELTO y no por como esta escrito: el navegador se
+   * salta los tabuladores y los saltos de linea, y `java<tab>script:` es
+   * `javascript:`. Un `data:` solo vale si es una imagen.
+   */
+  const CON_DIRECCION = /^(?:href|src|poster|xlink:href|action|formaction)$/iu
+  const PROTOCOLOS = ['http:', 'https:', 'mailto:', 'tel:']
+  /** Lo que no tiene sitio en un libro y puede ejecutar, cargar o cambiar algo de la pagina. */
+  const FUERA = 'script, iframe, frame, object, embed, base, meta, link, animate, set'
 
   /** El primer nombre de una lista de `font-family`: «Literata» de `"Literata", Georgia, serif`. */
   function primerNombre(pila) {
     const primero = (pila.split(',')[0] || '').trim().replace(/^["']|["']$/gu, '')
     return primero ? primero.charAt(0).toUpperCase() + primero.slice(1) : ''
+  }
+
+  /** Una direccion de una parte, completa; o null si no es de las que se dejan pasar. */
+  function direccionBuena(valor, base) {
+    try {
+      const u = new URL(valor, base)
+      return PROTOCOLOS.includes(u.protocol) || /^data:image\//iu.test(u.href) ? u.href : null
+    } catch {
+      return null
+    }
   }
 
   class PubtecaLector extends HTMLElement {
@@ -388,6 +412,14 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       this._turnoParte = 0
       /** id de parte -> promesa con su HTML. */
       this._cache = new Map()
+      /**
+       * Lo que hay en pantalla de la parte abierta: `cargando`, `lista` o `fallo`.
+       * Hasta que esta lista, la hoja sigue enseñando la parte ANTERIOR (o un
+       * mensaje), asi que ni se pasa pagina ni se apunta por donde va.
+       */
+      this._estado = 'lista'
+      /** Un punto al que volver cuando acaben de llegar la hoja de estilo y las letras: { parte, y }. */
+      this._reponer = null
       /** Lo que eligio quien lee. null: lo que diga el sitio o el libro. */
       this._ajustes = { tema: null, escala: ESCALA_NORMAL, letra: null, modo: null, interlineado: 'normal', alineacion: 'izquierda' }
       /** Por donde iba: { parte, y }, con `y` de 0 a 1 dentro de la parte. */
@@ -421,7 +453,11 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       this._alTeclear = (e) => this._tecla(e)
       this._alCambiarDireccion = () => this._desdeLaDireccion()
       this._alCambiarEsquema = () => this._aplicarAjustes()
-      this._alCargarLetras = () => this._programarMaqueta()
+      this._alCargarLetras = () => this._recolocar()
+      // En cuanto quien lee toca algo, manda el: ya no se le mueve el texto.
+      this._alTomarElMando = () => {
+        this._reponer = null
+      }
       this._esquema = null
       this._observador = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this._programarMaqueta()) : null
     }
@@ -438,6 +474,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       // tambien si quien se desplaza no es la ventana sino una caja del sitio.
       document.addEventListener('scroll', this._alDesplazar, { capture: true, passive: true })
       document.addEventListener('keydown', this._alTeclear)
+      for (const x of MANDO) document.addEventListener(x, this._alTomarElMando, { capture: true, passive: true })
       window.addEventListener('popstate', this._alCambiarDireccion)
       window.addEventListener('hashchange', this._alCambiarDireccion)
       this._esquema = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
@@ -450,6 +487,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
     disconnectedCallback() {
       document.removeEventListener('scroll', this._alDesplazar, { capture: true })
       document.removeEventListener('keydown', this._alTeclear)
+      for (const x of MANDO) document.removeEventListener(x, this._alTomarElMando, { capture: true })
       window.removeEventListener('popstate', this._alCambiarDireccion)
       window.removeEventListener('hashchange', this._alCambiarDireccion)
       if (this._esquema && this._esquema.removeEventListener) this._esquema.removeEventListener('change', this._alCambiarEsquema)
@@ -512,6 +550,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
     /** Adelante: una pagina en modo paginas (y al acabar, la parte siguiente); una parte, desplazando. */
     adelante() {
       if (this._modoActual !== 'paginas') return this.siguiente()
+      if (this._estado === 'cargando') return this._quieta()
       if (this._pagina < this._paginas - 1) this._irAPagina(this._pagina + 1, true)
       else this.siguiente()
     }
@@ -519,15 +558,28 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
     /** Atras: una pagina en modo paginas (y al llegar al principio, el final de la anterior); una parte, desplazando. */
     atras() {
       if (this._modoActual !== 'paginas') return this.anterior()
+      if (this._estado === 'cargando') return this._quieta()
       if (this._pagina > 0) return this._irAPagina(this._pagina - 1, true)
       const i = this._orden.indexOf(this._actual)
       if (i > 0) this._mostrar(this._orden[i - 1], { y: 1 })
+    }
+
+    /**
+     * Un paso de pagina mientras llega la parte pedida: no se atiende. Lo que
+     * hay en pantalla es aun la ultima pagina de la anterior, y pasarla otra vez
+     * se saltaba un capitulo entero. La hoja vuelve a su sitio, por si el dedo la
+     * habia arrastrado.
+     */
+    _quieta() {
+      this._irAPagina(this._pagina, true, false)
     }
 
     // -- el esqueleto --------------------------------------------------------
 
     _montar() {
       this._enlaceCss = h('link', { rel: 'stylesheet' })
+      // Con la hoja del libro cambia lo que ocupa todo.
+      this._enlaceCss.addEventListener('load', () => this._recolocar())
       this._bIndice = h('button', { type: 'button', class: 'icono', alPulsar: () => this._abrir(this._panelIndice) }, dibujo(DIBUJO_INDICE))
       this._bTitulo = h('button', { type: 'button', class: 'titulo-barra', alPulsar: () => this._mostrar(INICIO) })
       this._posicion = h('span', { class: 'posicion' })
@@ -661,7 +713,11 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       const pedida = this.getAttribute('parte')
       const inicial = this._idDeLaDireccion() || (pedida && this._orden.includes(pedida) ? pedida : INICIO)
       this.dispatchEvent(new CustomEvent('pubteca-listo', { bubbles: true, composed: true, detail: { libro: l } }))
-      this._mostrar(inicial, { historial: false, desplazar: false })
+      // La direccion dice la parte (`#cap03`), no por donde se iba. Al recargar,
+      // o al volver a una pestaña que el movil habia soltado, se sigue ahi.
+      const g = this._guardado
+      const y = g && g.parte === inicial ? g.y : 0
+      this._mostrar(inicial, { historial: false, desplazar: false, y })
     }
 
     _rotular() {
@@ -874,7 +930,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       if (modo === 'paginas') {
         if (this.hasAttribute('pagina')) window.scrollTo(0, 0)
         this._maquetar(false)
-        this._irAPagina(Math.floor(y * this._paginas), false)
+        this._irAPagina(this._paginaDe(y), false)
       } else {
         this._contenido.classList.remove('animar')
         for (const p of ['transform', 'column-width']) this._contenido.style.removeProperty(p)
@@ -888,6 +944,13 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
         this._medir()
       }
       this._alDia()
+    }
+
+    /** Ha llegado algo que cambia lo que ocupa el texto: la hoja de estilo o una letra. */
+    _recolocar() {
+      const p = this._reponer
+      if (p && p.parte === this._actual && this._estado === 'lista') this._irAFraccion(p.y)
+      this._programarMaqueta()
     }
 
     /** Una maqueta en el siguiente fotograma: muchos cambios seguidos, una sola. */
@@ -919,7 +982,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       this._contenido.style.columnWidth = `${ancho}px`
       this._lector.style.setProperty('--_alto', `${alto}px`)
       this._paginas = Math.max(1, Math.round((this._contenido.scrollWidth + HUECO) / (ancho + HUECO)))
-      this._irAPagina(conservar ? Math.floor(fraccion * this._paginas + 1e-6) : this._pagina, false, conservar)
+      this._irAPagina(conservar ? this._paginaDe(fraccion) : this._pagina, false, conservar)
     }
 
     _hayAtras() {
@@ -928,6 +991,11 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
 
     _hayAdelante() {
       return this._pagina < this._paginas - 1 || this._orden.indexOf(this._actual) < this._orden.length - 1
+    }
+
+    /** La pagina que toca a una fraccion de la parte. Con el pico: 1/49 * 49 da 0,99…, y se volvia a la de antes. */
+    _paginaDe(y) {
+      return Math.floor(y * this._paginas + 1e-6)
     }
 
     _desplazamiento(pagina) {
@@ -942,7 +1010,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       this._contenido.classList.toggle('animar', Boolean(animar))
       this._contenido.style.transform = `translate3d(${this._desplazamiento(pagina)}px, 0, 0)`
       this._alDiaPaginas()
-      if (guardar && this._actual !== INICIO) {
+      if (guardar && this._estado === 'lista' && this._actual !== INICIO) {
         this._guardado = { parte: this._actual, y: pagina / this._paginas }
         if (!this._reloj) this._reloj = setTimeout(() => this._escribirPosicion(), 600)
       }
@@ -1154,7 +1222,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
     }
 
     _irAFraccion(y) {
-      if (this._modoActual === 'paginas') return this._irAPagina(Math.floor(y * this._paginas), false)
+      if (this._modoActual === 'paginas') return this._irAPagina(this._paginaDe(y), false)
       const r = this._contenido.getBoundingClientRect()
       const cuanto = r.top + y * r.height - this._barra.getBoundingClientRect().bottom
       if (Math.abs(cuanto) > 1) window.scrollBy(0, cuanto)
@@ -1166,7 +1234,7 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       const alto = window.innerHeight || document.documentElement.clientHeight
       const leido = this._actual !== INICIO && r.height > 0 ? entre0y1((alto - r.top) / r.height) : 0
       this._progreso.style.transform = `scaleX(${leido})`
-      if (this._actual === INICIO) return
+      if (this._actual === INICIO || this._estado !== 'lista') return
       this._guardado = { parte: this._actual, y: this._fraccion() }
       if (!this._reloj) this._reloj = setTimeout(() => this._escribirPosicion(), 600)
     }
@@ -1205,6 +1273,8 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       const turno = ++this._turnoParte
       this._escribirPosicion()
       this._actual = destino
+      this._estado = destino === INICIO ? 'lista' : 'cargando'
+      this._reponer = null
 
       if (historial && !this.hasAttribute('sin-hash')) {
         const direccion = destino === INICIO ? window.location.pathname + window.location.search : `#${encodeURIComponent(destino)}`
@@ -1229,16 +1299,24 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
           clearTimeout(espera)
           if (turno !== this._turnoParte) return
           this._contenido.replaceChildren(...nodos)
+          this._estado = 'lista'
         } catch {
           clearTimeout(espera)
           if (turno !== this._turnoParte) return
-          if (window.location.protocol === 'file:') this._enMarco(parte)
-          else this._fallo(destino)
+          if (window.location.protocol === 'file:') {
+            this._enMarco(parte)
+            this._estado = 'lista'
+          } else {
+            this._fallo(destino, y)
+            this._estado = 'fallo'
+          }
         }
         this._contenido.setAttribute('data-clase', parte.clase || '')
       }
       if (destino === INICIO) this._contenido.removeAttribute('data-clase')
 
+      /** Si se ha llevado la vista a `y`. Si no, tampoco se mueve despues, al llegar las letras. */
+      let colocada = true
       if (this._modoActual === 'paginas') {
         // Pasando paginas, las imagenes de la parte se traen ya: no estan en
         // pantalla hasta pasar la pagina, y el navegador las dejaria para luego.
@@ -1246,15 +1324,22 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
         this._paginas = 1
         this._pagina = 0
         this._maquetar(false)
-        this._irAPagina(Math.floor(y * this._paginas), false, false)
+        this._irAPagina(this._paginaDe(y), false, false)
         if (desplazar) this._hoja.focus({ preventScroll: true })
       } else if (desplazar) {
         // Un navegador sin scrollIntoView (o un entorno de pruebas) se lee igual.
         if (typeof this.scrollIntoView === 'function') this.scrollIntoView({ block: 'start' })
         if (y > 0) this._irAFraccion(y)
         this._hoja.focus({ preventScroll: true })
-      }
-      if (destino !== INICIO) {
+      } else if (y > 0 && (this.hasAttribute('pagina') || this._idDeLaDireccion() === destino)) {
+        // Al abrirse, la pagina del sitio solo se mueve si es del lector, o si
+        // la direccion pide esta parte: metido en otra pagina, no se la quita
+        // de delante a quien acaba de llegar a ella.
+        this._irAFraccion(y)
+      } else colocada = false
+      if (y > 0 && colocada) this._reponer = { parte: destino, y }
+      // Una parte que no llego no se ha leido: se queda apuntado lo de antes.
+      if (destino !== INICIO && this._estado === 'lista') {
         this._guardado = { parte: destino, y: this._modoActual === 'paginas' ? this._pagina / this._paginas : y }
         this._escribirPosicion()
       }
@@ -1359,28 +1444,19 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       // Lo que llega se lee, no se ejecuta. Pubteca nunca escribe nada de esto,
       // pero las partes son archivos que cualquiera puede editar, y un
       // `onerror` se dispara al insertar la imagen en esta pagina.
-      for (const s of raiz.querySelectorAll('script, iframe, object, embed')) s.remove()
+      for (const s of raiz.querySelectorAll(FUERA)) s.remove()
       for (const el of raiz.querySelectorAll('*')) {
         for (const a of Array.from(el.attributes)) {
-          if (/^on/iu.test(a.name) || (/^(href|src|xlink:href|action|formaction)$/iu.test(a.name) && /^\s*javascript:/iu.test(a.value))) el.removeAttribute(a.name)
-        }
-      }
-      // Las rutas de la parte son relativas a SU archivo, y aqui se pinta en
-      // otra pagina: se dejan completas.
-      const completar = (selector, atributo) => {
-        for (const el of raiz.querySelectorAll(selector)) {
-          const v = el.getAttribute(atributo)
-          if (!v || v.startsWith('#')) continue
-          try {
-            el.setAttribute(atributo, new URL(v, url).href)
-          } catch {
-            // Una direccion que no se entiende se queda como estaba.
+          if (/^on/iu.test(a.name)) el.removeAttribute(a.name)
+          else if (CON_DIRECCION.test(a.name) && a.value && !a.value.startsWith('#')) {
+            // Las rutas de la parte son relativas a SU archivo, y aqui se pinta
+            // en otra pagina: se dejan completas. Y ya completas se ve a donde van.
+            const completa = direccionBuena(a.value, url)
+            if (completa === null) el.removeAttribute(a.name)
+            else el.setAttribute(a.name, completa)
           }
         }
       }
-      completar('[src]', 'src')
-      completar('[poster]', 'poster')
-      completar('a[href]', 'href')
       return Array.from(raiz.childNodes).map((n) => document.importNode(n, true))
     }
 
@@ -1392,9 +1468,10 @@ legend { margin: 0 0 0.5rem 0; padding: 0; font-size: 0.8rem; opacity: 0.7; }
       this._traer(this._parte(siguiente)).catch(() => {})
     }
 
-    _fallo(id) {
+    /** `y`: por donde se queria abrir. Al reintentar se vuelve ahi, no al principio. */
+    _fallo(id, y) {
       this._contenido.replaceChildren(
-        h('p', { class: 'estado' }, this._t.error || '', h('br', null), h('button', { type: 'button', class: 'boton', alPulsar: () => this._mostrar(id, { historial: false }) }, this._t.reintentar || '↻')),
+        h('p', { class: 'estado' }, this._t.error || '', h('br', null), h('button', { type: 'button', class: 'boton', alPulsar: () => this._mostrar(id, { historial: false, y }) }, this._t.reintentar || '↻')),
       )
     }
 

@@ -132,4 +132,5 @@ trackpad o los botones). Las letras las registra en el DOCUMENTO con
 `FontFace`: Chrome no lee las `@font-face` de dentro de una sombra. La app lo lee como
 texto (`?raw`). Junto a el, los LEEME en español e ingles que van en el .zip.
 `npm run web -- <carpeta-del-libro>` escribe en `tmp/web` la carpeta abierta,
-para servirla y mirarla.
+para servirla y mirarla. Un fallo
+suyo no se arregla publicando la app: viaja dentro de cada libro ya descargado.

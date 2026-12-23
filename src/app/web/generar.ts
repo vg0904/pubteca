@@ -10,15 +10,19 @@ import type { Idioma } from '../../i18n'
 import type { Codificador } from '../entrega'
 import { exportar, type Exportado } from '../exportar'
 import { bytesDelProyecto, conLienzo } from '../generar'
+import { HiloRoto, pedirAlHilo } from '../hilo'
 import type { Imagen, Proyecto } from '../modelo'
 import type { Repositorio } from '../repositorio'
 import { paraLaWeb } from './imagenes'
 import type { PedidoWeb, RespuestaWeb } from './motor'
-import { configParaElCore, configWeb } from './preparar'
+import { configParaElCore, configWeb, soloPublicado } from './preparar'
+import type { Aviso } from '../serializar'
 
 export interface WebGenerada {
   readonly respuesta: RespuestaWeb
   readonly exportado: Exportado
+  /** Los textos de lo PUBLICADO que cambian al pasar al libro. Los mismos que dice la descarga de los EPUB. */
+  readonly avisos: readonly Aviso[]
   /** Lo que pesaban y lo que pesan las imagenes, si se aligeraron. */
   readonly imagenes: { readonly antes: number; readonly ahora: number } | null
 }
@@ -36,36 +40,41 @@ export async function recursosDelLector(idioma: Idioma): Promise<{ lector: strin
   return { lector: lector.default, leeme: leeme.default }
 }
 
-let letrasEnCache: Promise<Map<string, Uint8Array>> | null = null
+type ArchivoDeLetra = readonly [nombre: string, bytes: Uint8Array]
+/** Las familias que ya llegaron, o estan llegando. Una que falla no se queda: ver abajo. */
+const familiasEnCache = new Map<string, Promise<readonly ArchivoDeLetra[]>>()
 
 /**
  * Las letras del libro web: las del impreso, de `public/fuentes/impreso/`, con
  * su licencia. Una familia que no llega entera se deja fuera (el core no la
  * ofrece) en vez de parar el libro: sin conexion sale con la letra del aparato.
+ *
+ * Cada familia se guarda por su cuenta, y solo si llego: si un corte de red deja
+ * fuera una, la proxima vez se pide esa y nada mas.
  */
-export function cargarLetras(): Promise<Map<string, Uint8Array>> {
-  letrasEnCache ??= Promise.all(
+export async function cargarLetras(): Promise<Map<string, Uint8Array>> {
+  const traer = async (nombre: string): Promise<ArchivoDeLetra> => {
+    const r = await fetch(`${import.meta.env.BASE_URL}fuentes/impreso/${nombre}`)
+    if (!r.ok) throw new Error(`${nombre}: ${r.status}`)
+    return [nombre, new Uint8Array(await r.arrayBuffer())]
+  }
+  const familias = await Promise.all(
     familiasWeb().map(async (f) => {
       const { caras, licencia } = archivosDeLetra(f)
+      let suya = familiasEnCache.get(f.id)
+      if (!suya) {
+        suya = Promise.all([...caras.map((c) => c.ttf), licencia].map(traer))
+        familiasEnCache.set(f.id, suya)
+      }
       try {
-        return await Promise.all(
-          [...caras.map((c) => c.ttf), licencia].map(async (nombre) => {
-            const r = await fetch(`${import.meta.env.BASE_URL}fuentes/impreso/${nombre}`)
-            if (!r.ok) throw new Error(`${nombre}: ${r.status}`)
-            return [nombre, new Uint8Array(await r.arrayBuffer())] as const
-          }),
-        )
+        return await suya
       } catch {
+        if (familiasEnCache.get(f.id) === suya) familiasEnCache.delete(f.id)
         return []
       }
     }),
-  ).then((familias) => {
-    const todas = new Map(familias.flat())
-    // Si no llego ninguna, se vuelve a intentar la proxima vez.
-    if (todas.size === 0) letrasEnCache = null
-    return todas
-  })
-  return letrasEnCache
+  )
+  return new Map(familias.flat())
 }
 
 /** El hilo: se abre la primera vez y se reutiliza. null si no se puede. */
@@ -87,30 +96,17 @@ async function aqui(pedido: PedidoWeb): Promise<RespuestaWeb> {
 }
 
 /** Corre el motor en su hilo; si el hilo no se puede usar, aqui. El pedido se copia, como en los EPUB. */
-function enSuHilo(pedido: PedidoWeb): Promise<RespuestaWeb> {
+async function enSuHilo(pedido: PedidoWeb): Promise<RespuestaWeb> {
   const w = hiloDeLaWeb()
   if (!w) return aqui(pedido)
-  return new Promise((resolver, rechazar) => {
-    const limpiar = (): void => {
-      w.removeEventListener('message', alResponder)
-      w.removeEventListener('error', alFallar)
-    }
-    const alResponder = (e: MessageEvent<{ ok: true; respuesta: RespuestaWeb } | { ok: false; error: string }>): void => {
-      limpiar()
-      if (e.data.ok) resolver(e.data.respuesta)
-      else rechazar(new Error(e.data.error))
-    }
-    const alFallar = (e: ErrorEvent): void => {
-      limpiar()
-      e.preventDefault()
-      w.terminate()
-      hilo = null
-      aqui(pedido).then(resolver, rechazar)
-    }
-    w.addEventListener('message', alResponder)
-    w.addEventListener('error', alFallar)
-    w.postMessage(pedido)
-  })
+  try {
+    return await pedirAlHilo<PedidoWeb, RespuestaWeb>(w, pedido)
+  } catch (e) {
+    if (!(e instanceof HiloRoto)) throw e
+    w.terminate()
+    hilo = null
+    return aqui(pedido)
+  }
 }
 
 export async function generarWeb(
@@ -137,5 +133,8 @@ export async function generarWeb(
     config: configParaElCore(p, exportado),
     letras: deLetras,
   })
-  return { respuesta, exportado, imagenes: entrega && entrega.ahora < entrega.antes ? { antes: entrega.antes, ahora: entrega.ahora } : null }
+  // Solo de lo que se publica: de un capitulo que se queda fuera no hay nada que
+  // arreglar aqui. Sin bytes, que para mirar los textos no hacen falta.
+  const avisos = c.omitidos.length > 0 ? exportar(soloPublicado(p), originales, new Map()).avisos : exportado.avisos
+  return { respuesta, exportado, avisos, imagenes: entrega && entrega.ahora < entrega.antes ? { antes: entrega.antes, ahora: entrega.ahora } : null }
 }

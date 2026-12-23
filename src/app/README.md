@@ -129,6 +129,12 @@ proyecto, con sus golden tests intactos.
 - `ui/Web.tsx` deja elegir como se abre el libro: desplazar o pasar paginas, y
   la letra, con cada nombre escrito en su letra (`FontFace` sobre los TTF del
   impreso).
+- Los pedidos a los dos hilos (este y el de los EPUB) van numerados, en
+  `src/app/hilo.ts`: cabe preparar, corregir y volver a preparar antes de que
+  acabe el primero, y cada uno tiene que recibir SU libro.
+- `preparar.ts` tambien decide que problemas de la revision le tocan a la web
+  (no los 2 GB de Apple, ni lo de un capitulo que no se publica), y encuentra lo
+  omitido en una copia editada fuera: perderlo publicaria lo que el autor quito.
 
 Las opciones viven en `Proyecto.web`, opcional: un libro que nunca las toco se
 guarda igual que antes, y uno que si, como formato 8. En la copia, lo omitido

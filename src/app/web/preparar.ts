@@ -9,7 +9,7 @@
 import { CONFIG_WEB_POR_DEFECTO, urlSegura, type ConfigWeb, type EnlaceWeb } from '../../core/web/config'
 import type { Exportado } from '../exportar'
 import type { Extra, Proyecto } from '../modelo'
-import { nombreDeCapitulo, nombreDeExtra } from '../revision'
+import { nombreDeCapitulo, nombreDeExtra, type ClaveProblema, type Problema } from '../revision'
 
 /** Las opciones que el libro tenga guardadas, o las de fabrica. */
 export function configWeb(p: Proyecto): ConfigWeb {
@@ -45,6 +45,62 @@ export function partesElegibles(p: Proyecto): ParteElegible[] {
 export function capitulosPublicados(p: Proyecto): { readonly publicados: number; readonly total: number } {
   const fuera = new Set(configWeb(p).omitidos)
   return { publicados: p.capitulos.filter((c) => !fuera.has(c.id)).length, total: p.capitulos.length }
+}
+
+/** El libro sin lo que no se publica. */
+export function soloPublicado(p: Proyecto): Proyecto {
+  const fuera = new Set(configWeb(p).omitidos)
+  return { ...p, capitulos: p.capitulos.filter((c) => !fuera.has(c.id)), extras: p.extras.filter((x) => !fuera.has(x.id)) }
+}
+
+/** Los problemas del audio y del video: el libro web no los lleva. */
+const DE_MEDIOS: readonly ClaveProblema[] = ['faltaMedio', 'mediosPesan', 'mediosPasanLimite', 'sinPoster']
+
+/**
+ * De lo que revisa la app, lo que le pasa a ESTE libro. La revision es la de los
+ * EPUB, y ahi bloquean cosas que aqui no existen: los 2 GB que admite Apple, o
+ * un capitulo sin titulo que el autor ha dejado sin publicar.
+ */
+export function problemasDeLaWeb(p: Proyecto, problemas: readonly Problema[]): Problema[] {
+  const fuera = new Set(configWeb(p).omitidos)
+  return problemas.filter((x) => {
+    if (DE_MEDIOS.includes(x.clave)) return false
+    if (!x.ir) return true
+    return !('capitulo' in x.ir ? fuera.has(x.ir.capitulo) : 'extra' in x.ir && fuera.has(x.ir.extra))
+  })
+}
+
+/**
+ * Lo omitido de una copia cuyos archivos se editaron fuera de Pubteca.
+ *
+ * Lo que manda entonces son los archivos, que no saben que se publica. Hay que
+ * encontrar cada parte omitida entre ellos, porque perder la cuenta PUBLICA algo
+ * que el autor no queria en abierto:
+ *
+ *   - la que tiene el mismo texto es ella, aunque ahora se llame de otra forma;
+ *   - si no, la del mismo nombre, que es la que se corrigio. Salvo que ahi haya
+ *     ahora OTRA parte del original: entonces los archivos se renumeraron.
+ *
+ * `perdidas` son las que no aparecen: el autor las borro, o las renombro Y las
+ * cambio. No se adivina; se cuentan para decirselo.
+ */
+export function omitidosEnArchivos(
+  omitidos: readonly string[],
+  antes: ReadonlyMap<string, string>,
+  ahora: ReadonlyMap<string, string>,
+): { readonly rutas: readonly string[]; readonly perdidas: number } {
+  const rutas = new Set<string>()
+  let perdidas = 0
+  const originales = new Set(antes.values())
+  for (const ruta of omitidos) {
+    const texto = antes.get(ruta)
+    const igual = ahora.get(ruta) === texto ? ruta : [...ahora].find(([, t]) => t === texto)?.[0]
+    const suya = ahora.get(ruta)
+    if (igual !== undefined) rutas.add(igual)
+    else if (suya !== undefined && !originales.has(suya)) rutas.add(ruta)
+    else perdidas++
+  }
+  return { rutas: [...rutas], perdidas }
 }
 
 /**

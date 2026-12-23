@@ -18,7 +18,7 @@ import type { Accion, Estado } from '../estado'
 import type { Proyecto } from '../modelo'
 import { bloquea, revisar } from '../revision'
 import { generarWeb, type WebGenerada } from '../web/generar'
-import { capitulosPublicados, configWeb, estadoDeEnlace, partesElegibles } from '../web/preparar'
+import { capitulosPublicados, configWeb, estadoDeEnlace, partesElegibles, problemasDeLaWeb } from '../web/preparar'
 import { useAvisar, useDespacho, useLengua, useMedios, useTextos } from './contexto'
 
 /** Lo que cambia el .zip: con cualquiera de esto distinto, el preparado ya no es el libro. */
@@ -76,7 +76,7 @@ export default function PantallaWeb({ estado }: { estado: Estado }) {
 
   const partes = useMemo(() => partesElegibles(p), [p])
   const { publicados, total } = capitulosPublicados(p)
-  const problemas = useMemo(() => revisar(p, estado.imagenes, repo?.medios() ?? new Map()), [p, estado.imagenes, repo])
+  const problemas = useMemo(() => problemasDeLaWeb(p, revisar(p, estado.imagenes, repo?.medios() ?? new Map())), [p, estado.imagenes, repo])
   const noSePuede = bloquea(problemas)
   const viejo = generado !== null && !mismaHuella(generado.huella, huella(p))
 
@@ -273,6 +273,26 @@ export default function PantallaWeb({ estado }: { estado: Estado }) {
                     <strong>{g.clave === 'otro' ? g.mensajes[0] : ui.grupos[g.clave].titulo}</strong>
                     {g.elementos.length > 0 && ` · ${ui.descargar.afectadas(g.elementos.length)}`}
                   </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* Lo que el formato no puede guardar tal cual: el libro dira otra cosa, y
+              quien solo saca el libro web no lo veria en ningun otro sitio. */}
+          {generado.g.avisos.length > 0 && (
+            <ul className="revision">
+              {generado.g.avisos.map((a, i) => (
+                <li key={i} className="nivel-aviso">
+                  <span className="nivel nivel-aviso">
+                    <span aria-hidden="true">{ui.niveles.aviso.icono}</span> {ui.niveles.aviso.palabra}
+                  </span>
+                  <div className="revision-texto">
+                    <p>
+                      <strong>{a.que}</strong>
+                    </p>
+                    <p>{a.porque}</p>
+                    <p className="ayuda">{a.sugerencia}</p>
+                  </div>
                 </li>
               ))}
             </ul>

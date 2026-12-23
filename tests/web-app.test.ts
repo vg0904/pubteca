@@ -2,18 +2,19 @@ import 'fake-indexeddb/auto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { unzipSync } from 'fflate'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { archivosDeZip, leerCopia } from '../src/app/abrir-copia'
 import { abrirAlmacen, guardarProyecto, leerProyecto } from '../src/app/almacen'
 import { zipDeCopia } from '../src/app/copia'
 import type { Codificador } from '../src/app/entrega'
 import { ESTADO_INICIAL, reducir, type Estado } from '../src/app/estado'
 import { exportar } from '../src/app/exportar'
-import { versionNecesaria, type Imagen, type Proyecto } from '../src/app/modelo'
+import { versionNecesaria, type Capitulo, type Imagen, type Medio, type Proyecto } from '../src/app/modelo'
 import type { Repositorio } from '../src/app/repositorio'
-import { generarWeb } from '../src/app/web/generar'
+import { bloquea, revisar } from '../src/app/revision'
+import { cargarLetras, generarWeb } from '../src/app/web/generar'
 import { ajusteWeb, idsParaLaWeb, LADO_LARGO_WEB, paraLaWeb } from '../src/app/web/imagenes'
-import { capitulosPublicados, configParaElCore, configWeb, estadoDeEnlace, partesElegibles } from '../src/app/web/preparar'
+import { capitulosPublicados, configParaElCore, configWeb, estadoDeEnlace, omitidosEnArchivos, partesElegibles, problemasDeLaWeb } from '../src/app/web/preparar'
 import { CONFIG_WEB_POR_DEFECTO, type ConfigWeb } from '../src/core/web/config'
 
 // El libro web en la app: las opciones en el modelo (deshacer, guardado,
@@ -118,6 +119,112 @@ describe('las opciones se guardan y viajan en la copia', () => {
   })
 })
 
+// Una copia editada fuera se lee de sus archivos, que no saben que se publica.
+// Perder la cuenta de lo omitido PUBLICA algo que el autor no queria en abierto.
+describe('una copia editada fuera de Pubteca no publica lo que se dejo fuera', () => {
+  const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s)
+  const leer = (b: Uint8Array | undefined): string => new TextDecoder().decode(b)
+
+  /** La copia de un libro con el capitulo 2 y el extra del final sin publicar, para editarla. */
+  function copia(): Map<string, Uint8Array> {
+    const { p } = libroDeLaApp()
+    const final = p.extras.find((x) => x.tipo === 'conTitulo' && x.donde === 'final')
+    const q: Proyecto = { ...p, web: { ...CONFIG_WEB_POR_DEFECTO, omitidos: [p.capitulos[1]?.id as string, final?.id as string], modo: 'paginas' } }
+    return archivosDeZip(zipDeCopia(exportar(q, new Map(), new Map()), q, new Map(), new Date('2026-11-16T12:00:00Z'))) as Map<string, Uint8Array>
+  }
+  const abrir = (archivos: Map<string, Uint8Array>): { p: Proyecto; avisos: string[] } => {
+    const r = leerCopia(archivos, nuevoId)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.copia.avisos[0]?.clave).toBe('editadaFuera')
+    return { p: r.copia.proyecto, avisos: r.copia.avisos.map((a) => a.clave) }
+  }
+  const sinPublicar = (p: Proyecto): string[] => partesElegibles(p).filter((x) => !x.publicada).map((x) => x.nombre)
+
+  it('corregir otro capitulo, o el mismo que no se publica, lo deja igual', () => {
+    for (const ruta of ['capitulos/cap01.md', 'capitulos/cap02.md']) {
+      const archivos = copia()
+      archivos.set(ruta, utf8(`${leer(archivos.get(ruta))}\nUna frase nueva.\n`))
+      const { p, avisos } = abrir(archivos)
+      expect(sinPublicar(p), ruta).toEqual(['Capítulo 2: Lo que decía el cuaderno', 'Agradecimientos'])
+      expect(avisos, ruta).not.toContain('sinPublicarPerdidos')
+      expect(p.web?.modo).toBe('paginas')
+    }
+  })
+
+  it('si los archivos se renumeraron, sigue al capitulo y no al numero', () => {
+    const archivos = copia()
+    const [uno, dos] = [archivos.get('capitulos/cap01.md'), archivos.get('capitulos/cap02.md')]
+    archivos.set('capitulos/cap01.md', dos as Uint8Array)
+    archivos.set('capitulos/cap02.md', uno as Uint8Array)
+    const { p } = abrir(archivos)
+    expect(sinPublicar(p)).toEqual(['Capítulo 2: Lo que decía el cuaderno', 'Agradecimientos'])
+    expect(p.capitulos[0]?.id).toBe(p.web?.omitidos[0])
+  })
+
+  it('si una parte omitida no aparece, se avisa', () => {
+    const archivos = copia()
+    const dos = leer(archivos.get('capitulos/cap02.md'))
+    archivos.delete('capitulos/cap02.md')
+    archivos.set('capitulos/cap09.md', utf8(`${dos}\nCambiado de nombre y por dentro.\n`))
+    const { p, avisos } = abrir(archivos)
+    expect(sinPublicar(p)).toEqual(['Agradecimientos'])
+    expect(avisos).toContain('sinPublicarPerdidos')
+  })
+
+  it('donde hay ahora otra parte del original no se adivina', () => {
+    const antes = new Map([['a', 'A'], ['b', 'B']])
+    expect(omitidosEnArchivos(['b'], antes, new Map([['a', 'A'], ['b', 'A']]))).toEqual({ rutas: [], perdidas: 1 })
+    expect(omitidosEnArchivos(['b'], antes, new Map([['a', 'B'], ['b', 'A']]))).toEqual({ rutas: ['a'], perdidas: 0 })
+    expect(omitidosEnArchivos(['b'], antes, new Map([['a', 'A'], ['b', 'B2']]))).toEqual({ rutas: ['b'], perdidas: 0 })
+  })
+})
+
+describe('lo que impide preparar el libro web es solo lo suyo', () => {
+  const { p } = libroDeLaApp()
+  const sinTitulo: Capitulo = { id: 'mudo', etiqueta: '', titulo: [], aperturas: [], bloques: [{ id: 'm1', tipo: 'parrafo', tramos: [{ texto: 'Hola.', marcas: [] }] }] }
+
+  it('un capitulo sin titulo bloquea si se publica, y no si se deja fuera', () => {
+    const q: Proyecto = { ...p, capitulos: [...p.capitulos, sinTitulo] }
+    const problemas = (x: Proyecto): boolean => bloquea(problemasDeLaWeb(x, revisar(x, new Map())))
+    expect(problemas(q)).toBe(true)
+    expect(problemas({ ...q, web: { ...CONFIG_WEB_POR_DEFECTO, omitidos: ['mudo'] } })).toBe(false)
+  })
+
+  it('los 2 GB de Apple Books no son de aqui, pero un libro sin titulo si', () => {
+    const video: Proyecto = { ...p, capitulos: p.capitulos.map((c, i) => (i === 0 ? { ...c, bloques: [...c.bloques, { id: 'v', tipo: 'video' as const, medioId: 'm', posterId: null, alt: '', decorativa: false }] } : c)) }
+    const enorme = new Map<string, Medio>([['m', { id: 'm', nombreOriginal: 'v.mov', tipo: 'm4v', bytes: 3e9, segundos: 60, crc32: 0 } as Medio]])
+    expect(bloquea(revisar(video, new Map(), enorme))).toBe(true)
+    expect(bloquea(problemasDeLaWeb(video, revisar(video, new Map(), enorme)))).toBe(false)
+    const mudo: Proyecto = { ...video, datos: { ...video.datos, titulo: '' } }
+    expect(bloquea(problemasDeLaWeb(mudo, revisar(mudo, new Map(), enorme)))).toBe(true)
+  })
+})
+
+describe('las letras del libro web', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('una familia que falla una vez se vuelve a pedir, y solo ella', async () => {
+    let cortada = true
+    const pedidas: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      pedidas.push(url)
+      return cortada && url.includes('EBGaramond-Bold') ? new Response('', { status: 503 }) : new Response(new Uint8Array([1]))
+    })
+    const primera = await cargarLetras()
+    expect([...primera.keys()].some((x) => x.includes('EBGaramond'))).toBe(false)
+    expect(primera.size).toBe(25)
+    cortada = false
+    pedidas.length = 0
+    expect((await cargarLetras()).size).toBe(30)
+    expect(pedidas.length).toBe(5)
+    expect(pedidas.every((x) => x.includes('EBGaramond'))).toBe(true)
+    // Con todas, ya no se pide nada.
+    pedidas.length = 0
+    await cargarLetras()
+    expect(pedidas).toEqual([])
+  })
+})
+
 describe('lo que se elige y lo que llega al core', () => {
   const { p } = libroDeLaApp()
 
@@ -212,6 +319,15 @@ describe('generar el libro web desde la app', () => {
     expect(manifiesto.partes.map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining(['cap01', 'cap02', 'cap03', 'sigue-leyendo']))
     expect(manifiesto.partes.some((x: { id: string }) => x.id === 'cap04')).toBe(false)
     expect(r.partes).toBe(manifiesto.partes.length)
+  })
+
+  it('dice los textos que cambian al pasar al libro, y solo los de lo publicado', async () => {
+    const { p, imagenes, bytes } = libroDeLaApp()
+    const raro: Capitulo = { id: 'raro', etiqueta: '', titulo: [{ texto: 'Raro', marcas: [] }], aperturas: [], bloques: [{ id: 'r1', tipo: 'parrafo', tramos: [{ texto: '⁂', marcas: [] }] }] }
+    const q: Proyecto = { ...p, capitulos: [...p.capitulos, raro], web: { ...CONFIG_WEB_POR_DEFECTO, aligerar: false } }
+    const generar = (x: Proyecto) => generarWeb(x, imagenes, repo(bytes), new Date('2026-11-16T12:00:00Z'), 'es', undefined, recursos, sinLetras)
+    expect((await generar(q)).avisos.map((a) => a.que)).toEqual([expect.stringContaining('⁂')])
+    expect((await generar({ ...q, web: { ...CONFIG_WEB_POR_DEFECTO, aligerar: false, omitidos: ['raro'] } })).avisos).toEqual([])
   })
 
   it('con aligerar puesto, las imagenes pasan por el codificador y se dice lo que se ahorro', async () => {

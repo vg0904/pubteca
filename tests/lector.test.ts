@@ -78,11 +78,24 @@ const pagina = (id: string, cuerpo: string): string =>
 
 const PARTES: Record<string, string> = {
   'http://localhost:3000/libro/cap01.html': pagina('cap01', '<p>Marta bajó del autobús.</p><div class="ilustracion"><img src="imagenes/cap01-01.png" alt="dibujo"></div><script>window.__colado = true</script><img src="x" onerror="window.__colado = true"><a href="javascript:alert(1)">mal</a>'),
+  'http://localhost:3000/libro/disfrazada.html': pagina('disfrazada', '<a href="java&#9;script:alert(1)">a</a><a href="&#1; javascript:alert(1)">b</a><a href="data:text/html,<script>1</script>">c</a><svg><a xlink:href="java&#10;script:alert(1)"><animate attributeName="href" values="javascript:alert(1)"/></a></svg><form action="javascript:alert(1)"></form><a href="https://tienda.example/x">bien</a><a href="mailto:ana@example.com">correo</a><a href="#nota">nota</a><img src="data:image/png;base64,AAAA" alt="">'),
   'http://localhost:3000/libro/cap02.html': pagina('cap02', '<p>El camino al faro.</p>'),
   'http://localhost:3000/libro/derechos.html': pagina('derechos', '<p>© 2026 Ana</p>'),
 }
 
 const pedidos: string[] = []
+/** Partes que tardan: su respuesta espera a que se suelte. */
+const retenidas = new Map<string, Promise<void>>()
+
+/** Retiene una parte, como una conexion lenta, y devuelve como soltarla. */
+function retener(parte: string): () => void {
+  let soltar = (): void => undefined
+  retenidas.set(`http://localhost:3000/libro/${parte}.html`, new Promise<void>((listo) => (soltar = listo)))
+  return () => {
+    retenidas.clear()
+    soltar()
+  }
+}
 
 beforeAll(() => {
   new Function(LECTOR)()
@@ -91,6 +104,7 @@ beforeAll(() => {
     vi.fn(async (url: string) => {
       pedidos.push(String(url))
       if (String(url).endsWith('libro.json')) return new Response(JSON.stringify(MANIFIESTO))
+      await retenidas.get(String(url))
       const html = PARTES[String(url)]
       return html ? new Response(html) : new Response('', { status: 404 })
     }),
@@ -102,6 +116,7 @@ afterEach(() => {
   localStorage.clear()
   history.replaceState(null, '', '/')
   pedidos.length = 0
+  retenidas.clear()
 })
 
 function esperar(el: HTMLElement, evento: string): Promise<CustomEvent> {
@@ -167,6 +182,15 @@ describe('el lector', () => {
     expect(location.hash).toBe('#cap01')
   })
 
+  it('un enlace que se disfraza de otra cosa tampoco se ejecuta, y los de verdad siguen', async () => {
+    const el = await montar('', true, { ...MANIFIESTO, partes: [{ id: 'disfrazada', clase: 'capitulo', titulo: 'X', archivo: 'disfrazada.html', indice: true }] })
+    await ir(el, () => el.irA('disfrazada'))
+    const c = contenido(el)
+    expect(c.innerHTML).not.toMatch(/script|text\/html|<animate/iu)
+    expect([...c.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([null, null, null, null, 'https://tienda.example/x', 'mailto:ana@example.com', '#nota'])
+    expect(c.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+  })
+
   it('siguiente, anterior, y los botones del pie dicen a donde van', async () => {
     const el = await montar()
     await ir(el, () => el.irA('cap01'))
@@ -215,6 +239,26 @@ describe('el lector', () => {
     expect(otro.parte).toBe('cap02')
   })
 
+  it('metido en la pagina de un sitio, abrirse no la mueve; a pagina completa o por la direccion, si', async () => {
+    const proto = customElements.get('pubteca-lector')?.prototype as { _irAFraccion(y: number): void }
+    const mueve = vi.spyOn(proto, '_irAFraccion')
+    const abrir = async (atributos: string, hash = ''): Promise<number> => {
+      document.body.replaceChildren()
+      localStorage.setItem('pubteca-lector:libro:urn:uuid:prueba', JSON.stringify({ parte: 'cap02', y: 0.5 }))
+      history.replaceState(null, '', `/${hash}`)
+      mueve.mockClear()
+      const el = await montar(atributos)
+      expect(el.parte).toBe('cap02')
+      // La hoja de estilo llega despues, y recoloca lo que se habia colocado.
+      sombra(el).querySelector('link')?.dispatchEvent(new Event('load'))
+      return mueve.mock.calls.length
+    }
+    expect(await abrir('parte="cap02"')).toBe(0)
+    expect(await abrir('parte="cap02" pagina')).toBe(2)
+    expect(await abrir('', '#cap02')).toBe(2)
+    mueve.mockRestore()
+  })
+
   it('con `sin-memoria` no guarda nada', async () => {
     const el = await montar('sin-memoria')
     await ir(el, () => el.irA('cap02'))
@@ -252,6 +296,22 @@ describe('el lector', () => {
     expect(contenido(el).textContent).toContain('El camino al faro.')
   })
 
+  it('si la parte no carga, sigue apuntado por donde se iba, y reintentar vuelve ahi', async () => {
+    const donde = JSON.stringify({ parte: 'cap02', y: 0.5 })
+    localStorage.setItem('pubteca-lector:libro:urn:uuid:prueba', donde)
+    const el = await montar('modo="paginas"')
+    const url = 'http://localhost:3000/libro/cap02.html'
+    const original = PARTES[url] as string
+    delete PARTES[url]
+    await ir(el, () => (contenido(el).querySelector('.boton.principal') as HTMLButtonElement).click())
+    expect(contenido(el).querySelector('.estado button')).not.toBeNull()
+    expect(localStorage.getItem('pubteca-lector:libro:urn:uuid:prueba')).toBe(donde)
+    PARTES[url] = original
+    const pedidas = vi.spyOn(el as unknown as { _paginaDe(y: number): number }, '_paginaDe')
+    await ir(el, () => (contenido(el).querySelector('.estado button') as HTMLButtonElement).click())
+    expect(pedidas).toHaveBeenCalledWith(0.5)
+  })
+
   it('un manifiesto que no es de Pubteca no se abre, y lo dice', async () => {
     const caja = document.createElement('div')
     caja.innerHTML = '<pubteca-lector src="otra.json"><script type="application/json">{"formato":"otro"}</script></pubteca-lector>'
@@ -283,6 +343,51 @@ describe('el lector, pasando paginas', () => {
     expect(el.parte).toBe('cap02')
     await ir(el, () => el.atras())
     expect(el.parte).toBe('cap01')
+  })
+
+  it('mientras llega una parte no se pasa pagina: dos toques no se saltan un capitulo', async () => {
+    const el = await montar('modo="paginas"')
+    await ir(el, () => el.irA('cap01'))
+    const soltar = retener('cap02')
+    // La que ya se habia adelantado sola no cuenta: se vuelve a pedir.
+    ;(el as unknown as { _cache: Map<string, unknown> })._cache.clear()
+    const llega = esperar(el, 'pubteca-parte')
+    el.adelante()
+    el.adelante()
+    el.atras()
+    expect(el.parte).toBe('cap02')
+    soltar()
+    await llega
+    expect(el.parte).toBe('cap02')
+    // Y en cuanto llega, se pasa como siempre.
+    await ir(el, () => el.adelante())
+    expect(el.parte).toBe('derechos')
+  })
+
+  it('al recargar con la parte en la direccion, se sigue por la misma pagina', async () => {
+    localStorage.setItem('pubteca-lector:libro:urn:uuid:prueba', JSON.stringify({ parte: 'cap02', y: 0.5 }))
+    history.replaceState(null, '', '/#cap02')
+    const pedidas = vi.spyOn(customElements.get('pubteca-lector')?.prototype as { _paginaDe(y: number): number }, '_paginaDe')
+    const el = await montar('modo="paginas"')
+    expect(el.parte).toBe('cap02')
+    expect(pedidas).toHaveBeenCalledWith(0.5)
+    // La direccion de otra parte manda: se abre por su principio.
+    pedidas.mockClear()
+    document.body.replaceChildren()
+    history.replaceState(null, '', '/#cap01')
+    localStorage.setItem('pubteca-lector:libro:urn:uuid:prueba', JSON.stringify({ parte: 'cap02', y: 0.5 }))
+    await montar('modo="paginas"')
+    expect(pedidas).toHaveBeenCalledWith(0)
+    expect(pedidas).not.toHaveBeenCalledWith(0.5)
+    pedidas.mockRestore()
+  })
+
+  it('una fraccion vuelve siempre a su pagina, con cualquier numero de paginas', async () => {
+    const el = (await montar('modo="paginas"')) as unknown as { _paginas: number; _paginaDe(y: number): number }
+    for (let n = 1; n <= 200; n++) {
+      el._paginas = n
+      for (let k = 0; k < n; k++) expect(el._paginaDe(k / n), `${k} de ${n}`).toBe(k)
+    }
   })
 
   it('las teclas: flechas, avance de pagina y espacio (con mayusculas, atras)', async () => {
@@ -409,15 +514,28 @@ describe('el trackpad: un gesto, una pagina', () => {
   }
 
   /**
-   * Donde queda el lector tras el gesto. jsdom no maqueta, asi que cada parte
-   * es una pagina: pasar pagina es cambiar de parte. Se mira `parte`, que
-   * cambia en el acto, y no el evento: si el segundo gesto llega antes de que
-   * cargue la primera parte, esa ya no se anuncia.
+   * Un lector abierto por la pagina 20 de un capitulo de 40. jsdom no maqueta y
+   * diria que hay una, asi que se le dice a mano: hacen falta paginas de sobra
+   * por los dos lados para ver que un gesto pasa UNA y no tres. Con capitulos de
+   * una sola, las de mas no se notarian: mientras llega la parte siguiente no se
+   * pasa pagina.
    */
-  function trasElGesto(el: Lector, deltas: readonly number[], vertical = false, ctrlKey = false): string {
+  async function abierto(atributos = 'modo="paginas"'): Promise<Lector> {
+    const el = await montar(atributos)
+    await ir(el, () => el.irA('cap01'))
+    const dentro = el as unknown as { _paginas: number; _pagina: number }
+    dentro._paginas = 40
+    dentro._pagina = 19
+    return el
+  }
+
+  /** Cuantas paginas se movio con el gesto. */
+  function trasElGesto(el: Lector, deltas: readonly number[], vertical = false, ctrlKey = false): number {
+    const antes = el.pagina
     reloj += 5000
     enviar(el, deltas, vertical, ctrlKey)
-    return el.parte
+    expect(el.parte).toBe('cap01')
+    return el.pagina - antes
   }
 
   it('por fuerte que sea, y aunque la inercia tiemble, pasa una sola', async () => {
@@ -429,27 +547,23 @@ describe('el trackpad: un gesto, una pagina', () => {
     ] as const) {
       document.body.replaceChildren()
       history.replaceState(null, '', '/')
-      const el = await montar('modo="paginas"')
-      expect(trasElGesto(el, gesto(fuerza, 1, ruido)), `fuerza ${fuerza}`).toBe('cap01')
+      expect(trasElGesto(await abierto(), gesto(fuerza, 1, ruido)), `fuerza ${fuerza}`).toBe(1)
     }
   })
 
   it('dos gestos son dos paginas, separados por una pausa', async () => {
-    const el = await montar('modo="paginas"')
-    expect(trasElGesto(el, gesto(80))).toBe('cap01')
-    expect(trasElGesto(el, gesto(80))).toBe('cap02')
+    const el = await abierto()
+    expect(trasElGesto(el, gesto(80))).toBe(1)
+    expect(trasElGesto(el, gesto(80))).toBe(1)
   })
 
   it('y tambien si el segundo empieza en plena inercia del primero: los dedos vuelven a acelerar', async () => {
-    const el = await montar('modo="paginas"')
     // El primero, cortado a media inercia, y sin pausa el segundo.
-    expect(trasElGesto(el, [...gesto(80).slice(0, 30), ...gesto(80)])).toBe('cap02')
+    expect(trasElGesto(await abierto(), [...gesto(80).slice(0, 30), ...gesto(80)])).toBe(2)
   })
 
   it('hacia atras, igual: una', async () => {
-    const el = await montar('modo="paginas"')
-    await ir(el, () => el.irA('derechos'))
-    expect(trasElGesto(el, gesto(150, -1))).toBe('cap02')
+    expect(trasElGesto(await abierto(), gesto(150, -1))).toBe(-1)
   })
 
   it('desplazando, la rueda es del navegador; pasando paginas incrustado, la vertical tambien', async () => {
@@ -464,13 +578,13 @@ describe('el trackpad: un gesto, una pagina', () => {
   })
 
   it('a pagina completa, la rueda vertical pasa pagina, una por gesto; con Ctrl (el zoom) no', async () => {
-    const el = await montar('modo="paginas" pagina')
-    expect(trasElGesto(el, gesto(120), true, true)).toBe('inicio')
-    expect(trasElGesto(el, gesto(120), true)).toBe('cap01')
+    const el = await abierto('modo="paginas" pagina')
+    expect(trasElGesto(el, gesto(120), true, true)).toBe(0)
+    expect(trasElGesto(el, gesto(120), true)).toBe(1)
   })
 
   it('con el dedo tambien: un deslizamiento rapido y largo pasa una sola', async () => {
-    const el = await montar('modo="paginas"')
+    const el = await abierto()
     const hoja = sombra(el).querySelector('.hoja') as HTMLElement
     const dedo = (tipo: string, x: number, t: number): void => {
       const e = new PointerEvent(tipo, { pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: x, clientY: 300, button: 0, bubbles: true, composed: true })
@@ -481,7 +595,7 @@ describe('el trackpad: un gesto, una pagina', () => {
     dedo('pointerdown', 700, 0)
     for (let i = 1; i <= 5; i++) dedo('pointermove', 700 - i * 120, i * 16)
     dedo('pointerup', 100, 80)
-    expect(el.parte).toBe('cap01')
+    expect([el.parte, el.pagina]).toEqual(['cap01', 21])
   })
 })
 

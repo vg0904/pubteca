@@ -14,6 +14,7 @@ import { archivo, type Archivo } from '../core/proyecto'
 import { esHueco, type Segmento } from '../core/zip'
 import { entregaKindle, paraKindle, type Codificador } from './entrega'
 import { exportar, type Exportado } from './exportar'
+import { HiloRoto, pedirAlHilo } from './hilo'
 import { ajustarImagen } from './imagen-canvas'
 import { idsDeImagenes, type Imagen, type Proyecto } from './modelo'
 import type { LibroGenerado, PedidoMotor, RespuestaMotor } from './motor'
@@ -99,31 +100,18 @@ async function aqui(pedido: PedidoMotor): Promise<RespuestaMotor> {
  * los mismos bytes, y las fuentes se reutilizan entre generaciones. Lo que
  * vuelve (los EPUB) si llega transferido.
  */
-export function enSuHilo(pedido: PedidoMotor): Promise<RespuestaMotor> {
+export async function enSuHilo(pedido: PedidoMotor): Promise<RespuestaMotor> {
   const w = hiloDelMotor()
   if (!w) return aqui(pedido)
-  return new Promise((resolver, rechazar) => {
-    const limpiar = (): void => {
-      w.removeEventListener('message', alResponder)
-      w.removeEventListener('error', alFallar)
-    }
-    const alResponder = (e: MessageEvent<{ ok: true; respuesta: RespuestaMotor } | { ok: false; error: string }>): void => {
-      limpiar()
-      if (e.data.ok) resolver(e.data.respuesta)
-      else rechazar(new Error(e.data.error))
-    }
-    const alFallar = (e: ErrorEvent): void => {
-      limpiar()
-      e.preventDefault()
-      // El hilo no se pudo usar: no se vuelve a intentar, y esta vez se corre aqui.
-      w.terminate()
-      hilo = null
-      aqui(pedido).then(resolver, rechazar)
-    }
-    w.addEventListener('message', alResponder)
-    w.addEventListener('error', alFallar)
-    w.postMessage(pedido)
-  })
+  try {
+    return await pedirAlHilo<PedidoMotor, RespuestaMotor>(w, pedido)
+  } catch (e) {
+    if (!(e instanceof HiloRoto)) throw e
+    // El hilo no se pudo usar: no se vuelve a intentar, y esta vez se corre aqui.
+    w.terminate()
+    hilo = null
+    return aqui(pedido)
+  }
 }
 
 /**

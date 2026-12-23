@@ -113,6 +113,10 @@ export const ui = {
         'Es una copia de una versión anterior de Pubteca: vuelve todo el texto y las imágenes, pero no qué ilustraciones eran decorativas ni el nombre con que subiste cada imagen.',
       editadaFuera: () =>
         'Los archivos de texto de la copia se cambiaron fuera de Pubteca después de hacerla: se abrió lo que dicen ellos, que es lo último que escribiste.',
+      sinPublicarPerdidos: (d: string) =>
+        d === '1'
+          ? 'Había una parte sin publicar en «Libro para la web» que no encuentro entre los archivos. Revisa allí qué se publica antes de prepararlo.'
+          : `Había ${d} partes sin publicar en «Libro para la web» que no encuentro entre los archivos. Revisa allí qué se publica antes de prepararlo.`,
       fuentesPropias: () => 'Traía fuentes propias: Pubteca usa la suya, Libre Baskerville.',
     } satisfies Record<ClaveAvisoCopia, (d: string) => string>,
   },
