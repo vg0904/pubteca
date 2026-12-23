@@ -46,11 +46,15 @@ export interface LineasDeIndice {
   readonly cuantas: number
 }
 
+/** Una linea que podria empezar un capitulo, y por que. */
+export interface Duda {
+  readonly tipo: 'duda'
+  readonly indice: number
+  readonly motivo: MotivoDuda
+}
+
 /** Lo que se ve de una seccion sin abrirla, aparte de su nombre. */
-export type Pista =
-  | { readonly tipo: 'duda'; readonly indice: number; readonly motivo: MotivoDuda }
-  | { readonly tipo: 'sueltas'; readonly indices: readonly number[] }
-  | LineasDeIndice
+export type Pista = Duda | { readonly tipo: 'dudas'; readonly dudas: readonly Duda[] } | LineasDeIndice
 
 export interface Seccion {
   /** El `indice` de su corte, o `ANTES`. Es lo que lleva la accion `abrir`. */
@@ -72,6 +76,8 @@ const esTexto = (b: Bloque | undefined): b is Extract<Bloque, { tipo: 'parrafo' 
 /** El texto de una linea del documento, o nada si no es de texto. */
 export const textoDeLinea = (b: Bloque | undefined): string => (esTexto(b) ? textoDeTramos(b.tramos).trim() : '')
 
+const sinTildes = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 /** Un capitulo marcado solo con su numero: «4», «IV», «4.». */
 const RE_NUMERO_SOLO = /^(?:\p{Nd}{1,3}|[IVXLC]{1,7})[.)]?$/u
 
@@ -86,12 +92,21 @@ function pintaDeTitulo(b: Bloque | undefined): boolean {
   return pareceTitulo(t) && !/[?!…»”’"')\]]$/u.test(t) && !/^[“‘¿¡[]/u.test(t)
 }
 
+/** Una linea corta sin cerrar: un verso, un mensaje, un nombre de una lista. */
+function sinCerrar(b: Bloque | undefined): boolean {
+  const t = textoDeLinea(b)
+  return t !== '' && t.length <= 70 && !/^[—–-]/u.test(t) && !/[.!?…:»”"]$/u.test(t)
+}
+
 /**
  * Las lineas sueltas que parecen el titulo de un capitulo sin detectar: «La
  * tormenta», «4».
  *
  * SUELTAS de verdad, con texto normal delante y detras. Una tirada de lineas
- * cortas es un poema, una lista o la portadilla. Tampoco cuentan la que va
+ * cortas es un poema, una lista o la portadilla; y basta con que la vecina este
+ * sin cerrar, que un verso suele seguir en minuscula. Tampoco cuentan la que se
+ * repite por el libro («Tu madre», al pie de cada carta: un titulo no se repite,
+ * salvo que sea un numero, que cada parte puede empezar por el 1), la que va
  * pegada a una cabecera («Lisboa, 1936»), ni la primera del documento, que es el
  * titulo del libro, ni un «Titulo 2» de Word: ahi el autor ya ha dicho que es un
  * subtitulo, y un libro que los use llenaria la lista de dudas.
@@ -99,7 +114,7 @@ function pintaDeTitulo(b: Bloque | undefined): boolean {
 export function lineasSueltas(imp: Importacion): number[] {
   const deCabecera = new Set<number>()
   for (const c of imp.cortes) for (let i = c.indice; i <= finDeCabecera(c); i += 1) deCabecera.add(i)
-  return imp.bloques.flatMap((b, i) => {
+  const sueltas = imp.bloques.flatMap((b, i) => {
     const siguiente = imp.bloques[i + 1]
     const suelta =
       i > 0 &&
@@ -108,10 +123,13 @@ export function lineasSueltas(imp: Importacion): number[] {
       siguiente.tipo !== 'escena' &&
       ![i - 1, i, i + 1].some((x) => deCabecera.has(x)) &&
       pintaDeTitulo(b) &&
-      !pintaDeTitulo(imp.bloques[i - 1]) &&
-      !pintaDeTitulo(siguiente)
+      ![imp.bloques[i - 1], siguiente].some((v) => pintaDeTitulo(v) || sinCerrar(v))
     return suelta ? [i] : []
   })
+  const veces = new Map<string, number>()
+  const textos = sueltas.map((i) => sinTildes(textoDeLinea(imp.bloques[i])))
+  for (const t of textos) veces.set(t, (veces.get(t) ?? 0) + 1)
+  return sueltas.filter((i, k) => veces.get(textos[k] as string) === 1 || RE_NUMERO_SOLO.test(textoDeLinea(imp.bloques[i])))
 }
 
 /** Junta las lineas seguidas del indice. Lo demas se queda como estaba. */
@@ -137,21 +155,37 @@ function plegarIndice(lineas: readonly Linea[], delIndice: ReadonlyMap<number, n
 }
 
 /**
- * Las pistas de una seccion, en el orden del documento.
+ * Cuantas dudas de la app caben enteras en la lista, contando todo el libro.
  *
- * Los saltos de pagina van de uno en uno: son pocos y cada uno es una señal de
- * verdad. Las lineas sueltas, si hay mas de una, se juntan: un diario con la
- * fecha en cada entrada llenaria la lista de dudas y taparia los capitulos. Asi
- * una seccion no crece mas de una fila por ellas.
+ * Medido con una novela inventada de 22 capitulos y tres cartas en cada uno,
+ * cada carta en su pagina: 88 filas de dudas y siete pantallas de lista. Con
+ * mas de estas, las de cada capitulo se juntan en una linea, y la lista no pasa
+ * de dos pantallas haya las que haya.
  */
-function pistasDe(piezas: readonly (Linea | LineasDeIndice)[], abierta: boolean): Pista[] {
-  const sueltas = piezas.flatMap((p) => (p.tipo === 'linea' && p.duda === 'lineaSuelta' ? [p.indice] : []))
-  return piezas.flatMap((p): Pista[] => {
+const DUDAS_ENTERAS = 6
+
+/**
+ * Si la duda es un corte que propuso la app y quito el autor. Esas van siempre
+ * enteras: el autor acaba de tocarlo y devolverlo tiene que costar un clic. La
+ * app solo propone SIN marcar los saltos de pagina ante una linea que no parece
+ * un titulo (ver `propuestaDesdeHtml`).
+ */
+const laQuitoElAutor = (imp: Importacion, d: Duda): boolean =>
+  d.motivo !== 'lineaSuelta' && (d.motivo !== 'saltoDePagina' || pareceTitulo(textoDeLinea(imp.bloques[d.indice])))
+
+/** Las dudas de unas lineas. Las del indice no lo son: ya se sabe lo que son. */
+const dudasDe = (piezas: readonly (Linea | LineasDeIndice)[]): Duda[] =>
+  piezas.flatMap((p) => (p.tipo === 'linea' && p.duda ? [{ tipo: 'duda', indice: p.indice, motivo: p.duda }] : []))
+
+/** Las pistas de una seccion, en el orden del documento. */
+function pistasDe(imp: Importacion, s: Omit<Seccion, 'pistas'>, juntas: boolean): Pista[] {
+  const agrupadas = juntas ? dudasDe(s.piezas).filter((d) => !laQuitoElAutor(imp, d)) : []
+  return s.piezas.flatMap((p): Pista[] => {
     // Con el texto abierto, el indice ya esta en su sitio.
-    if (p.tipo === 'indice') return abierta ? [] : [p]
-    if (p.duda === null) return []
-    if (p.duda !== 'lineaSuelta' || sueltas.length === 1) return [{ tipo: 'duda', indice: p.indice, motivo: p.duda }]
-    return p.indice === sueltas[0] ? [{ tipo: 'sueltas', indices: sueltas }] : []
+    if (p.tipo === 'indice') return s.abierta ? [] : [p]
+    const k = agrupadas.findIndex((d) => d.indice === p.indice)
+    if (k === -1) return dudasDe([p])
+    return k === 0 ? [{ tipo: 'dudas', dudas: agrupadas }] : []
   })
 }
 
@@ -167,7 +201,7 @@ export function seccionesDe(imp: Importacion, vista: VistaImportacion = vistaImp
     for (let i = c.indice; i <= finDeCabecera(c); i += 1) delIndice.set(i, c.indice)
   }
 
-  const seccion = (corte: Corte | null, numero: number, desde: number, hasta: number, parrafos: number): Seccion => {
+  const seccion = (corte: Corte | null, numero: number, desde: number, hasta: number, parrafos: number): Omit<Seccion, 'pistas'> => {
     const clave = corte?.indice ?? ANTES
     const abierta = imp.abiertos.includes(clave)
     const lineas = imp.bloques.slice(desde, hasta).map((b, k): Linea => {
@@ -177,24 +211,14 @@ export function seccionesDe(imp: Importacion, vista: VistaImportacion = vistaImp
       const duda = cabecera ? null : (dudoso?.motivo ?? (sueltas.has(indice) ? 'lineaSuelta' : null))
       return { tipo: 'linea', indice, cabecera, cortable: esTexto(b) && !cabecera, duda }
     })
-    const piezas = plegarIndice(lineas, delIndice)
-    return {
-      clave,
-      corte,
-      numero,
-      abierta,
-      parrafos,
-      vacia: vacios.has(clave),
-      piezas,
-      pistas: pistasDe(piezas, abierta),
-    }
+    return { clave, corte, numero, abierta, parrafos, vacia: vacios.has(clave), piezas: plegarIndice(lineas, delIndice) }
   }
 
   const marcados = imp.cortes.filter((c) => c.marcado)
   // Las laminas que abren un capitulo van ANTES de su cabecera y son suyas.
   const inicios = marcados.map((c, k) => c.indice - (vista.capitulos[k]?.aperturas.length ?? 0))
   const antes = vista.huerfanos.length
-  return [
+  const secciones = [
     ...(antes > 0 ? [seccion(null, 0, 0, antes, vista.huerfanos.filter((b) => b.tipo === 'parrafo').length)] : []),
     ...marcados.map((c, k) =>
       seccion(
@@ -206,6 +230,8 @@ export function seccionesDe(imp: Importacion, vista: VistaImportacion = vistaImp
       ),
     ),
   ]
+  const deLaApp = secciones.flatMap((s) => dudasDe(s.piezas)).filter((d) => !laQuitoElAutor(imp, d))
+  return secciones.map((s) => ({ ...s, pistas: pistasDe(imp, s, deLaApp.length > DUDAS_ENTERAS) }))
 }
 
 /** Un trozo de una linea para citarla en la lista, cortado entre palabras. */
@@ -229,8 +255,6 @@ export interface Encontrada {
   /** `libre` se puede cortar; `corte` ya empieza un capitulo; `titulo` es la segunda linea de su cabecera. */
   readonly estado: 'libre' | 'corte' | 'titulo'
 }
-
-const sinTildes = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /**
  * Las lineas que llevan lo que el autor recuerda del titulo que falta.

@@ -699,6 +699,10 @@ main:focus, h1:focus, .confirmar-copia:focus { outline: none; }
 .pista.grupo { display: block; padding: 0.1rem 0.4rem; }
 .pista.grupo > .plegable { width: 100%; }
 .pista.grupo .pista { margin-left: 0; border: 0; border-top: 1px solid var(--borde); border-radius: 0; }
+/* Una linea fina, a la altura del nombre: puede haber una en cada capitulo. */
+.pista.grupo-dudas { margin: 0 0 0.15rem 2.9rem; padding: 0; border: 0; font-size: 0.8rem; color: var(--suave); }
+.pista.grupo-dudas > .plegable { gap: 0.35rem; min-height: 1.5rem; padding: 0; }
+.pista.grupo-dudas .pista { border-top-style: dashed; color: var(--texto); }
 .grupo-indice { border: 1px solid var(--azul); background: var(--azul-fondo); }
 .texto-seccion .pista, .buscar-capitulo .pista { margin-left: 0; }
 .asi-queda h2 { margin-top: 0; }

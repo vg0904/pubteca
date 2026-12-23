@@ -6,7 +6,6 @@ import {
   vistaImportacion,
   type AccionImportacion,
   type Corte,
-  type GrupoDeLineas,
   type ImagenImportada,
   type Importacion,
 } from '../importacion'
@@ -17,6 +16,7 @@ import {
   recorte,
   seccionesDe,
   textoDeLinea,
+  type Duda,
   type Linea,
   type Pista,
   type Seccion,
@@ -160,13 +160,15 @@ function FilaDeLinea({ linea, manos, dudosa }: { linea: Linea; manos: Manos; dud
 }
 
 /** Una linea que podria empezar un capitulo, dicha en la lista sin abrir el texto. */
-function FilaDeDuda({ indice, porque, manos }: { indice: number; porque?: string; manos: Manos }) {
+function FilaDeDuda({ duda, manos, enGrupo = false }: { duda: Duda; manos: Manos; enGrupo?: boolean }) {
   const ui = useTextos()
+  const { indice } = duda
   const id = `duda-texto-${indice}`
   return (
     <div className="pista">
       <p id={id} className="pista-texto">
-        {porque && `${ui.importar.empiezaAqui} ${porque}: `}
+        {!enGrupo && `${ui.importar.empiezaAqui} `}
+        {ui.importar.motivos[duda.motivo]}:{' '}
         <span className="cita">{ui.importar.cita(recorte(textoDeLinea(manos.imp.bloques[indice])))}</span>
       </p>
       <div className="pista-botones">
@@ -188,29 +190,25 @@ function FilaDeDuda({ indice, porque, manos }: { indice: number; porque?: string
   )
 }
 
-/** Varias lineas juntas en una: el indice escrito a mano, o las sueltas de un mismo capitulo. */
+/** Varias lineas juntas en una: el indice escrito a mano, o las dudas de un mismo capitulo. */
 function Grupo({
-  grupo,
+  clase,
   id,
   texto,
-  manos,
+  abierto,
+  alCambiar,
   children,
 }: {
-  grupo: GrupoDeLineas
+  clase: string
   id: string
   texto: string
-  manos: Manos
+  abierto: boolean
+  alCambiar: (abierto: boolean) => void
   children: React.ReactNode
 }) {
-  const abierto = manos.imp.grupos[grupo]
   return (
-    <div className={`pista grupo grupo-${grupo}`}>
-      <Plegable
-        id={id}
-        abierto={abierto}
-        controla={`${id}-lineas`}
-        alCambiar={(a) => manos.enviar({ tipo: 'abrirGrupo', grupo, abierto: a })}
-      >
+    <div className={`pista grupo ${clase}`}>
+      <Plegable id={id} abierto={abierto} controla={`${id}-lineas`} alCambiar={alCambiar}>
         <span className="pista-texto">{texto}</span>
       </Plegable>
       {abierto && <div id={`${id}-lineas`}>{children}</div>}
@@ -218,33 +216,36 @@ function Grupo({
   )
 }
 
-function FilaDePista({ pista, manos }: { pista: Pista; manos: Manos }) {
+function FilaDePista({ pista, seccion, manos }: { pista: Pista; seccion: number; manos: Manos }) {
   const ui = useTextos()
   switch (pista.tipo) {
     case 'duda':
-      return <FilaDeDuda indice={pista.indice} porque={ui.importar.motivos[pista.motivo]} manos={manos} />
-    case 'sueltas': {
-      const primera = pista.indices[0] as number
+      return <FilaDeDuda duda={pista} manos={manos} />
+    case 'dudas':
       return (
         <Grupo
-          grupo="sueltas"
-          id={`sueltas-${primera}`}
-          texto={ui.importar.sueltas(pista.indices.length, recorte(textoDeLinea(manos.imp.bloques[primera]), 40))}
-          manos={manos}
+          clase="grupo-dudas"
+          id={`dudas-${seccion}`}
+          texto={ui.importar.dudas(
+            pista.dudas.length,
+            recorte(textoDeLinea(manos.imp.bloques[pista.dudas[0]?.indice ?? 0]), 40),
+          )}
+          abierto={manos.imp.dudasAbiertas.includes(seccion)}
+          alCambiar={(abierta) => manos.enviar({ tipo: 'abrirDudas', seccion, abierta })}
         >
-          {pista.indices.map((i) => (
-            <FilaDeDuda key={i} indice={i} manos={manos} />
+          {pista.dudas.map((d) => (
+            <FilaDeDuda key={d.indice} duda={d} manos={manos} enGrupo />
           ))}
         </Grupo>
       )
-    }
     case 'indice':
       return (
         <Grupo
-          grupo="indice"
+          clase="grupo-indice"
           id={`indice-${pista.lineas[0]?.indice}`}
           texto={ui.importar.indiceAMano(pista.cuantas)}
-          manos={manos}
+          abierto={manos.imp.indiceAbierto}
+          alCambiar={(abierto) => manos.enviar({ tipo: 'abrirIndice', abierto })}
         >
           {pista.lineas.map((l) => (
             <FilaDeLinea key={l.indice} linea={l} manos={manos} dudosa={false} />
@@ -254,11 +255,12 @@ function FilaDePista({ pista, manos }: { pista: Pista; manos: Manos }) {
   }
 }
 
-const Pistas = ({ pistas, manos }: { pistas: readonly Pista[]; manos: Manos }) =>
-  pistas.map((p) => (
+const Pistas = ({ s, manos }: { s: Seccion; manos: Manos }) =>
+  s.pistas.map((p) => (
     <FilaDePista
-      key={`${p.tipo}-${p.tipo === 'duda' ? p.indice : p.tipo === 'sueltas' ? p.indices[0] : p.lineas[0]?.indice}`}
+      key={p.tipo === 'dudas' ? 'dudas' : p.tipo === 'duda' ? p.indice : `indice-${p.lineas[0]?.indice}`}
       pista={p}
+      seccion={s.clave}
       manos={manos}
     />
   ))
@@ -286,7 +288,7 @@ function TextoDeSeccion({ s, manos }: { s: Seccion; manos: Manos }) {
         p.tipo === 'linea' ? (
           <FilaDeLinea key={p.indice} linea={p} manos={manos} dudosa />
         ) : (
-          <FilaDePista key={p.lineas[0]?.indice} pista={p} manos={manos} />
+          <FilaDePista key={p.lineas[0]?.indice} pista={p} seccion={s.clave} manos={manos} />
         ),
       )}
     </div>
@@ -323,7 +325,7 @@ function FilaDeCapitulo({ s, corte, manos }: { s: Seccion; corte: Corte; manos: 
           {ui.importar.noCortar}
         </button>
       </div>
-      <Pistas pistas={s.pistas} manos={manos} />
+      <Pistas s={s} manos={manos} />
       {s.abierta && <TextoDeSeccion s={s} manos={manos} />}
     </li>
   )
@@ -384,7 +386,7 @@ function FilaDeAntes({
           {hayImagenes && imp.huerfanos === 'dedicatoria' && <p className="ayuda">{ui.importar.huerfanos.imagenes}</p>}
         </fieldset>
       )}
-      <Pistas pistas={s.pistas} manos={manos} />
+      <Pistas s={s} manos={manos} />
       {s.abierta && <TextoDeSeccion s={s} manos={manos} />}
     </div>
   )

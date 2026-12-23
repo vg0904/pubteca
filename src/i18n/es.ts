@@ -721,8 +721,9 @@ export const ui = {
     empiezaAqui: '¿Empieza aquí un capítulo?',
     /** Una linea del manuscrito, citada en la lista. */
     cita: (linea: string) => `«${linea}»`,
-    /** Varias lineas sueltas en el mismo capitulo, juntas en una fila. */
-    sueltas: (n: number, primera: string) => `${n} líneas sueltas parecen títulos: «${primera}»…`,
+    /** Las dudas de un mismo capitulo, juntas en una linea cuando en el libro hay muchas. */
+    dudas: (n: number, primera: string) =>
+      n === 1 ? `1 línea más podría empezar un capítulo: «${primera}»` : `${n} líneas más podrían empezar un capítulo: «${primera}»…`,
     indiceAMano: (n: number) =>
       `Índice escrito a mano · ${n === 1 ? '1 línea' : `${n} líneas`}. No se corta ahí: Pubteca hace el índice sola.`,
     buscar: {

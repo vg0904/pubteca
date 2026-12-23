@@ -79,8 +79,8 @@ const dichas = (imp: Importacion, clave: number): string[] => {
   return (s?.pistas ?? []).map((p) =>
     p.tipo === 'duda'
       ? `${p.motivo}: ${textoDeLinea(imp.bloques[p.indice])}`
-      : p.tipo === 'sueltas'
-        ? `sueltas: ${p.indices.length}`
+      : p.tipo === 'dudas'
+        ? `juntas: ${p.dudas.map((d) => textoDeLinea(imp.bloques[d.indice])).join(', ')}`
         : `indice: ${p.cuantas}`,
   )
 }
@@ -211,6 +211,8 @@ describe('el capitulo que la app no detecto se ve faltar con todo plegado', () =
     ['dialogo entre comillas', ['Llovía.', '“Who is it”', 'Nadie contestó.']],
     ['una frase', ['Llovía.', 'Nadie contestó.', 'Corrió.']],
     ['un poema', ['Llovía.', 'La sal', 'El faro', 'La niebla', 'Corrió.']],
+    ['un poema que sigue en minuscula', ['Llovía.', 'La sal en la ventana', 'el agua en la escalera', 'Corrió.']],
+    ['la firma de cada carta', ['Llovía.', 'Tu madre', 'Corrió.', 'Tu madre', 'Llovía.']],
     ['la fecha pegada a la cabecera', ['Lisboa, 1936', 'Llovía.', 'Corrió.']],
     ['la ultima linea del capitulo', ['Llovía.', 'Corrió.', 'Fin']],
   ])('no se inventa dudas: %s', (_que, lineas) => {
@@ -231,10 +233,8 @@ describe('el capitulo que la app no detecto se ve faltar con todo plegado', () =
     expect(seccionesDe(aplicar(imp, { tipo: 'cortarAqui', indice: parte }))).toHaveLength(2)
   })
 
-  it('varias sueltas en un capitulo son una sola fila: un diario no llena la lista', () => {
-    const dias = ['Lunes', 'Martes', 'Jueves'].flatMap((d) => [d, 'Llovía.', 'Mucho.'])
-    const imp = texto('Capítulo 1: Uno', 'Texto.', ...dias, 'Capítulo 2: Dos', 'Texto.')
-    expect(dichas(imp, 0)).toEqual(['sueltas: 3'])
+  it('un numero si se repite: cada parte puede empezar por el 1', () => {
+    expect(lineasSueltas(texto('Capítulo 1: Uno', 'Llovía.', '1', 'Mucho.', 'Corrió.', '1', 'Fin.'))).toEqual([2, 5])
   })
 
   it('un corte que quita el autor sigue a la vista, para devolverlo de un clic', () => {
@@ -243,6 +243,65 @@ describe('el capitulo que la app no detecto se ve faltar con todo plegado', () =
     const sin = aplicar(imp, { tipo: 'marcar', indice: segundo, marcado: false })
     expect(dichas(sin, primero)).toEqual(['lineaCapitulo: Capítulo 2: El faro'])
     expect(seccionesDe(aplicar(sin, { tipo: 'cortarAqui', indice: segundo }))).toEqual(seccionesDe(imp))
+  })
+
+  describe('con muchas dudas en el libro', () => {
+    const DIAS = ['Lunes', 'Martes', 'Jueves', 'Viernes', 'Sábado', 'Domingo', 'Navidad']
+    const diario = (dias: readonly string[]): Importacion =>
+      texto('Capítulo 1: Uno', 'Texto.', ...dias.flatMap((d) => [d, 'Llovía.', 'Mucho.']), 'Capítulo 2: Dos', 'Texto.')
+
+    it('pocas van enteras, una fila cada una; una mas, y las de cada capitulo se juntan', () => {
+      expect(dichas(diario(DIAS.slice(0, 6)), 0)).toHaveLength(6)
+      expect(dichas(diario(DIAS), 0)).toEqual([`juntas: ${DIAS.join(', ')}`])
+    })
+
+    it('cartas, versos y dialogos en 22 capitulos: como mucho una fila de dudas en cada uno', () => {
+      // El caso medido en la app: siete pantallas de lista por 88 filas de dudas.
+      const larga = texto(
+        ...TITULOS.flatMap((t, i) => [
+          `Capítulo ${i + 1}: ${t}`, 'Lisboa, 1936', 'Llovía.', '—Ya voy', '—No', 'La sal en la ventana',
+          'el agua en la escalera', 'Corrió.', `El faro número ${i}`, 'Llovía.', 'Querida Ana:', 'Te escribo.',
+          'Tu madre', 'Corrió.', `Tres días y ${i} horas después`, 'Fin.',
+        ]),
+      )
+      // Cada carta en su pagina, como llega un salto ante una linea que no parece un titulo.
+      const cartas = larga.bloques.flatMap((b, i) => (textoDeLinea(b) === 'Querida Ana:' ? [i] : []))
+      const imp: Importacion = {
+        ...larga,
+        cortes: [
+          ...larga.cortes,
+          ...cartas.map((indice) => ({ indice, etiqueta: '', titulo: 'Querida Ana:', motivo: 'saltoDePagina' as const, marcado: false })),
+        ].sort((a, b) => a.indice - b.indice),
+      }
+      const capitulos = seccionesDe(imp)
+      expect(capitulos).toHaveLength(22)
+      expect(capitulos.map((s) => s.pistas.length)).toEqual(TITULOS.map(() => 1))
+      // Juntas, pero no perdidas: los saltos de pagina siguen ahi, con lo demas.
+      expect(dichas(imp, 0)).toEqual(['juntas: El faro número 0, Querida Ana:, Tres días y 0 horas después'])
+    })
+
+    it('la que quita el autor va entera igual: devolverla cuesta un clic', () => {
+      const imp = diario(DIAS)
+      const segundo = vistaImportacion(imp).indices[1] as number
+      const sin = aplicar(imp, { tipo: 'marcar', indice: segundo, marcado: false })
+      expect(dichas(sin, 0)).toEqual([`juntas: ${DIAS.join(', ')}`, 'lineaCapitulo: Capítulo 2: Dos'])
+      // Tambien un salto de pagina que la app habia marcado, por parecer un titulo.
+      const salto: Importacion = { ...sin, cortes: sin.cortes.map((c) => ({ ...c, motivo: 'saltoDePagina' as const, marcado: c.indice === 0 })) }
+      const conTitulo: Importacion = {
+        ...salto,
+        bloques: salto.bloques.map((b, i) => (i === segundo ? { id: b.id, tipo: 'parrafo', tramos: [{ texto: 'La niebla', marcas: [] }] } : b)),
+      }
+      expect(dichas(conTitulo, 0)).toContain('saltoDePagina: La niebla')
+    })
+
+    it('abrir las de un capitulo no abre las de los demas, y al cortar siguen abiertas', () => {
+      const imp = aplicar(diario(DIAS), { tipo: 'abrirDudas', seccion: 0, abierta: true })
+      expect(imp.dudasAbiertas).toEqual([0])
+      const martes = 5
+      expect(textoDeLinea(imp.bloques[martes])).toBe('Martes')
+      expect(aplicar(imp, { tipo: 'cortarAqui', indice: martes }).dudasAbiertas).toEqual([0, martes])
+      expect(aplicar(imp, { tipo: 'abrirDudas', seccion: 0, abierta: false }).dudasAbiertas).toEqual([])
+    })
   })
 
   it('con el capitulo abierto, el indice sale en su sitio y no dos veces', () => {

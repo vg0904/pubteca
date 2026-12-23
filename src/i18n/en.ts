@@ -698,7 +698,8 @@ export const ui: Ui = {
     sinTexto: 'No text',
     empiezaAqui: 'Does a chapter start here?',
     cita: (linea: string) => `“${linea}”`,
-    sueltas: (n: number, primera: string) => `${n} lines on their own look like titles: “${primera}”…`,
+    dudas: (n: number, primera: string) =>
+      n === 1 ? `1 more line could start a chapter: “${primera}”` : `${n} more lines could start a chapter: “${primera}”…`,
     indiceAMano: (n: number) =>
       `Hand-written table of contents · ${n === 1 ? '1 line' : `${n} lines`}. Not broken there: Pubteca builds the table of contents itself.`,
     buscar: {

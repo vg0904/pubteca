@@ -74,15 +74,14 @@ export interface Importacion {
    * y no a recorrer la novela.
    */
   readonly abiertos: readonly number[]
-  /** Que grupos de lineas estan desplegados en la lista (ver importar/lista.ts). */
-  readonly grupos: Readonly<Record<GrupoDeLineas, boolean>>
+  /** Las secciones con sus dudas desplegadas, cuando van juntas (ver importar/lista.ts). */
+  readonly dudasAbiertas: readonly number[]
+  /** Si se ven las lineas del indice escrito a mano. */
+  readonly indiceAbierto: boolean
 }
 
 /** La seccion con lo que hay antes del primer capitulo: la unica sin corte. */
 export const ANTES = -1
-
-/** Lineas que la lista junta en una: el indice escrito a mano, y las sueltas que parecen titulos. */
-export type GrupoDeLineas = 'indice' | 'sueltas'
 
 export type AccionImportacion =
   | { readonly tipo: 'marcar'; readonly indice: number; readonly marcado: boolean }
@@ -91,7 +90,8 @@ export type AccionImportacion =
   | { readonly tipo: 'quitarVacios' }
   | { readonly tipo: 'huerfanos'; readonly destino: DestinoHuerfanos }
   | { readonly tipo: 'abrir'; readonly seccion: number; readonly abierta: boolean }
-  | { readonly tipo: 'abrirGrupo'; readonly grupo: GrupoDeLineas; readonly abierto: boolean }
+  | { readonly tipo: 'abrirDudas'; readonly seccion: number; readonly abierta: boolean }
+  | { readonly tipo: 'abrirIndice'; readonly abierto: boolean }
 
 const textoDe = (b: Bloque | undefined): string =>
   b && (b.tipo === 'parrafo' || b.tipo === 'subtitulo') ? textoDeTramos(b.tramos) : ''
@@ -241,11 +241,19 @@ function conCortes(imp: Importacion, cambiados: readonly Corte[], tocado?: numbe
   const cortes = sinSolapes(ordenar(cambiados), imp.bloques)
   const antes = indicesMarcados(imp.cortes)
   const ahora = indicesMarcados(cortes)
-  const abiertos = ahora.filter((i) => imp.abiertos.includes(antes.includes(i) ? i : seccionDe(imp, i)))
+  const heredar = (abiertas: readonly number[]): number[] =>
+    [ANTES, ...ahora].filter((i) => abiertas.includes(i === ANTES || antes.includes(i) ? i : seccionDe(imp, i)))
+  const abiertos = heredar(imp.abiertos)
   // Sin ningun capitulo no hay lista que mirar: hay que ver el texto para cortar.
-  if (imp.abiertos.includes(ANTES) || ahora.length === 0) abiertos.unshift(ANTES)
+  if (ahora.length === 0 && abiertos.length === 0) abiertos.push(ANTES)
   const mirado = tocado ?? antes[imp.viendo] ?? 0
-  return { ...imp, cortes, abiertos, viendo: Math.max(0, ahora.findLastIndex((i) => i <= mirado)) }
+  return {
+    ...imp,
+    cortes,
+    abiertos,
+    dudasAbiertas: heredar(imp.dudasAbiertas),
+    viendo: Math.max(0, ahora.findLastIndex((i) => i <= mirado)),
+  }
 }
 
 /**
@@ -253,13 +261,14 @@ function conCortes(imp: Importacion, cambiados: readonly Corte[], tocado?: numbe
  * capitulo o ninguno. Entonces la lista no dice nada y casi seguro faltan
  * cortes, asi que el texto sale a la vista.
  */
-function desplegada(imp: Omit<Importacion, 'abiertos' | 'grupos' | 'viendo'>): Importacion {
+function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo'>): Importacion {
   const marcados = indicesMarcados(imp.cortes)
   return {
     ...imp,
     viendo: 0,
     abiertos: marcados.length <= 1 ? [ANTES, ...marcados] : [],
-    grupos: { indice: false, sueltas: false },
+    dudasAbiertas: [],
+    indiceAbierto: false,
   }
 }
 
@@ -336,8 +345,13 @@ export function reducirImportacion(imp: Importacion, a: AccionImportacion): Impo
       return { ...imp, abiertos: [...otros, a.seccion], viendo: capitulo === -1 ? imp.viendo : capitulo }
     }
 
-    case 'abrirGrupo':
-      return { ...imp, grupos: { ...imp.grupos, [a.grupo]: a.abierto } }
+    case 'abrirDudas': {
+      const otras = imp.dudasAbiertas.filter((i) => i !== a.seccion)
+      return { ...imp, dudasAbiertas: a.abierta ? [...otras, a.seccion] : otras }
+    }
+
+    case 'abrirIndice':
+      return { ...imp, indiceAbierto: a.abierto }
   }
 }
 
