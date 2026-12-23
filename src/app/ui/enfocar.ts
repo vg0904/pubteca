@@ -49,3 +49,27 @@ export function useDevolverFoco(): void {
     [cadena],
   )
 }
+
+/**
+ * Para cuando el boton pulsado desaparece al pulsarlo (cortar una linea la
+ * convierte en capitulo, y su «Cortar aqui» se va): lleva el foco al primero de
+ * estos ids que exista despues de pintar, y lo deja a la vista.
+ */
+export function useFocoTras(): (ids: readonly string[], bloque?: ScrollLogicalPosition) => void {
+  const pendiente = useRef<{ ids: readonly string[]; bloque: ScrollLogicalPosition } | null>(null)
+  useEffect(() => {
+    if (!pendiente.current) return
+    const { ids, bloque } = pendiente.current
+    pendiente.current = null
+    for (const id of ids) {
+      const el = document.getElementById(id)
+      if (!el) continue
+      el.focus({ preventScroll: true })
+      el.scrollIntoView({ block: bloque })
+      return
+    }
+  })
+  return (ids, bloque = 'nearest') => {
+    pendiente.current = { ids, bloque }
+  }
+}

@@ -637,16 +637,75 @@ main:focus, h1:focus, .confirmar-copia:focus { outline: none; }
 /* Importar                                                              */
 /* ------------------------------------------------------------------ */
 
-.importar { padding: 1.5rem 16px 4rem; max-width: 78rem; margin: 0 auto; }
+.importar { padding: 1.5rem 16px 1rem; max-width: 78rem; margin: 0 auto; }
 .importar-cabeza { margin-bottom: 1rem; }
 .importar-cabeza .ayuda { max-width: 50rem; }
 .importar-cuerpo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .documento { border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); padding: 0.6rem 0.8rem; }
-.asi-queda { position: sticky; top: 1rem; max-height: calc(100vh - 6.5rem); overflow-y: auto; padding: 0.2rem 0.2rem 1rem; }
+.columna { position: sticky; top: 1rem; max-height: calc(100vh - 6.5rem); overflow-y: auto; padding: 0.2rem 0.2rem 1rem; }
+/* Al llegar con el tabulador, que no tapen lo enfocado ni la barra de abajo ni la
+   cabecera pegada del capitulo abierto. */
+.documento button, .documento input { scroll-margin: 1rem 0 6rem; }
+.texto-seccion button { scroll-margin-top: 4.5rem; }
+
+/* Lo que se abre y se cierra: un capitulo, lo de antes del primero, un grupo de lineas. */
+.plegable {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 0.2rem;
+  text-align: left;
+}
+.plegable:hover .corte-nombre, .plegable:hover .antes-nombre, .plegable:hover .pista-texto { text-decoration: underline; text-underline-offset: 3px; }
+.flecha { flex: none; width: 0.45rem; height: 0.45rem; margin: 0 0.15rem; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.plegable[aria-expanded='true'] .flecha { transform: rotate(45deg); }
+
+.antes { padding-bottom: 0.4rem; border-bottom: 1px solid var(--borde); }
+.antes .plegable { width: 100%; }
+.antes-nombre { display: block; font-weight: 600; }
+.buscar-capitulo { padding: 0.7rem 0.2rem; border-bottom: 1px solid var(--borde); }
+.buscar-capitulo label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.buscar-capitulo [role='status']:not(:empty) { margin-top: 0.3rem; }
+
+.lista-importados { list-style: none; margin: 0; padding: 0; }
+.cap-importado + .cap-importado { border-top: 1px solid var(--borde); }
+.cap-importado { padding: 0.08rem 0; }
+.no-cortar { flex: none; font-size: 0.82rem; padding: 0.3rem 0.6rem; }
+.sin-texto { color: var(--ambar); }
+/* La cabecera del capitulo abierto se queda a la vista mientras se lee su texto. */
+.cap-importado.abierto > .corte-cabeza { position: sticky; top: 0; z-index: 2; background: var(--papel); }
+.texto-seccion { margin: 0.2rem 0 0.8rem; padding-left: 0.8rem; border-left: 3px solid var(--borde); }
+
+.pista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+  margin: 0.3rem 0 0.5rem 1.4rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px dashed var(--borde-fuerte);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+.pista-texto { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.pista-texto .cita { font-family: var(--libro); }
+.pista-texto .corte-motivo { display: block; }
+.pista-botones { flex: none; display: flex; gap: 0.4rem; }
+.pista-botones button { font-size: 0.82rem; padding: 0.3rem 0.6rem; background: var(--papel); }
+.pista.grupo { display: block; padding: 0.1rem 0.4rem; }
+.pista.grupo > .plegable { width: 100%; }
+.pista.grupo .pista { margin-left: 0; border: 0; border-top: 1px solid var(--borde); border-radius: 0; }
+.grupo-indice { border: 1px solid var(--azul); background: var(--azul-fondo); }
+.texto-seccion .pista, .buscar-capitulo .pista { margin-left: 0; }
 .asi-queda h2 { margin-top: 0; }
 .recuento { font-size: 1rem; }
 
-.fila { content-visibility: auto; contain-intrinsic-size: auto 2.4rem; }
+/* Sin `content-visibility`: con el texto plegado ya no hace falta, y al medir lo
+   estimado corria de sitio la linea a la que se acaba de llevar al autor. */
 .fila-linea { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.15rem 0; }
 .cortar {
   flex: none;
@@ -668,13 +727,12 @@ main:focus, h1:focus, .confirmar-copia:focus { outline: none; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.fila.es-duda { margin: 0.5rem 0; padding: 0.3rem 0.5rem; border: 1px dashed var(--borde-fuerte); border-radius: 10px; }
+.fila-duda { margin: 0; font-size: 0.85rem; color: var(--suave); }
 .extracto.escena { text-align: center; flex: 1; color: var(--suave); }
 .extracto.ilustracion, .extracto.versos { color: var(--suave); font-style: italic; }
 .extracto.ilustracion img { height: 2.2rem; vertical-align: middle; margin-right: 0.4rem; border-radius: 3px; }
-.fila.es-huerfano .extracto { color: var(--suave); }
 .fila.es-titulo .extracto { font-weight: bold; }
-.corte { margin: 0.9rem 0 0.3rem; border-radius: 10px; }
-.corte.marcado { background: var(--fondo); border: 1px solid var(--borde-fuerte); border-left: 4px solid var(--acento); padding: 0.6rem 0.7rem; }
 .corte-cabeza { display: flex; gap: 0.7rem; align-items: center; }
 .corte-num {
   flex: none;
@@ -689,31 +747,17 @@ main:focus, h1:focus, .confirmar-copia:focus { outline: none; }
   font-size: 0.85rem;
 }
 .corte-texto { flex: 1; min-width: 0; }
-.corte-nombre { margin: 0; font-family: var(--libro); font-size: 1.05rem; }
-.corte-motivo { margin: 0; font-size: 0.8rem; color: var(--suave); }
-.corte-linea { margin: 0.3rem 0 0 2.5rem; font-size: 0.85rem; color: var(--suave); }
-.corte.sugerido {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px dashed var(--borde-fuerte);
-  padding: 0.4rem 0.7rem;
-  color: var(--suave);
-  font-size: 0.88rem;
-}
-.huerfanos { border: 1px solid var(--borde); border-radius: 10px; padding: 0.7rem 0.9rem; margin: 0.3rem 0 0.8rem; }
-.huerfanos legend { font-weight: 600; padding: 0 0.3rem; }
+.corte-nombre { display: block; font-family: var(--libro); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.corte-motivo { margin: 0; font-size: 0.8rem; line-height: 1.35; color: var(--suave); }
+.corte-linea { margin: 0.3rem 0; font-size: 0.85rem; color: var(--suave); }
+.huerfanos { border: 0; padding: 0 0 0 1.4rem; margin: 0.1rem 0 0.4rem; min-width: 0; }
+.huerfanos .ayuda { margin: 0.2rem 0 0; }
 .huerfanos label { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.25rem 0; }
 .huerfanos label input { margin-top: 0.3rem; }
 
-.lista-importados { padding-left: 1.6rem; margin: 0.8rem 0; }
-.lista-importados button { border: 0; background: none; text-align: left; padding: 0.2rem 0.3rem; width: 100%; display: flex; justify-content: space-between; gap: 0.6rem; font-family: var(--libro); }
-.lista-importados button.activo { background: var(--papel); box-shadow: var(--sombra); }
-.contador { font-family: var(--interfaz); color: var(--suave); font-size: 0.8rem; }
 .vista-previa { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.2rem; background: var(--papel); margin: 1rem 0; max-height: 28rem; overflow-y: auto; }
 /* Hija de `.importar`, no de la columna: asi se ve desde el primer momento, y no
-   al bajar una pagina que con una novela mide treinta pantallas. */
+   al bajar hasta el final de la lista. */
 .importar-acciones {
   display: flex; gap: 0.6rem; flex-wrap: wrap;
   position: sticky; bottom: 0; z-index: 10;
@@ -725,7 +769,20 @@ main:focus, h1:focus, .confirmar-copia:focus { outline: none; }
 
 @media (max-width: 900px) {
   .importar-cuerpo { grid-template-columns: 1fr; }
-  .asi-queda { position: static; max-height: none; order: -1; }
+  /* Los avisos, la lista y la vista previa, en ese orden: lo que se viene a
+     revisar no puede quedar debajo de un capitulo entero. */
+  .columna { display: contents; }
+  .asi-queda { order: -1; }
+  .vista-previa { order: 1; }
+}
+@media (max-width: 640px) {
+  /* El nombre manda: el boton se parte en dos lineas para dejarle sitio. */
+  .corte-cabeza, .cap-importado .plegable { gap: 0.4rem; }
+  .corte-num { width: 1.5rem; height: 1.5rem; font-size: 0.75rem; }
+  .no-cortar { max-width: 5.6rem; line-height: 1.2; }
+  .pista { margin-left: 0; }
+  .huerfanos { padding-left: 0.2rem; }
+  .cortar-hueco { width: 0; }
 }
 
 /* Vista de un capitulo como en el libro */

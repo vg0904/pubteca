@@ -705,7 +705,7 @@ export const ui = {
     // pantalla de cortes
     revisa: 'Revisa dónde empieza cada capítulo',
     revisaAyuda:
-      'Pubteca propone los cortes; tú decides. «Cortar aquí» en cualquier línea empieza un capítulo; «No cortar aquí» lo une con el anterior.',
+      'Pubteca propone los cortes; tú decides. Abre un capítulo para ver su texto: «Cortar aquí» en cualquier línea empieza otro. «No cortar aquí» lo une con el anterior.',
     cortarAqui: 'Cortar aquí',
     noCortar: 'No cortar aquí',
     motivos: {
@@ -714,15 +714,32 @@ export const ui = {
       saltoDePagina: 'Hay un salto de página',
       manual: 'Lo cortaste tú',
       archivo: 'Empieza un archivo',
+      lineaSuelta: 'Esta línea suelta parece un título',
     },
-    sugerido: '¿Empieza aquí un capítulo? Hay un salto de página.',
-    esDelIndice: '¿Empieza aquí un capítulo? Parece una línea del índice, no una cabecera.',
+    parrafosDe: (n: number) => (n === 1 ? '1 párrafo' : `${n} párrafos`),
+    sinTexto: 'Sin texto',
+    empiezaAqui: '¿Empieza aquí un capítulo?',
+    /** Una linea del manuscrito, citada en la lista. */
+    cita: (linea: string) => `«${linea}»`,
+    /** Varias lineas sueltas en el mismo capitulo, juntas en una fila. */
+    sueltas: (n: number, primera: string) => `${n} líneas sueltas parecen títulos: «${primera}»…`,
+    indiceAMano: (n: number) =>
+      `Índice escrito a mano · ${n === 1 ? '1 línea' : `${n} líneas`}. No se corta ahí: Pubteca hace el índice sola.`,
+    buscar: {
+      falta: '¿Falta un capítulo?',
+      escribe: 'Escribe una palabra de su título',
+      ninguna: (texto: string) => `Ninguna línea lleva «${texto}».`,
+      encontradas: (n: number) => (n === 1 ? '1 línea' : `${n} líneas, las más cortas primero`),
+      primeras: (n: number, total: number) => `Las ${n} más cortas de ${total} líneas. Escribe otra palabra del título para acotar.`,
+      dentroDe: (nombre: string) => `Dentro de «${nombre}»`,
+      yaEs: (n: number) => `Ya es el capítulo ${n} de la lista`,
+    },
     indice: (n: number) =>
       n === 1
         ? 'La primera línea parece el índice del libro: no se cortó ahí.'
         : `Las ${n} primeras líneas parecen el índice del libro, no capítulos: no se cortó ahí.`,
     indiceAyuda:
-      'Pubteca hace el índice sola, con los capítulos que importes. Si alguna de esas líneas sí empieza un capítulo, pulsa «Cortar aquí» en ella.',
+      'Pubteca hace el índice sola, con los capítulos que importes. Si alguna de esas líneas sí empieza un capítulo, abre el índice en la lista y pulsa «Cortar aquí» en ella.',
     lineaSiguiente: 'El título es la línea siguiente',
     usarLineaSiguiente: 'Usar la línea siguiente como título',
     esTexto: 'Es texto, no título',
@@ -732,7 +749,7 @@ export const ui = {
       fuera: 'No lo importes (por ejemplo, la portadilla: Pubteca la hace sola con los datos del libro)',
       yaHay: 'El libro ya tiene dedicatoria',
       imagenes: 'Las imágenes de esta parte no se importan.',
-      primerCapitulo: '¿Es el primer capítulo? Pulsa «Cortar aquí» en su primera línea.',
+      primerCapitulo: '¿Es el primer capítulo? Abre el texto y pulsa «Cortar aquí» en su primera línea.',
     },
     asiQueda: 'Así queda',
     resumen: {
