@@ -10,7 +10,8 @@
   --suave: #6b635c;
   --borde: #e2dad0;
   --borde-fuerte: #cbbfb1;
-  --ambar: #a8620f;
+  /* 4,75:1 sobre su fondo: con #a8620f los avisos no llegaban al minimo de 4,5. */
+  --ambar: #9c5a0d;
   --ambar-fondo: #fbefd9;
   --rojo: #a3321f;
   --rojo-fondo: #fbe5df;
@@ -24,6 +25,10 @@
   --sombra: 0 1px 2px rgba(60, 40, 20, 0.06), 0 4px 16px rgba(60, 40, 20, 0.07);
   --libro: 'Libre Baskerville', Baskerville, ui-serif, Georgia, serif;
   --interfaz: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
+  /* Lo que mide la barra de arriba, para lo que se pega debajo. Es solo el
+     valor de salida: el de verdad lo mide Barra (ui/Libro.tsx), porque la
+     barra pasa a dos filas segun el ancho, el idioma y el titulo. */
+  --alto-barra: 3.25rem;
   color-scheme: light dark;
 }
 
@@ -90,6 +95,8 @@ h1 { font-size: 1.7rem; margin: 0 0 0.5rem; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.4rem; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Lo que se pide en un campo vacio hay que poder leerlo. */
+::placeholder { color: var(--suave); opacity: 1; }
 
 button {
   cursor: pointer;
@@ -140,6 +147,13 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   text-transform: uppercase;
   color: var(--suave);
 }
+/* Llevan el foco al cambiar de pantalla, pero no son algo que se pulse. */
+main:focus, h1:focus, .confirmar-copia:focus { outline: none; }
+/* Atajos del teclado: fuera de la vista hasta que el tabulador llega a ellos. */
+.saltar:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.saltar:focus { position: relative; z-index: 40; align-self: flex-start; margin: 0.4rem; background: var(--papel); border-color: var(--azul); }
+/* El primero, encima de la barra: aparecer no puede mover la pagina. */
+.libro > .saltar:focus { position: absolute; top: 0; left: 0; }
 .sr {
   position: absolute;
   width: 1px;
@@ -243,7 +257,7 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .barra-titulo { font-family: var(--libro); font-style: italic; color: var(--suave); max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .estado-guardado { font-size: 0.85em; color: var(--suave); }
 .estado-error, .estado-sinAlmacen, .estado-conflicto { color: var(--rojo); }
-.alerta.conflicto { position: sticky; top: 3.4rem; z-index: 25; margin: 0.5rem 16px; }
+.alerta.conflicto { position: sticky; top: calc(var(--alto-barra) + 0.2rem); z-index: 25; margin: 0.5rem 16px; }
 .barra-espacio { flex: 1; }
 
 /* Idioma de la interfaz. Discreto: se elige una vez y no se vuelve a tocar. */
@@ -271,9 +285,9 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   border-right: 1px solid var(--borde);
   padding: 1rem 0.8rem 2rem;
   position: sticky;
-  top: 3.1rem;
+  top: var(--alto-barra);
   align-self: start;
-  max-height: calc(100vh - 3.1rem);
+  max-height: calc(100vh - var(--alto-barra));
   overflow-y: auto;
 }
 .secciones { list-style: none; margin: 0; padding: 0; }
@@ -339,9 +353,10 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   .lateral-alternar .donde { flex: 1; font-family: var(--libro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lateral .secciones { display: none; }
   .lateral .secciones.abierta { display: block; padding-bottom: 0.6rem; }
-  /* La barra superior ocupa dos filas: que no se pegue, o taparia la de formato. */
+  /* En el telefono la barra ocupa tres filas: no se pega, y lo que iba debajo
+     de ella se pega arriba del todo. */
+  :root { --alto-barra: 0px !important; }
   .barra { position: static; }
-  .barra-formato { top: 0; }
   /* Sin margen a la izquierda, el «+» va al borde derecho del hueco. */
   .bloques .hueco .menu { left: auto; right: -0.3rem; }
   .bloques .hueco .menu-lista { left: auto; right: 0; }
@@ -395,11 +410,11 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   padding: 0.2rem !important;
   margin-bottom: 0.4rem;
 }
-.etiqueta::placeholder { color: var(--borde-fuerte); letter-spacing: 0.1em; }
+.etiqueta::placeholder { letter-spacing: 0.1em; }
 .aviso-linea { font-size: 0.82rem; color: var(--ambar); margin: 0.3rem 0; }
 
 .editable { outline: none; white-space: pre-wrap; overflow-wrap: break-word; min-height: 1.65em; }
-.editable[data-vacio='true']::before { content: attr(data-marcador); color: var(--borde-fuerte); pointer-events: none; position: absolute; }
+.editable[data-vacio='true']::before { content: attr(data-marcador); color: var(--suave); pointer-events: none; position: absolute; }
 .editable[data-vacio='true']:not(:focus)::before { opacity: 0; }
 .fila-bloque:first-child .editable[data-vacio='true']::before, .texto-titulo[data-vacio='true']::before { opacity: 1; }
 .texto-titulo { font-size: 1.6em; line-height: 1.25; text-align: center; hyphens: none; }
@@ -437,6 +452,8 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .verso:focus { outline: none; background: color-mix(in srgb, var(--azul-fondo) 35%, transparent) !important; }
 .ayuda-bloque { font-size: 0.78rem; color: var(--suave); margin: 0.2rem 0 0; display: none; }
 .bloque-versos:focus-within .ayuda-bloque, .bloque-ilustracion:focus-within .ayuda-bloque { display: block; }
+/* La del audio y el video, siempre: dice en que tienda va y hasta donde suena. */
+.bloque-medio .ayuda-bloque { display: block; }
 
 /* La ilustracion ocupa su propia pagina: se ensena con las dos lineas. */
 .bloque-ilustracion, .apertura { margin: 1.2rem 0; font-family: var(--interfaz); font-size: 0.95rem; line-height: 1.45; }
@@ -504,7 +521,7 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 /* auto-fit, no dos columnas fijas: la tarjeta es estrecha y en dos columnas
    el texto se parte en cuatro renglones. Asi se ponen a lo ancho cuando caben
    y una debajo de otra cuando no, sin depender del ancho de la ventana. */
-.avisos-tiendas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.55rem 1.2rem; margin-top: 0.2rem; }
+.avisos-tiendas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 0.55rem 1.2rem; margin-top: 0.2rem; }
 .avisos-tienda { min-width: 0; }
 .avisos-tienda h4 {
   margin: 0 0 0.25rem;
@@ -538,6 +555,10 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 /* Huecos de insercion: el «+» se ve con el FOCO, no solo con el raton. */
 .hueco { position: relative; height: 0; }
 .hueco .menu { position: absolute; left: -2.6rem; top: -0.85rem; z-index: 5; }
+/* El «+» va en el margen izquierdo del texto. En una tableta no hay margen y
+   caia encima de los «⋯» de la lista de al lado: se le hace sitio. */
+@media (min-width: 801px) and (max-width: 60rem) { .principal > .editor { margin-left: 2rem; } }
+@media (min-width: 801px) and (max-width: 75rem) { .extras-editor { padding-left: 1.3rem; } }
 .hueco .menu-boton {
   opacity: 0;
   width: 1.7rem;
@@ -586,7 +607,7 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 /* Barra de formato */
 .barra-formato {
   position: sticky;
-  top: 3.3rem;
+  top: calc(var(--alto-barra) + 0.1rem);
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
@@ -621,7 +642,7 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .importar-cabeza .ayuda { max-width: 50rem; }
 .importar-cuerpo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .documento { border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); padding: 0.6rem 0.8rem; }
-.asi-queda { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; padding: 0.2rem 0.2rem 1rem; }
+.asi-queda { position: sticky; top: 1rem; max-height: calc(100vh - 6.5rem); overflow-y: auto; padding: 0.2rem 0.2rem 1rem; }
 .asi-queda h2 { margin-top: 0; }
 .recuento { font-size: 1rem; }
 
@@ -691,7 +712,16 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .lista-importados button.activo { background: var(--papel); box-shadow: var(--sombra); }
 .contador { font-family: var(--interfaz); color: var(--suave); font-size: 0.8rem; }
 .vista-previa { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.2rem; background: var(--papel); margin: 1rem 0; max-height: 28rem; overflow-y: auto; }
-.importar-acciones { display: flex; gap: 0.6rem; flex-wrap: wrap; position: sticky; bottom: 0; padding: 0.8rem 0; background: var(--fondo); }
+/* Hija de `.importar`, no de la columna: asi se ve desde el primer momento, y no
+   al bajar una pagina que con una novela mide treinta pantallas. */
+.importar-acciones {
+  display: flex; gap: 0.6rem; flex-wrap: wrap;
+  position: sticky; bottom: 0; z-index: 10;
+  margin-top: 1rem;
+  padding: 0.8rem 0 max(0.8rem, env(safe-area-inset-bottom));
+  background: var(--fondo);
+  border-top: 1px solid var(--borde);
+}
 
 @media (max-width: 900px) {
   .importar-cuerpo { grid-template-columns: 1fr; }
@@ -750,6 +780,10 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .extra-nombre { flex: 1; border: 0; background: none; text-align: left; font-family: var(--libro); }
 .extras-anadir { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
 .extras-editor { min-width: 0; }
+/* Sin ninguna pagina abierta no hay segunda columna: la pantalla va centrada y a
+   su ancho, como las demas, en vez de dejar vacia la mitad derecha. */
+.pantalla-extras.sin-pagina { max-width: 46rem; grid-template-columns: 1fr; }
+.pantalla-extras.sin-pagina .extras-anadir { flex-direction: row; flex-wrap: wrap; }
 @media (max-width: 800px) { .pantalla-extras { grid-template-columns: 1fr; } }
 
 .rejilla-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 1rem; }
@@ -812,6 +846,8 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 
 /* Avisos breves */
 .avisos { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 0.5rem; width: min(34rem, calc(100% - 32px)); }
+/* Al importar, abajo estan los botones: el aviso no los tapa. */
+.importar ~ .avisos { bottom: 5rem; }
 .aviso-breve {
   display: flex;
   gap: 0.6rem;
@@ -872,21 +908,30 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
    la regla de arriba le gana al `[hidden] { display: none }` del navegador. */
 .ajustar-mandos[hidden] { display: none; }
 
-/* El marco es el hueco: dentro se arrastra el dibujo entero. */
+/* Se ve el dibujo entero, y encima el marco: lo de fuera, apagado. */
 .encuadre {
+  position: relative;
   overflow: hidden;
-  border: 1px solid var(--borde-fuerte);
   border-radius: 8px;
-  /* El tablero de ajedrez deja ver la transparencia, que es justo uno de los
-     avisos que este cuadro arregla. */
-  background:
-    repeating-conic-gradient(var(--borde) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
   cursor: grab;
   touch-action: none;
 }
 .encuadre:active { cursor: grabbing; }
 .encuadre:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-.encuadre img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+.encuadre img {
+  position: absolute; display: block; max-width: none; user-select: none; -webkit-user-drag: none;
+  /* El tablero de ajedrez deja ver la transparencia, que es justo uno de los
+     avisos que este cuadro arregla. */
+  background: repeating-conic-gradient(var(--borde) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+}
+.encuadre-marco {
+  position: absolute;
+  border-radius: 3px;
+  outline: 2px solid var(--acento);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--papel) 72%, transparent);
+  pointer-events: none;
+}
+.encuadre-fuera { margin: 0.5rem 0 0; font-size: 0.9rem; font-weight: 600; }
 
 .ajustar fieldset { border: 0; padding: 0; margin: 0; }
 .ajustar legend { padding: 0; font-size: 0.82rem; color: var(--suave); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -899,7 +944,14 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .ajustar .opcion { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
 .ajustar input[type='range'] { width: 100%; }
 .ajustar-resultado { margin: 1rem 0 0.3rem; font-weight: 600; }
-.ajustar .botones { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap; }
+/* Pegados abajo: el cuadro es mas alto que muchas pantallas, y sin verlos no se
+   sabe que hay que guardar. El margen negativo se come el relleno del cuadro. */
+.ajustar .botones {
+  display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  position: sticky; bottom: -1.2rem;
+  margin: 0.4rem 0 -1.2rem; padding: 0.7rem 0 1.2rem;
+  background: var(--papel);
+}
 
 /* «Arreglar», dentro del propio aviso de la tarjeta. */
 .avisos-imagen .arreglar { margin-left: 0.35rem; white-space: nowrap; }
@@ -941,13 +993,13 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 
 /* El recordatorio de antes de descargar. Recuerda, NO bloquea: por eso lleva
    el mismo papel que el resto y no el rojo de un error. */
-.antes-de-descargar { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
+.antes-de-descargar { margin: 1rem 0; border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
 .antes-de-descargar h2 { margin-top: 0; }
 .antes-de-descargar .avisos-imagen { margin: 0.6rem 0 0.9rem; font-size: 0.88rem; }
 .antes-de-descargar .avisos-imagen li { margin-bottom: 0.45rem; }
 
 /* Las imagenes en cada tienda, en la pantalla de descarga. */
-.por-tienda { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
+.por-tienda { margin: 1rem 0; border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
 .por-tienda h2 { margin-top: 0; }
 .tienda-apple { margin: 0.8rem 0; }
 .tienda-kindle { border: 0; border-top: 1px solid var(--borde); padding: 0.8rem 0 0; margin: 0.8rem 0 0; }
@@ -985,7 +1037,7 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 @media (max-width: 420px) { .extras-impreso li { grid-template-columns: minmax(0, 1fr) auto; } .extras-impreso select { grid-column: 1; } }
 
 .impreso-resultado { min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
-.medida-en-vivo { position: sticky; top: 3.4rem; z-index: 5; background: var(--papel); border: 1px solid var(--borde); border-radius: 10px; padding: 0.6rem 0.9rem; box-shadow: var(--sombra); }
+.medida-en-vivo { position: sticky; top: calc(var(--alto-barra) + 0.2rem); z-index: 5; background: var(--papel); border: 1px solid var(--borde); border-radius: 10px; padding: 0.6rem 0.9rem; box-shadow: var(--sombra); }
 .medida-en-vivo p { margin: 0; }
 .medida-cifras { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; align-items: baseline; }
 .medida-cifras .fuera-de-rango { color: var(--ambar); }

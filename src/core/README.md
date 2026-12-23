@@ -14,6 +14,23 @@ Esta frontera es lo que hace posibles las tres cosas que el proyecto necesita:
 Si el core se vuelve `async` por un inflate o un hash, los golden tests dejan de
 ser deterministas y el `await` se contagia a todo el pipeline. No lo vuelvas async.
 
+## El audio y los archivos del EPUB
+
+Un capitulo se parte en varios XHTML: cada ilustracion va en el suyo, que es lo
+que garantiza su pagina en todos los lectores. Pero Apple Books descarga el
+archivo que queda dos atras, y con el calla su `<audio>`: la narracion de un
+capitulo se cortaba al pasar la primera ilustracion. Comprobado en Libros (iOS
+y macOS 27.3) con el mismo capitulo partido, que se corta, y entero, que no.
+
+Por eso, desde el primer audio de un capitulo, el EPUB de Apple Books lo lleva
+en UN archivo con las ilustraciones dentro (`ilustracion-seguida`), cada una en
+su pagina (`Libro.seccionConTitulo`, `soloKindle`). Kindle no lleva audio y
+conserva sus paginas. Un video no junta nada: se mira parado.
+
+Lo que NO sirve, tambien comprobado en Libros: el sonido de fondo de Apple
+(`ibooks:soundtrack`) y los Media Overlays solo suenan en libros de maquetacion
+fija. En uno de texto fluido ni suenan ni sale su boton.
+
 ## `impreso/`: el libro en papel
 
 El compositor del PDF interior, igual de puro y sincrono. La app le pasa las

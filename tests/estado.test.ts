@@ -11,11 +11,14 @@ import {
   objetivoVerso,
   reducir,
   renumerar,
+  trasAviso,
   type Accion,
   type Donde,
   type Estado,
 } from '../src/app/estado'
 import type { Bloque, Capitulo, Extra, Marca, Proyecto, Tramo } from '../src/app/modelo'
+import { etiquetaNumerada, etiquetasSueltas } from '../src/app/etiquetas'
+import { etiquetaReconocida } from '../src/app/revision'
 import { construir } from '../src/core/construir'
 
 /**
@@ -468,5 +471,158 @@ describe('importar dentro de un libro', () => {
     const imp = { tipo: 'empezarImportacion', importacion: {} } as unknown as Accion
     expect(con(imp, { tipo: 'cancelarImportacion' }).pantalla).toBe('inicio')
     expect(reducir(reducir(libroNuevo(), imp), { tipo: 'cancelarImportacion' }).pantalla).toBe('libro')
+  })
+})
+
+/**
+ * El «Deshacer» de un aviso deshace LO QUE DICE EL AVISO. Antes deshacia lo
+ * ultimo que se hizo: con dos capitulos borrados, el boton del primero devolvia
+ * el segundo, y el primero ya no tenia boton.
+ */
+describe('devolver lo borrado desde su aviso', () => {
+  const cap = (id: string): Capitulo => ({ id, etiqueta: '', titulo: [t(id)], aperturas: [], bloques: [par(`${id}-b`, t('texto'))] })
+  const libro = (...ids: string[]): Estado =>
+    con({
+      tipo: 'abrir',
+      proyecto: { ...(libroNuevo().proyecto as Proyecto), capitulos: ids.map(cap) },
+      imagenes: [],
+    })
+  const orden = (e: Estado): string => (e.proyecto?.capitulos ?? []).map((c) => c.id).join('')
+  const borrar = (e: Estado, ...ids: string[]): Estado => ids.reduce((x, id) => reducir(x, { tipo: 'borrarCapitulo', id }), e)
+  const devolver = (e: Estado, ...ids: string[]): Estado => ids.reduce((x, id) => reducir(x, { tipo: 'devolverCapitulo', id }), e)
+  const ilus = (id: string): Bloque => ({ id, tipo: 'ilustracion', imagenId: `img-${id}`, alt: 'un faro', decorativa: false })
+
+  it('con dos capitulos borrados, cada aviso devuelve el suyo', () => {
+    const e = borrar(libro('a', 'b', 'c', 'd'), 'b', 'd')
+    expect(orden(devolver(e, 'b'))).toBe('abc')
+    expect(orden(devolver(e, 'd'))).toBe('acd')
+  })
+
+  it('lo que se escribio despues de borrar se queda', () => {
+    let e = borrar(libro('a', 'b'), 'b')
+    e = reducir(e, { tipo: 'texto', donde: { tipo: 'capitulo', id: 'a' }, bloque: 'a-b', tramos: [t('nuevo')], ahora: 1 })
+    e = devolver(e, 'b')
+    expect(orden(e)).toBe('ab')
+    expect(bloques(e, 'a')).toEqual([par('a-b', t('nuevo'))])
+    expect(e.capituloActivo).toBe('b')
+  })
+
+  it('vuelven a su sitio, se borren y se devuelvan en el orden que sea', () => {
+    const vueltas = [['b', 'c'], ['c', 'b']]
+    for (const ida of vueltas) for (const vuelta of vueltas) {
+      expect(orden(devolver(borrar(libro('a', 'b', 'c', 'd'), ...ida), ...vuelta)), `${ida} / ${vuelta}`).toBe('abcd')
+    }
+    // Y en los bordes, y con todo borrado.
+    expect(orden(devolver(borrar(libro('a', 'b', 'c'), 'a'), 'a'))).toBe('abc')
+    expect(orden(devolver(borrar(libro('a', 'b', 'c'), 'c', 'a', 'b'), 'b', 'c', 'a'))).toBe('abc')
+  })
+
+  it('va detras de su vecino aunque los demas se hayan movido', () => {
+    let e = borrar(libro('a', 'b', 'c', 'd'), 'c')
+    e = reducir(e, { tipo: 'moverCapitulo', id: 'a', a: 2 })
+    expect(orden(e)).toBe('bda')
+    expect(orden(devolver(e, 'c'))).toBe('bcda')
+  })
+
+  it('si ya volvio por la barra, el aviso no tiene nada que hacer', () => {
+    const accion: Accion = { tipo: 'devolverCapitulo', id: 'b' }
+    const e = borrar(libro('a', 'b'), 'b')
+    expect(trasAviso(e, [accion])).not.toBeNull()
+    expect(trasAviso(reducir(e, { tipo: 'deshacer' }), [accion])).toBeNull()
+    expect(trasAviso(devolver(e, 'b'), [accion])).toBeNull()
+    // Ni en otro libro.
+    expect(trasAviso(libro('x'), [accion])).toBeNull()
+  })
+
+  it('devolver es un paso mas: la barra lo deshace', () => {
+    const e = devolver(borrar(libro('a', 'b'), 'b'), 'b')
+    expect(orden(reducir(e, { tipo: 'deshacer' }))).toBe('a')
+  })
+
+  it('una ilustracion quitada vuelve entera y a su sitio', () => {
+    let e = libroCon(par('a', t('uno')), ilus('i'), par('b', t('dos')))
+    e = reducir(e, { tipo: 'borrarBloque', donde: C1, bloque: 'i', nuevoId: 'n' })
+    e = escribir(e, 'b', [t('dos y medio')], 5)
+    e = reducir(e, { tipo: 'devolverBloque', donde: C1, bloque: 'i' })
+    expect(bloques(e)).toEqual([par('a', t('uno')), ilus('i'), par('b', t('dos y medio'))])
+    expect(e.bloqueActivo).toBe('i')
+  })
+
+  it('si era el unico bloque, el parrafo vacio que lo sustituye se va, salvo que se haya escrito en el', () => {
+    const quitada = reducir(libroCon(ilus('i')), { tipo: 'borrarBloque', donde: C1, bloque: 'i', nuevoId: 'n' })
+    expect(bloques(quitada)).toEqual([par('n')])
+    expect(quitada.foco?.objetivo).toBe('n')
+    const devuelve: Accion = { tipo: 'devolverBloque', donde: C1, bloque: 'i' }
+    expect(bloques(reducir(quitada, devuelve))).toEqual([ilus('i')])
+    expect(bloques(reducir(escribir(quitada, 'n', [t('hola')], 1), devuelve))).toEqual([ilus('i'), par('n', t('hola'))])
+  })
+
+  it('un parrafo vacio que ya estaba no se toca', () => {
+    const e = reducir(libroCon(ilus('i'), par('v')), { tipo: 'borrarBloque', donde: C1, bloque: 'i', nuevoId: 'n' })
+    expect(bloques(reducir(e, { tipo: 'devolverBloque', donde: C1, bloque: 'i' }))).toEqual([ilus('i'), par('v')])
+  })
+
+  it('la ilustracion que abre el capitulo tambien vuelve, y una sola vez', () => {
+    let e = libroCon(par('a', t('uno')), ilus('i'))
+    e = reducir(e, { tipo: 'aApertura', capitulo: 'c1', bloque: 'i' })
+    const apertura = e.proyecto?.capitulos[0]?.aperturas[0] as Capitulo['aperturas'][number]
+    e = reducir(e, { tipo: 'quitarApertura', capitulo: 'c1', indice: 0 })
+    const accion: Accion = { tipo: 'devolverApertura', capitulo: 'c1', indice: 0, apertura }
+    e = reducir(e, accion)
+    expect(e.proyecto?.capitulos[0]?.aperturas).toEqual([apertura])
+    expect(trasAviso(e, [accion])).toBeNull()
+  })
+
+  it('una dedicatoria no vuelve si ya se escribio otra: solo cabe una', () => {
+    const nueva = (id: string): Accion => ({ tipo: 'nuevoExtra', id, clase: 'dedicatoria', donde: 'inicio', bloque: `${id}-b` })
+    const e = [nueva('d1'), { tipo: 'borrarExtra', id: 'd1' } as Accion].reduce(reducir, libroNuevo())
+    const accion: Accion = { tipo: 'devolverExtra', id: 'd1' }
+    expect(reducir(e, accion).proyecto?.extras.map((x) => x.id)).toEqual(['d1'])
+    expect(trasAviso(reducir(e, nueva('d2')), [accion])).toBeNull()
+  })
+
+  it('«Arreglarlas todas» se deshace entero, no solo la ultima imagen', () => {
+    const cambia = (viejo: string, nuevo: string): Accion => ({ tipo: 'sustituirImagen', viejo, nuevo })
+    const antes = libroCon(ilus('1'), ilus('2'))
+    const e = [cambia('img-1', 'x1'), cambia('img-2', 'x2')].reduce(reducir, antes)
+    const r = trasAviso(e, [cambia('x1', 'img-1'), cambia('x2', 'img-2')]) as Estado
+    expect(bloques(r)).toEqual(bloques(antes))
+  })
+})
+
+describe('un libro en ingles empieza en ingles', () => {
+  const cabecera = (etiqueta: string, titulo = 'x'): Capitulo => ({ id: etiqueta || titulo, etiqueta, titulo: [t(titulo)], aperturas: [], bloques: [par(`${etiqueta}-b`)] })
+  const importar = (idioma: string, ...capitulos: Capitulo[]): Proyecto =>
+    con({ tipo: 'incorporar', idProyecto: 'p', idioma, capitulos, extras: [], imagenes: [] }).proyecto as Proyecto
+
+  it('libro nuevo: el idioma, la linea de derechos y la primera etiqueta', () => {
+    const en = con({ tipo: 'nuevoProyecto', id: 'p', capitulo: 'c', bloque: 'b', idioma: 'en' }).proyecto as Proyecto
+    expect(en.datos.idioma).toBe('en')
+    expect(en.datos.derechos).toBe('© {año} {autor}. All rights reserved.')
+    expect(en.capitulos[0]?.etiqueta).toBe('Chapter 1')
+    // Sin decir nada, como siempre.
+    expect(libroNuevo().proyecto?.datos.idioma).toBe('es')
+    expect(libroNuevo().proyecto?.capitulos[0]?.etiqueta).toBe('Capítulo 1')
+  })
+
+  it('al importar mandan las cabeceras del manuscrito, no la interfaz', () => {
+    expect(importar('es', cabecera('Chapter 1'), cabecera('Chapter 2')).datos.idioma).toBe('en')
+    expect(importar('en', cabecera('Capítulo 1'), cabecera('Capítulo 2')).datos.idioma).toBe('es')
+    // Una etiqueta a solas se queda de titulo, y tambien cuenta.
+    expect(importar('es', cabecera('', 'CHAPTER ONE')).datos.idioma).toBe('en')
+    // Sin cabeceras que lo digan, el de la interfaz.
+    expect(importar('en', cabecera('', 'La sal')).datos.idioma).toBe('en')
+  })
+
+  it('el capitulo siguiente sigue la palabra del libro, y se numeran igual', () => {
+    expect(etiquetaSiguiente([cabecera('Chapter 1'), cabecera('Chapter 2')])).toBe('Chapter 3')
+    expect(etiquetaSiguiente([], 'en')).toBe('Chapter 1')
+    expect(renumerar([cabecera('Prologue'), cabecera('Chapter 5'), cabecera('Chapter 2')]).map((c) => c.etiqueta)).toEqual(['Prologue', 'Chapter 1', 'Chapter 2'])
+  })
+
+  it('cada etiqueta que se sugiere la separa el motor', () => {
+    for (const idioma of ['es', 'en', 'fr']) {
+      for (const e of [...etiquetasSueltas(idioma), etiquetaNumerada(idioma, 3)]) expect(etiquetaReconocida(e), e).toBe(true)
+    }
   })
 })

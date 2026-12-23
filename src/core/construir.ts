@@ -195,7 +195,7 @@ export function construir(proyecto: Proyecto, opciones: OpcionesConstruir): Cons
     ['AppleBooks', true],
   ] as const) {
     const paginas: Pagina[] = libro.paginas.filter(
-      (p) => esApple || (p.seccion !== 'portada' && !p.soloApple),
+      (p) => (esApple ? !p.soloKindle : p.seccion !== 'portada' && !p.soloApple),
     )
     const imgs = [...libro.imagenes.usadas.values()].filter(
       (u) => esApple || (u !== portadaImg && !u.soloApple),

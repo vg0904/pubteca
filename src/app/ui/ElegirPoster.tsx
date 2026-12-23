@@ -5,6 +5,7 @@ import { fotograma, momentoPorDefecto, posterDeImagen } from '../medios/poster'
 import type { BloqueMedio } from '../modelo'
 import { elegirArchivos } from './archivos'
 import { useAvisar, useDespacho, useMedios, useTextos } from './contexto'
+import { useDevolverFoco } from './enfocar'
 
 /**
  * Elegir el poster de un video: un fotograma, con un deslizador, o una imagen
@@ -18,6 +19,7 @@ export function ElegirPoster({ bloque, donde, alCerrar }: { bloque: Extract<Bloq
   const avisar = useAvisar()
   const { repo } = useMedios()
   const marco = useRef<HTMLDialogElement>(null)
+  useDevolverFoco()
   const medio = repo?.medios().get(bloque.medioId)
   const blob = repo?.blobMedio(bloque.medioId)
   const segundos = medio?.segundos ?? 0

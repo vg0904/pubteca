@@ -135,6 +135,32 @@ export const ui: Ui = {
     rehacer: 'Redo',
   },
 
+  nombres: {
+    libro: 'The book',
+    capituloSinTitulo: (n: number) => `Untitled chapter (no. ${n})`,
+    paginaSinTitulo: 'Untitled page',
+    dedicatoria: 'Dedication',
+    epigrafe: 'Epigraph',
+    portadaYLaminas: 'Cover and plates',
+    lamina: (n: number) => `Color plate ${n}`,
+    ilustracion: (n: number) => `illustration ${n}`,
+    roles: {
+      portada: 'The cover',
+      contraportada: 'The back cover',
+      logo: 'The logo',
+      logoBlanco: 'The logo for dark mode',
+      sello: 'The imprint’s logo',
+      selloBlanco: 'The imprint’s logo, light version',
+      isotipo: 'The imprint’s isotype',
+      isotipoBlanco: 'The imprint’s isotype, light version',
+    },
+  },
+
+  saltar: {
+    contenido: 'Skip to the content',
+    capitulos: 'Skip the chapter list',
+  },
+
   secciones: {
     capitulos: 'Chapters',
     portada: 'Cover and plates',
@@ -164,9 +190,9 @@ export const ui: Ui = {
 
   editor: {
     etiqueta: 'Label',
-    etiquetaAyuda: 'Capítulo 3, Prólogo, Epílogo, Interludio… or nothing.',
+    etiquetaAyuda: 'Chapter 3, Prologue, Epilogue, Interlude… or nothing.',
     etiquetaNoReconocida: (etiqueta: string) =>
-      `The book only splits off “Capítulo N”, “Prólogo”, “Epílogo” or “Interludio”. “${etiqueta}” will run into the title.`,
+      `The book only splits off “Chapter N”, “Prologue”, “Epilogue” or “Interlude”, in English or Spanish. “${etiqueta}” will run into the title.`,
     titulo: 'Chapter title',
     tituloPagina: 'Page title',
     parrafo: 'Write here, or paste your text…',
@@ -179,9 +205,20 @@ export const ui: Ui = {
     tipos: { parrafo: 'Paragraph', subtitulo: 'Subheading', versos: 'Verse' },
     cursiva: 'Italic',
     negrita: 'Bold',
+    letraCursiva: 'I',
+    letraNegrita: 'B',
     subirBloque: 'Move the block up',
     bajarBloque: 'Move the block down',
     borrarBloque: 'Delete the block',
+    quitado: {
+      parrafo: 'You removed the paragraph.',
+      subtitulo: 'You removed the subheading.',
+      escena: 'You removed the scene break.',
+      versos: 'You removed the verse.',
+      ilustracion: 'You removed the illustration.',
+      audio: 'You removed the audio.',
+      video: 'You removed the video.',
+    },
     // insert
     insertar: 'Insert here',
     insertarAlFinal: 'Add:',
@@ -221,6 +258,7 @@ export const ui: Ui = {
     video: 'Video',
     audio: 'Audio',
     soloApple: 'Only in the Apple Books EPUB: Kindle does not take audio or video.',
+    acompana: 'It keeps playing while this chapter is being read, and stops shortly after moving on to the next one. If it is the chapter’s narration or music, put it at the beginning.',
     sinDescripcion: 'No description',
     sinPoster: 'The video has no cover image (poster): Apple Books requires one.',
     menu: 'Audio or video options',
@@ -309,7 +347,7 @@ export const ui: Ui = {
     arreglar: 'Fix it',
     pestanas: 'Which store',
     resolucion: 'Resolution',
-    listo: 'Done',
+    guardarKindle: 'Save for Kindle',
     // La pestaña de Kindle no ajusta OTRA imagen: dice que hacerle a esta al
     // entregarla. Ver la cabecera de ui/AjustarImagen.tsx.
     kindle: {
@@ -323,7 +361,8 @@ export const ui: Ui = {
       sinComprimir: 'Right now Kindle gets this image untouched, like Apple Books. You can change it for all of them in “Download EPUB”.',
       resolucionAyuda: (ancho: number, alto: number) => `Kindle will get it at ${ancho} × ${alto} px.`,
       volverAlGeneral: 'Back to the setting for all',
-      cuando: 'This is saved as you set it. The Kindle version is prepared when you download the EPUBs.',
+      cuando: 'The Kindle version is prepared when you download the EPUBs, with whatever you save here.',
+      hecho: 'Kindle setting saved.',
     },
     titulo: 'Adjust the image',
     ayuda: 'It is saved as a new image; the one you uploaded is untouched, and “Undo” brings it back.',
@@ -341,7 +380,10 @@ export const ui: Ui = {
     zoom: 'Zoom',
     zoomAyuda: 'Zoom in to leave out whatever you do not want.',
     encuadre: 'What stays in frame',
-    encuadreAyuda: 'Drag the picture to frame it. Anything outside the frame will not reach the book.',
+    encuadreAyuda: 'Drag the picture to frame it. The dimmed part, outside the frame, will not reach the book.',
+    entera: 'The whole drawing goes in: nothing is cropped.',
+    recorta: (ancho: number, alto: number) =>
+      `This crops ${[ancho > 0 && `${ancho}% of the width`, alto > 0 && `${alto}% of the height`].filter(Boolean).join(' and ')}.`,
     centrar: 'Centre',
     todo: 'The whole image',
     tamano: 'Final size',
@@ -384,6 +426,7 @@ export const ui: Ui = {
     contraportada: 'Back cover',
     contraportadaAyuda: 'It goes at the end of the book, as the last page.',
     incluirContraportada: 'Include the back cover in the book',
+    kindlePideJpg: 'KDP does not take PNG: download it as a JPG at the bottom of “Cover”.',
     logo: 'The half-title page',
     logoAyuda:
       'The half-title is the title page, before the first chapter. Kindle uses no image here: there the title goes as text, which adapts on its own.',
@@ -469,7 +512,7 @@ export const ui: Ui = {
     identidad: (titulo: string, autor: string) =>
       `You already downloaded this book as “${titulo}”${autor ? ` by ${autor}` : ''}. If you have published it, changing the title or the author makes it ANOTHER book for the stores (without an ISBN, its identifier comes from those two fields). If you have not published it yet, nothing happens.`,
     revision: 'Before generating',
-    todoBien: 'Nothing to look at before generating.',
+    todoBien: 'Nothing is missing from the text or the book details.',
     ir: 'Go',
     generar: 'Prepare both EPUBs',
     regenerar: 'Prepare them again',
@@ -497,7 +540,7 @@ export const ui: Ui = {
     antes: {
       titulo: 'Before you download',
       ayuda:
-        'This is what your images still need. The warnings are on each image\u2019s card too, but there you have to go chapter by chapter, and once the book is up on KDP there is no going back.',
+        'This is what your images still need. The warnings are on each image\u2019s card too; here you see them all together, before you upload the book.',
       cuales: (n: number, lista: string) => (n === 1 ? lista : `${n}: ${lista}`),
       conComprimir: 'Fixed by \u201cCompress them as JPEG for Kindle\u201d, just above.',
       arreglar: (n: number) => (n === 1 ? 'Fix it (1 image)' : `Fix all of them (${n})`),
@@ -507,7 +550,7 @@ export const ui: Ui = {
       hecho: (n: number) => (n === 1 ? '1 image fixed.' : `${n} images fixed.`),
       nadaQueHacer: 'There was nothing to fix without cropping the drawing.',
       noBloquea:
-        'You can download anyway: none of this stops you publishing. Large images only make delivery dearer on Amazon and look worse on big screens. What has to be fixed by cropping is left alone here: that is decided on each drawing.',
+        'You can download anyway: none of this stops you publishing. Heavy images make delivery dearer on Amazon, and small ones look blurry on big screens. What has to be fixed by cropping is left alone here: that is decided on each drawing.',
     },
     medios: {
       titulo: 'Audio and video',
@@ -539,7 +582,6 @@ export const ui: Ui = {
         'With these images, compressing saves nothing: PNG already stores them better than JPEG. The ones that do not improve are sent as they are.',
       calculando: 'Working it out…',
       noSePudo: 'I could not work out the size here. Prepare the EPUBs and you will see the real one.',
-      sinImagenes: 'This book has no images, so there is nothing to compress.',
       transparencia:
         'JPEG does not keep transparency: anything transparent will come out white. Kindle does that anyway.',
       soloKindle: 'The cover and the logo do not go into the Kindle EPUB, so they are not compressed.',
@@ -626,10 +668,11 @@ export const ui: Ui = {
   importar: {
     titulo: 'Import',
     elegir: 'Choose files…',
-    soltar: 'Drop your manuscript here',
+    soltar: 'or drop the file anywhere on this page',
     soltarDetalle:
       'A Word .docx with the whole book, or your chapters as .md or .txt (with their images, if they have any). You can paste the text instead.',
     pegar: 'Paste text…',
+    textoPegado: 'Pasted text',
     pegarAyuda: 'Paste the text here (Cmd+V or Ctrl+V). Italics survive if it comes from Word, Pages or Google Docs.',
     pegarListo: 'Use this text',
     leyendo: 'Reading the document…',
@@ -698,6 +741,18 @@ export const ui: Ui = {
       sub: 'subscripts',
       br: 'stray line breaks',
       nota: 'footnotes',
+    },
+    descartadoPorque: {
+      table: 'A novel’s EPUB carries no tables, and they do not fit on a phone screen.',
+      ul: 'Lists are not part of the book’s format.',
+      ol: 'Lists are not part of the book’s format.',
+      s: 'Strikethrough is not kept.',
+      u: 'Underlining is not kept: books use italics.',
+      a: 'Links stay as plain text.',
+      sup: 'Superscripts are not kept.',
+      sub: 'Subscripts are not kept.',
+      br: 'A stray line break becomes a new paragraph (and, inside a quotation, a new line of verse).',
+      nota: 'The book’s format has no footnotes: the mark stays as [1] in the text, and the note becomes a paragraph at the end of the document. Check where you want them.',
     },
     faltan: (n: number) =>
       n === 1

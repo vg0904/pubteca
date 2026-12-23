@@ -368,6 +368,13 @@ export const DATOS_POR_DEFECTO: DatosLibro = {
   portadilla: 'logo',
 }
 
+/** Los datos de un libro nuevo en ese idioma: su linea de derechos tambien cambia. */
+export const datosEnIdioma = (idioma: string): DatosLibro => ({
+  ...DATOS_POR_DEFECTO,
+  idioma,
+  derechos: textosLibro(idioma).derechosPorDefecto,
+})
+
 /**
  * Todas las imagenes que el proyecto usa, por id.
  *

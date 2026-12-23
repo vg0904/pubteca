@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   capituloActual,
   extraActual,
@@ -13,6 +13,7 @@ import { crearId } from '../ids'
 import type { Capitulo, Proyecto } from '../modelo'
 import { nombreDeCapitulo } from '../revision'
 import { useAvisar, useDespacho, useTextos } from './contexto'
+import { useFocoAlEntrar } from './enfocar'
 import { EditorCapitulo } from './EditorCapitulo'
 import { Menu } from './Menu'
 import { PantallaDescargar } from './Descargar'
@@ -57,8 +58,27 @@ function BarraSuperior({
   const [ahora] = useState(() => Date.now())
   const ultima = proyecto.ultimaCopia
   const vieja = ultima === undefined || diasEntre(ultima, ahora) >= DIAS_COPIA_VIEJA
+
+  // Lo que se pega debajo (la barra de formato, la lista de capitulos) necesita
+  // saber cuanto mide esta, y no es fijo: en una tableta pasa a dos filas. Con
+  // un numero puesto a mano, los botones de cursiva y negrita quedaban tapados.
+  const barra = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = barra.current
+    if (!el) return undefined
+    const raiz = document.documentElement
+    const medir = (): void => raiz.style.setProperty('--alto-barra', `${el.offsetHeight}px`)
+    medir()
+    const ojo = new ResizeObserver(medir)
+    ojo.observe(el)
+    return () => {
+      ojo.disconnect()
+      raiz.style.removeProperty('--alto-barra')
+    }
+  }, [])
+
   return (
-    <header className="barra">
+    <header className="barra" ref={barra}>
       <button type="button" className="marca" onClick={() => despachar({ tipo: 'cerrar' })} title={ui.barra.inicio}>
         <img className="logo-app" src={`${import.meta.env.BASE_URL}icono-192.png`} alt="" width={22} height={22} />
         {ui.nombre}
@@ -107,7 +127,7 @@ function ListaCapitulos({ capitulos, activo, seccion }: { capitulos: readonly Ca
   const mover = (id: string, a: number): void => despachar({ tipo: 'moverCapitulo', id, a })
   const borrar = (c: Capitulo, i: number): void => {
     despachar({ tipo: 'borrarCapitulo', id: c.id })
-    avisar(ui.capitulos.borrado(nombreDeCapitulo(c, i)), { deshacer: true })
+    avisar(ui.capitulos.borrado(nombreDeCapitulo(c, i, ui.nombres)), { deshacer: [{ tipo: 'devolverCapitulo', id: c.id }] })
   }
 
   const soltar = (e: React.DragEvent): void => {
@@ -122,7 +142,7 @@ function ListaCapitulos({ capitulos, activo, seccion }: { capitulos: readonly Ca
   return (
     <ol className="lista-capitulos" onDrop={soltar} onDragOver={(e) => arrastrado && e.preventDefault()}>
       {capitulos.map((c, i) => {
-        const nombre = nombreDeCapitulo(c, i)
+        const nombre = nombreDeCapitulo(c, i, ui.nombres)
         return (
           <li
             key={c.id}
@@ -213,10 +233,18 @@ export function PantallaLibro({
   const navAbierta = abiertoEn === aqui
   const indice = capitulo ? p.capitulos.indexOf(capitulo) : -1
   const dondeEstoy =
-    estado.seccion === 'capitulos' && capitulo ? nombreDeCapitulo(capitulo, indice) : ui.secciones[estado.seccion]
+    estado.seccion === 'capitulos' && capitulo ? nombreDeCapitulo(capitulo, indice, ui.nombres) : ui.secciones[estado.seccion]
+
+  const contenido = useFocoAlEntrar<HTMLElement>()
+  const trasCapitulos = useRef<HTMLButtonElement>(null)
 
   return (
     <div className="libro">
+      {/* Solo se ven con el foco. Con veintidos capitulos hay casi cincuenta
+          paradas del tabulador entre la barra y «Portada y láminas». */}
+      <button type="button" className="saltar" onClick={() => contenido.current?.focus()}>
+        {ui.saltar.contenido}
+      </button>
       <BarraSuperior
         proyecto={p}
         guardado={guardado}
@@ -242,6 +270,7 @@ export function PantallaLibro({
               <li key={s}>
                 <button
                   type="button"
+                  ref={s === secciones[1] ? trasCapitulos : undefined}
                   className={estado.seccion === s ? 'activo' : ''}
                   aria-current={estado.seccion === s ? 'page' : undefined}
                   onClick={() => despachar({ tipo: 'irA', seccion: s })}
@@ -250,6 +279,12 @@ export function PantallaLibro({
                 </button>
                 {s === 'capitulos' && (
                   <>
+                    {/* En su caja: suelto seria un boton de seccion mas, con su estilo. */}
+                    <div>
+                      <button type="button" className="saltar" onClick={() => trasCapitulos.current?.focus()}>
+                        {ui.saltar.capitulos}
+                      </button>
+                    </div>
                     <ListaCapitulos capitulos={p.capitulos} activo={estado.capituloActivo} seccion={estado.seccion} />
                     {numeracionDesordenada(p.capitulos) && (
                       <div className="alerta nivel-aviso compacta">
@@ -278,12 +313,14 @@ export function PantallaLibro({
             ))}
           </ul>
         </nav>
-        <main className="principal">
+        <main className="principal" ref={contenido} tabIndex={-1}>
           {estado.seccion === 'capitulos' &&
             (capitulo ? (
               <EditorCapitulo
                 key={capitulo.id}
                 capitulo={capitulo}
+                nombre={dondeEstoy}
+                idiomaLibro={p.datos.idioma}
                 foco={estado.foco}
                 separador={separador}
                 bloqueActivo={estado.bloqueActivo}

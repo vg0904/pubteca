@@ -6,7 +6,7 @@
  * es lo que garantiza el salto de pagina en todos los lectores.
  */
 import { esc } from './texto'
-import type { Bloque } from './parser'
+import type { Bloque, ClaseMedio } from './parser'
 
 export type Tramo =
   | {
@@ -31,6 +31,7 @@ export interface MedioResuelto {
 export interface MedioEnTramo extends MedioResuelto {
   /** El indice de su linea en `lineas`. */
   readonly linea: number
+  readonly clase: ClaseMedio
 }
 
 /** Quien sabe donde esta cada archivo. null si no esta: el medio no se pinta. */
@@ -78,7 +79,7 @@ export function secuencia(bloques: readonly Bloque[], separador: string, medio?:
       case 'medio': {
         const r = medio?.(b)
         if (r) {
-          medios.push({ ...r, linea: actual.length })
+          medios.push({ ...r, linea: actual.length, clase: b.clase })
           actual.push(r.html)
         }
         break

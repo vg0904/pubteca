@@ -100,6 +100,25 @@ export const ARREGLABLES_EN_LOTE: readonly ClaveGrupo[] = ['pixeles', 'peso', 'p
 
 export const arreglableEnLote = (clave: ClaveGrupo): boolean => ARREGLABLES_EN_LOTE.includes(clave)
 
+/**
+ * Con que proporcion se abre el cuadro.
+ *
+ * Con la de la imagen, salvo que se venga a arreglar justo la proporcion. Antes
+ * se abria siempre en 2:3: al autor se le decia «demasiado grande», pulsaba
+ * «Arreglar», aceptaba lo que venia puesto y perdia un trozo del dibujo que
+ * nadie le habia dicho que se iba a recortar.
+ */
+export function aspectoInicial(clave?: ClaveGrupo): ClaveAspecto {
+  return clave === 'proporcion' || clave === 'horizontal' ? ASPECTO_RECOMENDADO : 'original'
+}
+
+/**
+ * Los avisos que la version de Kindle contesta sola, sin tocar la imagen: al
+ * comprimirla en JPEG pesa menos y lo transparente sale blanco, que es lo que
+ * Kindle hace de todos modos.
+ */
+export const seArreglaEnKindle = (clave: ClaveGrupo): boolean => clave === 'peso' || clave === 'transparencia'
+
 export type Formato = 'png' | 'jpeg'
 
 /** Un trozo de la imagen, en pixeles de la imagen original. */
@@ -137,6 +156,16 @@ export function recorteCentrado(ancho: number, alto: number, clave: ClaveAspecto
     ancho: Math.min(w, ancho),
     alto: Math.min(h, alto),
   }
+}
+
+/**
+ * Cuanto del dibujo se queda fuera, en tanto por ciento de cada lado. Un
+ * recorte pequeño cuenta como 1 %: decir «0 %» seria decir que no se recorta.
+ */
+export function recortado(r: Recorte, ancho: number, alto: number): { ancho: number; alto: number } {
+  const fuera = (dentro: number, total: number): number =>
+    dentro >= total || total <= 0 ? 0 : Math.max(1, Math.round((1 - dentro / total) * 100))
+  return { ancho: fuera(r.ancho, ancho), alto: fuera(r.alto, alto) }
 }
 
 /** El centro de un recorte, en pixeles de la imagen. */
@@ -302,6 +331,12 @@ export interface KindlePropio {
 }
 
 export const KINDLE_PROPIO_POR_DEFECTO: KindlePropio = { calidad: 80, grises: false, ladoLargo: 0 }
+
+/** Si dos ajustes de Kindle son el mismo. `undefined` es «sigue el de todas». */
+export function mismoKindle(a: KindlePropio | undefined, b: KindlePropio | undefined): boolean {
+  if (!a || !b) return a === b
+  return a.calidad === b.calidad && a.grises === b.grises && a.ladoLargo === b.ladoLargo
+}
 
 /**
  * Si la imagen que sale tiene que llevar canal alfa.

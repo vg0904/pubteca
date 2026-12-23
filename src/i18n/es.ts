@@ -138,6 +138,34 @@ export const ui = {
     rehacer: 'Rehacer',
   },
 
+  /** Como se llama lo que el autor no ha nombrado, y cada imagen por su papel. */
+  nombres: {
+    libro: 'El libro',
+    capituloSinTitulo: (n: number) => `Capítulo sin título (${n}.º)`,
+    paginaSinTitulo: 'Página sin título',
+    dedicatoria: 'Dedicatoria',
+    epigrafe: 'Epígrafe',
+    portadaYLaminas: 'Portada y láminas',
+    lamina: (n: number) => `Lámina a color ${n}`,
+    ilustracion: (n: number) => `ilustración ${n}`,
+    roles: {
+      portada: 'La portada',
+      contraportada: 'La contraportada',
+      logo: 'El logo',
+      logoBlanco: 'El logo para modo oscuro',
+      sello: 'El logo del sello',
+      selloBlanco: 'El logo del sello, en claro',
+      isotipo: 'El isotipo del sello',
+      isotipoBlanco: 'El isotipo del sello, en claro',
+    } as Record<string, string>,
+  },
+
+  /** Enlaces que solo se ven al llegar con el teclado. */
+  saltar: {
+    contenido: 'Saltar al contenido',
+    capitulos: 'Saltar la lista de capítulos',
+  },
+
   secciones: {
     capitulos: 'Capítulos',
     portada: 'Portada y láminas',
@@ -169,7 +197,7 @@ export const ui = {
     etiqueta: 'Etiqueta',
     etiquetaAyuda: 'Capítulo 3, Prólogo, Epílogo, Interludio… o nada.',
     etiquetaNoReconocida: (etiqueta: string) =>
-      `El libro solo separa «Capítulo N», «Prólogo», «Epílogo» o «Interludio». «${etiqueta}» saldrá pegada al título.`,
+      `El libro solo separa «Capítulo N», «Prólogo», «Epílogo» o «Interludio», también en inglés. «${etiqueta}» saldrá pegada al título.`,
     titulo: 'Título del capítulo',
     tituloPagina: 'Título de la página',
     parrafo: 'Escribe aquí, o pega tu texto…',
@@ -182,9 +210,22 @@ export const ui = {
     tipos: { parrafo: 'Párrafo', subtitulo: 'Subtítulo', versos: 'Versos' },
     cursiva: 'Cursiva',
     negrita: 'Negrita',
+    /** Lo que se ve en el boton: la inicial de cada una. */
+    letraCursiva: 'C',
+    letraNegrita: 'N',
     subirBloque: 'Subir el bloque',
     bajarBloque: 'Bajar el bloque',
     borrarBloque: 'Borrar el bloque',
+    /** Lo que dice el aviso al quitar un bloque, por su tipo. */
+    quitado: {
+      parrafo: 'Quitaste el párrafo.',
+      subtitulo: 'Quitaste el subtítulo.',
+      escena: 'Quitaste el cambio de escena.',
+      versos: 'Quitaste los versos.',
+      ilustracion: 'Quitaste la ilustración.',
+      audio: 'Quitaste el audio.',
+      video: 'Quitaste el video.',
+    },
     // insertar
     insertar: 'Insertar aquí',
     insertarAlFinal: 'Añadir:',
@@ -226,6 +267,7 @@ export const ui = {
     video: 'Video',
     audio: 'Audio',
     soloApple: 'Solo va en el EPUB de Apple Books: Kindle no admite audio ni video.',
+    acompana: 'Sigue sonando mientras se lee este capítulo y se corta poco después de pasar al siguiente. Si es su narración o su música, ponlo al principio.',
     sinDescripcion: 'Sin descripción',
     sinPoster: 'Falta la imagen de portada del video (el póster): Apple Books la exige.',
     menu: 'Opciones del audio o del video',
@@ -318,7 +360,7 @@ export const ui = {
     arreglar: 'Arreglar',
     pestanas: 'Para qué tienda',
     resolucion: 'Resolución',
-    listo: 'Listo',
+    guardarKindle: 'Guardar para Kindle',
     // La pestaña de Kindle no ajusta OTRA imagen: dice que hacerle a esta al
     // entregarla. Ver la cabecera de ui/AjustarImagen.tsx.
     kindle: {
@@ -332,7 +374,8 @@ export const ui = {
       sinComprimir: 'Ahora mismo Kindle recibe esta imagen tal cual, como Apple Books. Se cambia para todas en «Descargar EPUB».',
       resolucionAyuda: (ancho: number, alto: number) => `A Kindle le llegará en ${ancho} × ${alto} px.`,
       volverAlGeneral: 'Volver al ajuste de todas',
-      cuando: 'Esto se guarda al tocarlo. La versión de Kindle se prepara al descargar los EPUB.',
+      cuando: 'La versión de Kindle se prepara al descargar los EPUB, con lo que guardes aquí.',
+      hecho: 'Ajuste de Kindle guardado.',
     },
     titulo: 'Ajustar la imagen',
     ayuda: 'Se guarda como una imagen nueva; la que subiste no se toca, y «Deshacer» la devuelve.',
@@ -350,7 +393,10 @@ export const ui = {
     zoom: 'Acercar',
     zoomAyuda: 'Acerca el marco para dejar fuera lo que no quieras.',
     encuadre: 'Qué parte se ve',
-    encuadreAyuda: 'Arrastra el dibujo para encuadrarlo. Lo que queda fuera del marco no entra al libro.',
+    encuadreAyuda: 'Arrastra el dibujo para encuadrarlo. Lo que se ve apagado, fuera del marco, no entra al libro.',
+    entera: 'Entra el dibujo entero: no se recorta nada.',
+    recorta: (ancho: number, alto: number) =>
+      `Se recorta ${[ancho > 0 && `un ${ancho} % del ancho`, alto > 0 && `un ${alto} % del alto`].filter(Boolean).join(' y ')}.`,
     centrar: 'Centrar',
     todo: 'La imagen entera',
     tamano: 'Tamaño final',
@@ -393,6 +439,7 @@ export const ui = {
     contraportada: 'Contraportada',
     contraportadaAyuda: 'Va al final del libro, como última página.',
     incluirContraportada: 'Incluir la contraportada en el libro',
+    kindlePideJpg: 'KDP no acepta PNG: descárgala en JPG al final de «Cubierta».',
     logo: 'La portadilla',
     logoAyuda:
       'La portadilla es la página del título, antes del primer capítulo. Kindle no usa imagen aquí: allí el título va en texto, que se adapta solo.',
@@ -479,7 +526,7 @@ export const ui = {
     identidad: (titulo: string, autor: string) =>
       `Ya descargaste este libro como «${titulo}»${autor ? ` de ${autor}` : ''}. Si ya lo publicaste, cambiar el título o el autor lo convierte en OTRO libro para las tiendas (sin ISBN, su identificador sale de esos dos datos). Si aún no lo has publicado, no pasa nada.`,
     revision: 'Antes de generar',
-    todoBien: 'Nada que revisar antes de generar.',
+    todoBien: 'Al texto y a los datos del libro no les falta nada.',
     ir: 'Ir',
     generar: 'Preparar los dos EPUB',
     regenerar: 'Volver a prepararlos',
@@ -507,7 +554,7 @@ export const ui = {
     antes: {
       titulo: 'Antes de descargar',
       ayuda:
-        'Esto es lo que les queda a tus imágenes. Los avisos están también en la tarjeta de cada una, pero ahí hay que ir capítulo por capítulo, y después de subir el libro a KDP ya no hay vuelta atrás.',
+        'Esto es lo que les queda a tus imágenes. Los avisos están también en la tarjeta de cada una; aquí los ves todos juntos, antes de subir el libro.',
       cuales: (n: number, lista: string) => (n === 1 ? lista : `${n}: ${lista}`),
       conComprimir: 'Se arregla con «Comprimirlas en JPEG para Kindle», aquí arriba.',
       arreglar: (n: number) => (n === 1 ? 'Arreglarlo (1 imagen)' : `Arreglarlas todas (${n})`),
@@ -517,7 +564,7 @@ export const ui = {
       hecho: (n: number) => (n === 1 ? 'Arreglada 1 imagen.' : `Arregladas ${n} imágenes.`),
       nadaQueHacer: 'No había nada que arreglar sin recortar el dibujo.',
       noBloquea:
-        'Puedes descargar igual: nada de esto impide publicar. Las imágenes grandes solo encarecen la entrega en Amazon y se ven peor en pantallas grandes. Lo que se arregla recortando no se toca aquí: eso se decide en cada dibujo.',
+        'Puedes descargar igual: nada de esto impide publicar. Las imágenes que pesan mucho encarecen la entrega en Amazon, y las que se quedan pequeñas se ven borrosas en pantallas grandes. Lo que se arregla recortando no se toca aquí: eso se decide en cada dibujo.',
     },
 
     // Decision de ENTREGA, no de autor: va aqui y vale para todas las imagenes
@@ -556,7 +603,6 @@ export const ui = {
         'Con estas imágenes, comprimir no ahorra nada: el PNG ya las guarda mejor que el JPEG. Las que no mejoren se mandan tal cual.',
       calculando: 'Calculando…',
       noSePudo: 'No pude calcular el tamaño aquí. Prepara los EPUB y verás el de verdad.',
-      sinImagenes: 'Este libro no tiene imágenes, así que no hay nada que comprimir.',
       transparencia:
         'JPEG no guarda transparencias: lo transparente saldrá blanco. Kindle hace eso de todas formas.',
       soloKindle: 'La portada y el logo no entran al EPUB de Kindle, así que no se comprimen.',
@@ -643,10 +689,12 @@ export const ui = {
   importar: {
     titulo: 'Importar',
     elegir: 'Elegir archivos…',
-    soltar: 'Suelta aquí tu manuscrito',
+    soltar: 'o suelta el archivo en cualquier parte de esta página',
     soltarDetalle:
       'Un .docx de Word con el libro entero, o tus capítulos en .md o .txt (con sus imágenes, si las tienen). También puedes pegar el texto.',
     pegar: 'Pegar texto…',
+    /** El nombre de lo que se importa cuando no viene de un archivo. */
+    textoPegado: 'Texto pegado',
     pegarAyuda: 'Pega aquí el texto (Cmd+V o Ctrl+V). La cursiva se conserva si viene de Word, Pages o Google Docs.',
     pegarListo: 'Usar este texto',
     leyendo: 'Leyendo el documento…',
@@ -715,6 +763,19 @@ export const ui = {
       sub: 'subíndices',
       br: 'saltos de línea sueltos',
       nota: 'notas al pie',
+    } as Record<string, string>,
+    /** Por que se queda fuera cada cosa. Las claves son DESCARTABLES, de importar/docx.ts. */
+    descartadoPorque: {
+      table: 'Un EPUB de novela no lleva tablas, y en la pantalla de un móvil no caben.',
+      ul: 'Las listas no forman parte del formato del libro.',
+      ol: 'Las listas no forman parte del formato del libro.',
+      s: 'El tachado no se conserva.',
+      u: 'El subrayado no se conserva: en un libro se usa la cursiva.',
+      a: 'Los enlaces se quedan como texto.',
+      sup: 'Los superíndices no se conservan.',
+      sub: 'Los subíndices no se conservan.',
+      br: 'Un salto de línea suelto se convierte en un párrafo nuevo (y dentro de una cita, en un verso nuevo).',
+      nota: 'El formato del libro no tiene notas al pie: la llamada se queda como [1] en el texto y la nota, como un párrafo al final del documento. Revisa dónde quieres que vayan.',
     } as Record<string, string>,
     faltan: (n: number) =>
       n === 1

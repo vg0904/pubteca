@@ -107,7 +107,6 @@ export interface ImagenExtraida {
 export interface Descartado {
   readonly que: string
   readonly cuantos: number
-  readonly porque: string
 }
 
 /**
@@ -174,20 +173,11 @@ export interface Propuesta {
   readonly descartado: readonly Descartado[]
 }
 
-const RAZONES: Record<string, string> = {
-  table: 'Un EPUB de novela no lleva tablas, y en la pantalla de un móvil no caben.',
-  ul: 'Las listas no forman parte del formato del libro.',
-  ol: 'Las listas no forman parte del formato del libro.',
-  s: 'El tachado no se conserva.',
-  u: 'El subrayado no se conserva: en un libro se usa la cursiva.',
-  a: 'Los enlaces se quedan como texto.',
-  sup: 'Los superíndices no se conservan.',
-  sub: 'Los subíndices no se conservan.',
-  br: 'Un salto de línea suelto se convierte en un párrafo nuevo (y dentro de una cita, en un verso nuevo).',
-  nota:
-    'El formato del libro no tiene notas al pie: la llamada se queda como [1] en el texto y la ' +
-    'nota, como un párrafo al final del documento. Revisa dónde quieres que vayan.',
-}
+/**
+ * Las etiquetas que se cuentan como descartadas. Por que se pierde cada una se
+ * lo dice la interfaz al autor, en su idioma (`importar.descartadoPorque`).
+ */
+export const DESCARTABLES: ReadonlySet<string> = new Set(['table', 'ul', 'ol', 's', 'u', 'a', 'sup', 'sub', 'br', 'nota'])
 
 /** Lo que mammoth pone en el id de cada nota de su lista final. */
 const RE_ID_NOTA = /^(?:footnote|endnote)-(\d+)$/u
@@ -264,7 +254,7 @@ function lineasDeNodo(
       ;(lineas[lineas.length - 1] as Tramo[]).push({ texto: limpiarTexto(el.textContent ?? ''), marcas: [...marcas] })
       continue
     }
-    if (RAZONES[etiqueta]) contar(descartes, etiqueta)
+    if (DESCARTABLES.has(etiqueta)) contar(descartes, etiqueta)
     // El contenido se conserva aunque la etiqueta se descarte: el texto del
     // autor no se pierde nunca.
     if (DE_BLOQUE.has(etiqueta)) {
@@ -635,11 +625,7 @@ export function propuestaDesdeHtml(
 
   cortes.sort((a, b) => a.indice - b.indice)
 
-  const descartado: Descartado[] = [...ctx.descartes.entries()].map(([que, cuantos]) => ({
-    que,
-    cuantos,
-    porque: RAZONES[que] ?? 'No forma parte del formato del libro.',
-  }))
+  const descartado: Descartado[] = [...ctx.descartes.entries()].map(([que, cuantos]) => ({ que, cuantos }))
 
   return { bloques, cortes, descartado }
 }
