@@ -11,6 +11,7 @@ import {
   type ImagenImportada,
   type Importacion,
 } from '../importacion'
+import { cuantasEntradas, lineasDelIndice } from '../importar/indice'
 import {
   asomo,
   buscarLineas,
@@ -532,7 +533,7 @@ export function PantallaImportar({
   const capitulo = vista.capitulos[viendo]
   const r = vista.resumen
   const descartados = imp.descartado.reduce((n, d) => n + d.cuantos, 0)
-  const lineasDeIndice = imp.cortes.filter((c) => c.esIndice && !c.marcado).length
+  const lineasDeIndice = cuantasEntradas(lineasDelIndice(imp).values())
   const inservibles = imp.imagenes.filter((i) => i.info.tipo === null)
   const datos = datosPropuestos(imp)
 

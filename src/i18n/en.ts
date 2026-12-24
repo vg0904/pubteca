@@ -748,7 +748,7 @@ export const ui: Ui = {
         ? 'The first line looks like the book’s table of contents: it was not broken there.'
         : `The first ${n} lines look like the book’s table of contents, not chapters: they were not broken there.`,
     indiceAyuda:
-      'Pubteca builds the table of contents itself, from the chapters you import. If one of those lines does start a chapter, open the table of contents on the list and press “Break here” on it.',
+      'Pubteca builds the table of contents itself, from the chapters you import: the hand-written one does not go into the book, unless you break at its heading. If one of those lines does start a chapter, open the table of contents on the list and press “Break here” on it.',
     lineaSiguiente: 'The title is the next line',
     usarLineaSiguiente: 'Use the next line as the title',
     esTexto: 'It is text, not a title',

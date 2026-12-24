@@ -14,6 +14,7 @@ import {
   type Linea,
   type Seccion,
 } from '../src/app/importar/lista'
+import { cuantasEntradas, lineasDelIndice } from '../src/app/importar/indice'
 import {
   ANTES,
   corteEn,
@@ -105,7 +106,7 @@ describe('la novela de 22 capitulos se confirma sin recorrerla', () => {
   it('lo de antes del primer capitulo se reconoce plegado', () => {
     const imp = novela()
     expect(asomo(imp, seccionesDe(imp)[0] as Seccion)).toBe(
-      'La sal en las lámparas · Marina Olvido · Para quien se quedó en el muelle. · Índice',
+      'La sal en las lámparas · Marina Olvido · Para quien se quedó en el muelle.',
     )
   })
 })
@@ -308,7 +309,28 @@ describe('el capitulo que la app no detecto se ve faltar con todo plegado', () =
     const imp = aplicar(novela(), { tipo: 'abrir', seccion: ANTES, abierta: true })
     const antes = seccionesDe(imp)[0] as Seccion
     expect(antes.pistas).toEqual([])
-    expect(antes.piezas.map((p) => p.tipo)).toEqual(['linea', 'linea', 'linea', 'linea', 'indice'])
+    expect(antes.piezas.map((p) => p.tipo)).toEqual(['linea', 'linea', 'linea', 'indice'])
+  })
+
+  it('«Índice» se pliega con sus lineas, sin contarse ni salir como una duda', async () => {
+    const imp = await docx('manuscrito-indice-en-su-pagina.docx')
+    const [antes, ...capitulos] = seccionesDe(imp)
+    expect(capitulos).toHaveLength(22)
+    expect(seccionesDe(imp).flatMap((s) => s.pistas)).toEqual([expect.objectContaining({ tipo: 'indice', cuantas: 22 })])
+    const lineas = antes?.pistas.flatMap((p) => (p.tipo === 'indice' ? p.lineas : [])) ?? []
+    expect(textoDeLinea(imp.bloques[lineas[0]?.indice ?? -1])).toBe('Índice')
+    expect(lineas).toHaveLength(23)
+    // El aviso de al lado dice el mismo numero que la linea plegada.
+    expect(cuantasEntradas(lineasDelIndice(imp).values())).toBe(22)
+    expect(buscarLineas(imp, 'indice').total).toBe(0)
+  })
+
+  it('si el autor corta en todas sus lineas, «Índice» se queda como una linea mas, no como una duda', async () => {
+    const imp = await docx('manuscrito-indice-en-su-pagina.docx')
+    const suyas = imp.cortes.filter((c) => c.esIndice && c.titulo !== 'Índice')
+    const sin = aplicar(imp, ...suyas.map((c) => ({ tipo: 'cortarAqui', indice: c.indice }) as const))
+    expect(dichas(sin, ANTES)).toEqual([])
+    expect(asomo(sin, seccionesDe(sin)[0] as Seccion)).toBe('La sal en las lámparas · Marina Olvido · Índice')
   })
 })
 

@@ -460,7 +460,7 @@ function esListaDeNotas(ol: Element): boolean {
 }
 
 /** El texto plano de un bloque, vacio si el bloque no lleva texto. */
-function textoDeBloque(b: Bloque | undefined): string {
+export function textoDeBloque(b: Bloque | undefined): string {
   if (!b) return ''
   return b.tipo === 'parrafo' || b.tipo === 'subtitulo' ? textoDeTramos(b.tramos) : ''
 }
