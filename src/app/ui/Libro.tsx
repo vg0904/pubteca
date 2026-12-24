@@ -154,7 +154,7 @@ export function PantallaLibro({
             </Suspense>
           )}
           {estado.seccion === 'impreso' && (
-            <Suspense fallback={<p className="ayuda">{ui.impreso.medida.componiendo}</p>}>
+            <Suspense fallback={<p className="ayuda">{ui.impreso.componiendo}</p>}>
               <PantallaImpreso estado={estado} interior={interior} />
             </Suspense>
           )}

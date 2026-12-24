@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ESTADO_INICIAL, VENTANA_DESHACER, reducir, type Accion, type Estado } from '../src/app/estado'
+import { ESTADO_INICIAL, OBJETIVO_ISBN, VENTANA_DESHACER, reducir, type Accion, type Estado } from '../src/app/estado'
+import { TEMA_DE_AVISO } from '../src/app/impreso/temas'
 import type { Capitulo, Proyecto } from '../src/app/modelo'
 import { accionDeIr, IR_DESDE_CUBIERTA, IR_DESDE_EPUB, IR_DESDE_IMPRESO, MENU, seccionDe, type Destino } from '../src/app/navegacion'
 import { revisar } from '../src/app/revision'
@@ -97,6 +98,27 @@ describe('«Ir»', () => {
     expect(reducir(conTodo(), accionDeIr({ extra: 'x1' })).extraActivo).toBe('x1')
   })
 
+  it('lo del ISBN del impreso lleva a su campo, con el cursor dentro, este donde este el autor', () => {
+    for (const d of [IR_DESDE_CUBIERTA.codigoSinIsbn, IR_DESDE_IMPRESO.isbnNoValido]) {
+      const e = reducir(conTodo(), accionDeIr(d as Destino))
+      expect(e.seccion).toBe('impreso')
+      expect(e.foco?.objetivo).toBe(OBJETIVO_ISBN)
+      // Pulsarlo otra vez lo vuelve a llevar.
+      expect(reducir(e, accionDeIr(d as Destino)).foco?.seq).toBeGreaterThan(e.foco?.seq as number)
+    }
+  })
+
+  it('un aviso de «Libro impreso» se arregla en un sitio solo: otra pantalla, o un tema de «Más opciones»', () => {
+    for (const codigo of Object.keys(TEMA_DE_AVISO)) expect(IR_DESDE_IMPRESO, codigo).not.toHaveProperty(codigo)
+    // Los que hablan de «Qué páginas lleva» abren ese tema, y no otro.
+    const { avisos, mas } = es.impreso
+    for (const [codigo, x] of Object.entries(avisos)) {
+      const haz = typeof x === 'object' && 'haz' in x && typeof x.haz === 'string' ? x.haz : ''
+      const tema = Object.entries(mas.temas).find(([, n]) => haz.includes(`«${n}»`))?.[0]
+      if (tema) expect((TEMA_DE_AVISO as Record<string, string>)[codigo], codigo).toBe(tema)
+    }
+  })
+
   it('un libro sin titulo lleva al titulo, y uno sin texto a los capitulos', () => {
     const p = proyecto(libro())
     const ir = new Map(revisar(p, new Map()).map((x) => [x.clave, x.ir]))
@@ -109,7 +131,9 @@ describe('«Ir»', () => {
     // tiene que buscar: es como estaba «(se pone en «Descargar EPUB»)».
     const { secciones } = es
     const comprobar = (textos: Record<string, unknown>, destinos: Partial<Record<string, Destino>>, propia: string): void => {
-      for (const [codigo, t] of Object.entries(textos)) {
+      for (const [codigo, x] of Object.entries(textos)) {
+        // Los del impreso dicen que pasa y que hacer: es lo segundo lo que manda a un sitio.
+        const t = typeof x === 'object' && x !== null ? (x as { haz?: unknown }).haz : x
         if (typeof t !== 'string') continue
         const nombrada = Object.entries(secciones).find(([s, n]) => s !== propia && t.includes(`«${n}»`))?.[0]
         const d = destinos[codigo]

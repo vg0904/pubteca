@@ -234,6 +234,20 @@ apunta a los capitulos y extras con sus ids nuevos.
 - `grises.ts`: cada imagen, en gris, aplanada sobre blanco y a 300 ppi del
   tamaño al que se imprime (sin ampliar nunca).
 - `avisos.ts` agrupa los avisos por clase, con su nivel. Nada bloquea.
+- `temas.ts`: los temas de «Más opciones», que ha cambiado el autor en cada uno
+  (respecto al estilo elegido, no a un valor fijo), como se vuelve atras y que
+  aviso se arregla en cual.
+
+La pantalla enseña lo que Pubteca no puede decidir (donde, tamaño, papel, tinta,
+estilo e ISBN) y lo que sale; lo demas va en «Más opciones» (`ui/MasOpciones.tsx`),
+que tambien usa la cubierta. Lo abierto lo lleva la pantalla: el «Ir» de un aviso
+tiene que poder abrir la tapa y el tema donde se arregla. Un aviso nuevo que se
+arregle ahi dentro va en `TEMA_DE_AVISO`, o el autor no lo encontrara.
+
+Los estilos que guarda el autor van en `localStorage` (`estilos.ts` es la parte
+pura; `ui/estilos.ts`, el almacen): son del navegador, no de un libro. Cada libro
+lleva dentro el que usa (`ConfigImpreso.propio`), asi que borrarlo de la lista o
+abrir la copia en otro equipo no le cambia nada.
 
 Las opciones viven en `Proyecto.impreso`, opcional: un libro que nunca las
 toco se guarda igual que antes, y uno que si, como formato 3 (ver
