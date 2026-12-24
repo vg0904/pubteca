@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { capituloActual, extraActual, puedeDeshacer, puedeRehacer, type Estado } from '../estado'
-import { huellaDeEpubs, huellaDePortada } from '../descarga'
+import type { ArchivosCubierta } from '../cubierta/archivos'
+import { huellaDeCubierta, huellaDeEpubs, huellaDeInterior, huellaDePortada } from '../descarga'
 import type { Generado, PortadaParaKindle } from '../generar'
 import { crearId } from '../ids'
+import type { PdfInterior } from '../impreso/interior'
 import type { Proyecto } from '../modelo'
 import { Preparador } from '../preparador'
 import { nombreDeCapitulo } from '../revision'
@@ -15,6 +17,7 @@ import { PantallaDatos } from './Datos'
 import { PantallaDescargar } from './Descargar'
 import { PantallaExtras } from './Extras'
 import { PantallaPortada } from './Portada'
+import { useAnio } from './preparado'
 
 export type { EstadoGuardado }
 
@@ -49,21 +52,25 @@ export function PantallaLibro({
   const separador = p.datos.separadorDeEscena || '* * *'
   const contenido = useFocoAlEntrar<HTMLElement>()
 
-  // Los archivos de «Descargar EPUB». Viven aqui y no en su pantalla para que
-  // sigan listos al ir a otra y volver. En cuanto el libro cambia se sueltan,
+  // Los archivos que se descargan. Viven aqui y no en su pantalla para que sigan
+  // listos al ir a otra y volver. En cuanto el libro cambia se sueltan,
   // este donde este el autor: pueden ser cientos de MB. Al salir del libro, igual.
   const [epubs] = useState(() => new Preparador<Generado>())
   const [portada] = useState(() => new Preparador<PortadaParaKindle>((x) => URL.revokeObjectURL(x.url)))
+  const [interior] = useState(() => new Preparador<PdfInterior>())
+  const [cubierta] = useState(() => new Preparador<ArchivosCubierta>((x) => URL.revokeObjectURL(x.url)))
+  const anio = useAnio()
   useEffect(() => {
-    epubs.conservar(huellaDeEpubs(p))
+    epubs.conservar(huellaDeEpubs(p, anio))
     portada.conservar(huellaDePortada(p))
-  }, [p, epubs, portada])
+    interior.conservar(huellaDeInterior(p, anio))
+    cubierta.conservar(huellaDeCubierta(p, anio))
+  }, [p, anio, epubs, portada, interior, cubierta])
   useEffect(
     () => () => {
-      epubs.soltar()
-      portada.soltar()
+      for (const x of [epubs, portada, interior, cubierta]) x.soltar()
     },
-    [epubs, portada],
+    [epubs, portada, interior, cubierta],
   )
 
   // Al cambiar de capitulo o de seccion se empieza por arriba, como al pasar
@@ -148,12 +155,12 @@ export function PantallaLibro({
           )}
           {estado.seccion === 'impreso' && (
             <Suspense fallback={<p className="ayuda">{ui.impreso.medida.componiendo}</p>}>
-              <PantallaImpreso estado={estado} />
+              <PantallaImpreso estado={estado} interior={interior} />
             </Suspense>
           )}
           {estado.seccion === 'cubierta' && (
             <Suspense fallback={<p className="ayuda">{ui.cubierta.componiendo}</p>}>
-              <PantallaCubierta estado={estado} />
+              <PantallaCubierta estado={estado} archivos={cubierta} portada={portada} />
             </Suspense>
           )}
         </main>

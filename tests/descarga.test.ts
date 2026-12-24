@@ -2,11 +2,22 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CONFIG_CUBIERTA_POR_DEFECTO } from '../src/core/impreso/cubierta-config'
-import { huellaDeEpubs, huellaDePortada, MAX_IMAGENES_SOLO, nombreDePortada, sePreparaSolo } from '../src/app/descarga'
+import {
+  esperaDeCubierta,
+  esperaDelInterior,
+  huellaDeCubierta,
+  huellaDeEpubs,
+  huellaDeInterior,
+  huellaDePortada,
+  MAX_IMAGENES_SOLO,
+  MAX_PIXELES_SOLO,
+  nombreDePortada,
+  sePreparaSolo,
+} from '../src/app/descarga'
 import { generarLibros, portadaParaKindle, type Generado } from '../src/app/generar'
 import { ajusteEnLote, cambiaEnLote } from '../src/app/imagen-ajuste'
 import { DATOS_POR_DEFECTO, VERSION_PROYECTO, type Bloque, type Capitulo, type Imagen, type Proyecto } from '../src/app/modelo'
-import { mismaHuella } from '../src/app/preparador'
+import { mismaHuella, type Huella } from '../src/app/preparador'
 import { Repositorio } from '../src/app/repositorio'
 import { revisionDeDescarga, type QueDice, type Renglon, type RevisionDeDescarga } from '../src/app/revision-descarga'
 import { ui as en } from '../src/i18n/en'
@@ -46,38 +57,52 @@ describe('de que sale cada archivo', () => {
    * decidirlo al añadir una: la que se olvide es un EPUB viejo que se descarga
    * como si fuera el de ahora.
    */
-  const CAMBIA: Record<keyof Proyecto, { readonly epubs: boolean; readonly portada: boolean }> = {
-    id: { epubs: true, portada: true },
-    version: { epubs: false, portada: false },
-    datos: { epubs: true, portada: true },
-    capitulos: { epubs: true, portada: false },
-    extras: { epubs: true, portada: false },
-    laminas: { epubs: true, portada: false },
-    portada: { epubs: true, portada: true },
-    kindle: { epubs: true, portada: false },
-    kindlePorImagen: { epubs: true, portada: false },
+  const CAMBIA: Record<keyof Proyecto, { readonly epubs: boolean; readonly portada: boolean; readonly interior: boolean; readonly cubierta: boolean }> = {
+    id: { epubs: true, portada: true, interior: true, cubierta: true },
+    version: { epubs: false, portada: false, interior: false, cubierta: false },
+    datos: { epubs: true, portada: true, interior: true, cubierta: true },
+    capitulos: { epubs: true, portada: false, interior: true, cubierta: true },
+    extras: { epubs: true, portada: false, interior: true, cubierta: true },
+    laminas: { epubs: true, portada: false, interior: true, cubierta: true },
+    portada: { epubs: true, portada: true, interior: true, cubierta: true },
+    kindle: { epubs: true, portada: false, interior: false, cubierta: false },
+    kindlePorImagen: { epubs: true, portada: false, interior: false, cubierta: false },
     // Solo si la portada de «Cubierta» va en el EPUB: ver el test siguiente.
-    impreso: { epubs: false, portada: true },
-    cubierta: { epubs: false, portada: true },
-    web: { epubs: false, portada: false },
-    ultimaCopia: { epubs: false, portada: false },
-    deCopia: { epubs: false, portada: false },
-    descargado: { epubs: false, portada: false },
+    impreso: { epubs: false, portada: true, interior: true, cubierta: true },
+    cubierta: { epubs: false, portada: true, interior: false, cubierta: true },
+    web: { epubs: false, portada: false, interior: false, cubierta: false },
+    ultimaCopia: { epubs: false, portada: false, interior: false, cubierta: false },
+    deCopia: { epubs: false, portada: false, interior: false, cubierta: false },
+    descargado: { epubs: false, portada: false, interior: false, cubierta: false },
+  }
+
+  const HUELLAS: Record<'epubs' | 'portada' | 'interior' | 'cubierta', (x: Proyecto, anio: number) => Huella> = {
+    epubs: huellaDeEpubs,
+    portada: huellaDePortada,
+    interior: huellaDeInterior,
+    cubierta: huellaDeCubierta,
   }
 
   it('lo que cambia el archivo lo deja viejo, y lo demas no lo tira', () => {
     for (const [parte, cambia] of Object.entries(CAMBIA)) {
       const otro = { ...p, [parte]: { otra: 'cosa' } } as unknown as Proyecto
-      expect(mismaHuella(huellaDeEpubs(p), huellaDeEpubs(otro)), `epubs: ${parte}`).toBe(!cambia.epubs)
-      expect(mismaHuella(huellaDePortada(p), huellaDePortada(otro)), `portada: ${parte}`).toBe(!cambia.portada)
+      for (const [archivo, huella] of Object.entries(HUELLAS)) {
+        expect(mismaHuella(huella(p, 2026), huella(otro, 2026)), `${archivo}: ${parte}`).toBe(!cambia[archivo as keyof typeof HUELLAS])
+      }
     }
+  })
+
+  it('el año tambien: es el de la linea de derechos, y la medianoche de fin de año no cambia el libro', () => {
+    expect(mismaHuella(huellaDeEpubs(p, 2026), huellaDeEpubs(p, 2027))).toBe(false)
+    expect(mismaHuella(huellaDeInterior(p, 2026), huellaDeInterior(p, 2027))).toBe(false)
+    expect(mismaHuella(huellaDeCubierta(p, 2026), huellaDeCubierta(p, 2027))).toBe(false)
   })
 
   it('con la portada de «Cubierta» en el EPUB, su estilo y el tamaño del impreso tambien cuentan', () => {
     const conEsa = { ...p, cubierta: { ...CONFIG_CUBIERTA_POR_DEFECTO, enEpub: true } }
-    expect(mismaHuella(huellaDeEpubs(p), huellaDeEpubs(conEsa))).toBe(false)
-    expect(mismaHuella(huellaDeEpubs(conEsa), huellaDeEpubs({ ...conEsa, cubierta: { ...conEsa.cubierta, estilo: 'cartel' } }))).toBe(false)
-    expect(mismaHuella(huellaDeEpubs(conEsa), huellaDeEpubs({ ...conEsa, impreso: {} as NonNullable<Proyecto['impreso']> }))).toBe(false)
+    expect(mismaHuella(huellaDeEpubs(p, 2026), huellaDeEpubs(conEsa, 2026))).toBe(false)
+    expect(mismaHuella(huellaDeEpubs(conEsa, 2026), huellaDeEpubs({ ...conEsa, cubierta: { ...conEsa.cubierta, estilo: 'cartel' } }, 2026))).toBe(false)
+    expect(mismaHuella(huellaDeEpubs(conEsa, 2026), huellaDeEpubs({ ...conEsa, impreso: {} as NonNullable<Proyecto['impreso']> }, 2026))).toBe(false)
   })
 })
 
@@ -95,6 +120,23 @@ describe('si se prepara solo', () => {
   it('un video no cuenta: no pasa por la memoria', () => {
     const conVideo = libro([capitulo(1, [parrafo('a'), { id: 'v', tipo: 'video', medioId: 'de-un-giga', posterId: null, alt: '', decorativa: true }])])
     expect(sePreparaSolo(conVideo, new Map())).toBe(true)
+  })
+})
+
+describe('cuando se escriben los del papel', () => {
+  it('el interior espera mas cuanto mas cuesta, y con demasiadas imagenes lo pide el autor', () => {
+    const novela = esperaDelInterior(0)
+    const ilustrado = esperaDelInterior(80_000_000)
+    if (novela === null || ilustrado === null) throw new Error('estos se preparan solos')
+    // Con cada paso de un deslizador se vuelve a empezar a contar: tiene que dar tiempo.
+    expect(novela).toBeGreaterThanOrEqual(500)
+    expect(ilustrado).toBeGreaterThan(novela)
+    expect(esperaDelInterior(MAX_PIXELES_SOLO)).not.toBeNull()
+    expect(esperaDelInterior(MAX_PIXELES_SOLO + 1)).toBeNull()
+  })
+
+  it('la cubierta en CMYK, que son segundos de calculo, espera mas que en RGB', () => {
+    expect(esperaDeCubierta('cmyk')).toBeGreaterThan(esperaDeCubierta('rgb'))
   })
 })
 
