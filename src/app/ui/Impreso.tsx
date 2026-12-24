@@ -13,23 +13,27 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RANGOS, interlineaDe, type ConfigImpreso, type ExtraImpreso, type Margenes } from '../../core/impreso/config'
 import { FAMILIAS } from '../../core/impreso/familias'
 import { CORTES, DESTINOS } from '../../core/impreso/formatos'
-import type { ImagenGris } from '../../core/impreso/pdf'
 import type { Impreso, Pieza } from '../../core/impreso/plan'
 import type { AvisoImpreso, Fuentes, PaginaCompuesta } from '../../core/impreso/tipos'
 import { nombreSeguro } from '../../core/texto'
 import { descargar } from '../copia'
+import { esperaDelInterior, huellaDeInterior } from '../descarga'
 import type { Estado } from '../estado'
 import { motivoIsbn } from '../isbn'
 import { agruparAvisos, type GrupoImpreso } from '../impreso/avisos'
 import { bytesDeFamilia, fuentesDeFamilia } from '../impreso/fuentes'
-import { imagenEnGris, pixelesDestino, tamanosImpresos } from '../impreso/grises'
-import { ColaDeComposicion, idDePedido, pedirAlImpreso } from '../impreso/hilo'
+import { pixelesDelPdf, tamanosImpresos } from '../impreso/grises'
+import { ColaDeComposicion, idDePedido } from '../impreso/hilo'
+import { pdfDelInterior, type Compuesto, type PdfInterior } from '../impreso/interior'
 import { cacheDeTrazos, pintarPagina, type ParaPintar } from '../impreso/lienzo'
 import type { PedidoComponer } from '../impreso/motor'
 import { configDe, extrasDelImpreso, prepararImpreso } from '../impreso/preparar'
 import { textoDeTramos, type Extra, type Proyecto } from '../modelo'
 import { IR_DESDE_IMPRESO } from '../navegacion'
+import type { Preparador } from '../preparador'
+import { ArchivoPreparado } from './Archivo'
 import { useDespacho, useMedios, useTextos } from './contexto'
+import { useAnio, usePreparado, usePrepararSolo } from './preparado'
 import { IrDesde } from './Problemas'
 
 type Ui = ReturnType<typeof useTextos>
@@ -347,14 +351,7 @@ function PlanDePaginas({ impreso, pintar }: { impreso: Impreso; pintar: ParaPint
   )
 }
 
-interface Compuesto {
-  readonly pedido: PedidoComponer
-  readonly impreso: Impreso
-  /** Clave -> id de imagen, de ESTA composicion: las claves van por posicion y cambian de imagen al borrar una. */
-  readonly idDeClave: ReadonlyMap<string, string>
-}
-
-export default function PantallaImpreso({ estado }: { estado: Estado }) {
+export default function PantallaImpreso({ estado, interior }: { estado: Estado; interior: Preparador<PdfInterior> }) {
   const ui = useTextos()
   const t = ui.impreso
   const despachar = useDespacho()
@@ -365,8 +362,7 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
   const f = ui.formato.decimal
 
   // -- componer, en su hilo, cada vez que cambia algo ---------------------------
-  // El año de los creditos: el de cuando se abrio la pantalla.
-  const [anio] = useState(() => new Date().getFullYear())
+  const anio = useAnio()
   const preparado = useMemo(() => prepararImpreso(p, estado.imagenes, anio), [p, estado.imagenes, anio])
   const cola = useMemo(() => new ColaDeComposicion(), [])
   const [compuesto, setCompuesto] = useState<Compuesto | null>(null)
@@ -452,9 +448,18 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
   }, [fuentes, compuesto, bitmaps])
 
   // -- el PDF -----------------------------------------------------------------------
-  const [pdf, setPdf] = useState<{ blob: Blob; id: number } | null>(null)
-  const [preparando, setPreparando] = useState(false)
-  const [faltaron, setFaltaron] = useState<readonly string[]>([])
+  // Se escribe solo cuando el autor deja de tocar los mandos, y se conserva en
+  // Libro.tsx. Siempre de la composicion que se ve, que ya es la de este libro.
+  const huella = useMemo(() => huellaDeInterior(p, anio), [p, anio])
+  const pdf = usePreparado(interior, huella)
+  const alDia = compuesto !== null && !componiendo
+  const prepararPdf = useCallback(() => {
+    if (alDia && compuesto && repo) interior.pedir(huella, () => pdfDelInterior(compuesto, p, estado.imagenes, repo, Date.now()))
+  }, [alDia, compuesto, estado.imagenes, huella, interior, p, repo])
+  const espera = useMemo(() => (impreso && compuesto ? esperaDelInterior(pixelesDelPdf(impreso.paginas, compuesto.pedido.imagenes)) : null), [impreso, compuesto])
+  const porPedir = alDia && pdf.fase === 'nada'
+  usePrepararSolo(porPedir ? espera : null, prepararPdf)
+  const pesado = porPedir && espera === null
   const nombreImagen = useCallback(
     (clave: string): string => {
       const id = preparado.idDeClave.get(clave)
@@ -462,37 +467,6 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
     },
     [preparado, estado.imagenes],
   )
-  const prepararPdf = async (): Promise<void> => {
-    if (!compuesto || !repo) return
-    setPreparando(true)
-    try {
-      const pixeles: Record<string, ImagenGris> = {}
-      const sin: string[] = []
-      for (const [clave, tam] of tamanosImpresos(compuesto.impreso.paginas)) {
-        const id = compuesto.idDeClave.get(clave)
-        const img = id ? estado.imagenes.get(id) : undefined
-        const blob = id ? repo.blob(id) : undefined
-        try {
-          if (!img || !blob) throw new Error(clave)
-          pixeles[clave] = await imagenEnGris(blob, pixelesDestino(img, tam))
-        } catch {
-          // Una imagen que no se lee sale gris lisa, del tamaño que le toca, y se dice.
-          sin.push(nombreImagen(clave))
-          pixeles[clave] = { ancho: 1, alto: 1, pixeles: new Uint8Array([200]) }
-        }
-      }
-      setFaltaron(sin)
-      const r = await pedirAlImpreso(
-        { tipo: 'pdf', componer: compuesto.pedido, pixeles, titulo: p.datos.titulo, autor: p.datos.autor, fecha: Date.now() },
-        Object.values(pixeles).flatMap((g) => (g.pixeles.buffer instanceof ArrayBuffer ? [g.pixeles.buffer] : [])),
-      )
-      if (r.tipo === 'pdf') setPdf({ blob: new Blob([r.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), id: compuesto.pedido.id })
-      else if (r.tipo === 'error') setError({ para: preparado, texto: t.error(r.error) })
-    } finally {
-      setPreparando(false)
-    }
-  }
-  const pdfViejo = pdf !== null && (componiendo || pdf.id !== compuesto?.pedido.id)
   const nombrePdf = (): string => {
     const corte = c.corte === 'personalizado' ? `${f(c.personalizado.ancho)}x${f(c.personalizado.alto)}mm` : c.corte
     return `${nombreSeguro(p.datos.titulo) || 'libro'}-interior-${corte}.pdf`
@@ -751,22 +725,32 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
                 )}
               </section>
 
-              <section className="pdf-impreso">
+              <section className="tienda pdf-impreso">
                 <h2>{t.pdf.titulo}</h2>
                 <p className="ayuda">{t.pdf.ayuda}</p>
-                <div className="descargas">
-                  <button type="button" className="boton-principal" disabled={preparando || componiendo || !repo} onClick={() => void prepararPdf()}>
-                    {preparando ? t.pdf.preparando : t.pdf.preparar}
-                  </button>
-                  {pdf && !pdfViejo && (
-                    <button type="button" className="boton-descarga" onClick={() => descargar(pdf.blob, nombrePdf(), 'application/pdf')}>
-                      <strong>{t.pdf.descargar(ui.formato.tamano(pdf.blob.size))}</strong>
-                      <span>{nombrePdf()}</span>
-                    </button>
-                  )}
-                </div>
-                {pdfViejo && <p className="alerta nivel-aviso compacta">{t.pdf.desactualizado}</p>}
-                {pdf && !pdfViejo && faltaron.map((n) => <p key={n} className="alerta nivel-aviso compacta">{t.pdf.sinImagen(n)}</p>)}
+                {pesado && (
+                  <div className="estado-descarga">
+                    <div className="alerta nivel-nota">
+                      <p>
+                        <strong>{t.pdf.pesado}</strong> {t.pdf.pesadoDetalle}
+                      </p>
+                      <button type="button" className="boton-principal" disabled={!repo} onClick={prepararPdf}>
+                        {t.pdf.preparar}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <ArchivoPreparado
+                  que={pdf}
+                  titulo={t.pdf.archivo}
+                  detalle={(x) => `${t.medida.paginas(x.paginas)} · ${ui.formato.tamano(x.blob.size)}`}
+                  esperando={pesado ? ui.descargar.tiendas.sinPreparar : ui.descargar.tiendas.preparando}
+                  fallo={t.error}
+                  nombre={t.pdf.descargar}
+                  alBajar={(x) => descargar(x.blob, nombrePdf(), 'application/pdf')}
+                  alReintentar={prepararPdf}
+                />
+                {pdf.fase === 'listo' && pdf.valor.sinImagen.map((n) => <p key={n} className="alerta nivel-aviso compacta">{t.pdf.sinImagen(n)}</p>)}
               </section>
 
               <PlanDePaginas impreso={impreso} pintar={pintar} />

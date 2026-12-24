@@ -17,6 +17,20 @@ export function configCubiertaDe(p: Proyecto): ConfigCubierta {
   return p.cubierta ?? CONFIG_CUBIERTA_POR_DEFECTO
 }
 
+/**
+ * Si la cubierta que se ve ya es la del libro de ahora, y se puede escribir.
+ *
+ * Se compone por partes que llegan cada una a su hora: las paginas del interior,
+ * la letra y los dibujos. En pantalla no importa que un momento falte el dibujo o
+ * que el lomo sea el de antes; en un PDF que se prepara solo, si.
+ */
+export function cubiertaAlDia(
+  hay: { readonly paginasDe: unknown; readonly fuente: string | null; readonly dibujos: string | null },
+  libro: { readonly contenido: unknown; readonly fuente: string; readonly dibujos: string },
+): boolean {
+  return hay.paginasDe === libro.contenido && hay.fuente === libro.fuente && hay.dibujos === libro.dibujos
+}
+
 /** Lo que la app ya midio de cada dibujo: su luminancia en rejilla y el color de su borde izquierdo. */
 export interface Medicion {
   readonly luz: Luminancias

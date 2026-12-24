@@ -11,14 +11,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { componerCubierta, ESTILOS_ORDEN, type CubiertaCompuesta, type FuentesCubierta, type RolCubierta } from '../../core/impreso/cubierta'
 import { colorDe, ESCALAS, LIMITE_TINTA, type Ajuste, type ColorCubierta, type ConfigCubierta, type EstiloId, type PiezaContra, type Punto, type QuePieza, type Tono } from '../../core/impreso/cubierta-config'
 import { probarFilas, pruebaEnPantalla, type RejillaRgb } from '../../core/impreso/color'
-import { escribirCubierta } from '../../core/impreso/pdf-cubierta'
 import { nombreSeguro } from '../../core/texto'
 import { descargar } from '../copia'
 import { codigoSuelto, muestraDelCodigo } from '../cubierta/codigo'
-import { jpegDelEbook, medidasDelEbook } from '../cubierta/epub'
-import { separarEnHilo } from '../cubierta/cmyk'
+import { archivosDeCubierta, blobDe, lienzoDe, type ArchivosCubierta } from '../cubierta/archivos'
 import { separacionDe } from '../cubierta/cmyk-motor'
-import { CONDICION_PERFIL, perfilCmyk } from '../cubierta/perfil'
+import { perfilCmyk } from '../cubierta/perfil'
 import { arrastrada, direccionDeTecla, escalaDe, esDeContra, movibles, movidaDe, paso, piezaEn, type Direccion, type PiezaMovible } from '../cubierta/mover'
 import { alineada, colocar, conTamano, esquinaEn, tirarDeEsquina, type Alineacion, type Esquina, type Guia } from '../cubierta/iman'
 import { ASA, cursorDeEsquina, pintarCapa } from '../cubierta/capa'
@@ -26,8 +24,10 @@ import { avisosDeCubierta } from '../cubierta/avisos'
 import { fuentesDeCubierta } from '../cubierta/fuentes'
 import { medirDibujo } from '../cubierta/medir'
 import { pintarCubierta, pintarSueltas, trazosDeCubierta, type ParaPintarCubierta, type QuePintar } from '../cubierta/pintar'
-import { configCubiertaDe, datosDeCubierta, ROLES_CUBIERTA, type Medicion } from '../cubierta/preparar'
+import { configCubiertaDe, cubiertaAlDia, datosDeCubierta, ROLES_CUBIERTA, type Medicion } from '../cubierta/preparar'
+import { esperaDeCubierta, huellaDeCubierta, huellaDePortada, nombreDePortada } from '../descarga'
 import type { Estado } from '../estado'
+import { portadaParaKindle, type PortadaParaKindle } from '../generar'
 import { motivoIsbn } from '../isbn'
 import { conPpi } from '../../core/png'
 import { bytesDeFamilia } from '../impreso/fuentes'
@@ -36,7 +36,10 @@ import { configDe, prepararImpreso } from '../impreso/preparar'
 import type { AvisoCubierta } from '../../core/impreso/cubierta'
 import type { Proyecto } from '../modelo'
 import { IR_DESDE_CUBIERTA } from '../navegacion'
+import type { Preparador } from '../preparador'
+import { ArchivoPreparado } from './Archivo'
 import { useDespacho, useMedios, useTextos } from './contexto'
+import { useAnio, usePreparado, usePrepararSolo } from './preparado'
 import { BotonIr, IrDesde } from './Problemas'
 
 type Ui = ReturnType<typeof useTextos>
@@ -356,17 +359,7 @@ function textoDeAviso(a: AvisoCubierta, ui: Ui): string {
   }
 }
 
-/** Un lienzo de `ancho` × `alto` pixeles: el de fuera de pantalla si lo hay. */
-function lienzoDe(ancho: number, alto: number): OffscreenCanvas | HTMLCanvasElement {
-  return typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(ancho, alto) : Object.assign(document.createElement('canvas'), { width: ancho, height: alto })
-}
-
-async function blobDe(l: OffscreenCanvas | HTMLCanvasElement, tipo: string, calidad?: number): Promise<Blob> {
-  if ('convertToBlob' in l) return l.convertToBlob({ type: tipo, ...(calidad !== undefined ? { quality: calidad } : {}) })
-  return new Promise((res, rej) => l.toBlob((b) => (b ? res(b) : rej(new Error('El navegador no pudo codificar la imagen.'))), tipo, calidad))
-}
-
-export default function PantallaCubierta({ estado }: { estado: Estado }) {
+export default function PantallaCubierta({ estado, archivos, portada }: { estado: Estado; archivos: Preparador<ArchivosCubierta>; portada: Preparador<PortadaParaKindle> }) {
   const ui = useTextos()
   const t = ui.cubierta
   const despachar = useDespacho()
@@ -379,7 +372,7 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
   const nombreFondo = useId()
 
   // -- el interior, para el numero de paginas -------------------------------------
-  const [anio] = useState(() => new Date().getFullYear())
+  const anio = useAnio()
   const preparado = useMemo(() => prepararImpreso(p, estado.imagenes, anio), [p, estado.imagenes, anio])
   const cola = useMemo(() => new ColaDeComposicion(), [])
   const [paginas, setPaginas] = useState<{ para: unknown; n: number } | null>(null)
@@ -503,22 +496,6 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
   }, [color, limite, prueba, t])
   const pruebaVista = color === 'cmyk' && verPrueba && prueba && prueba.limite === limite ? prueba.rejilla : null
 
-  // -- la portada del ebook ---------------------------------------------------------------
-  const [ebook, setEbook] = useState<{ blob: Blob; de: CubiertaCompuesta } | null>(null)
-  const [preparandoEbook, setPreparandoEbook] = useState(false)
-  const prepararEbook = async (): Promise<void> => {
-    if (!compuesta || !pintar) return
-    setPreparandoEbook(true)
-    try {
-      const j = await jpegDelEbook(compuesta, pintar)
-      setEbook({ blob: new Blob([j.bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), de: compuesta })
-    } catch (e) {
-      setError(t.error(e instanceof Error ? e.message : String(e)))
-    } finally {
-      setPreparandoEbook(false)
-    }
-  }
-
   // -- el codigo suelto (SVG y PNG a 300 ppi) ------------------------------------------
   // Se prepara en cuanto hay ISBN y letras, para que el clic baje el archivo al momento.
   const suelto = useMemo(() => (fuentes ? codigoSuelto(impreso.isbn, fuentes.f) : null), [fuentes, impreso.isbn])
@@ -544,52 +521,25 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
     }
   }, [suelto, pintar])
 
-  // -- PDF y PNG ---------------------------------------------------------------------
-  // El PDF y el PNG se preparan juntos y se bajan con su boton: Safari tira
-  // una descarga que llega mas de un segundo despues del clic.
-  const [pdf, setPdf] = useState<{ blob: Blob; png: Blob; de: CubiertaCompuesta; color: ColorCubierta } | null>(null)
-  const [preparando, setPreparando] = useState(false)
+  // -- los archivos: el PDF y el PNG, y la portada para Kindle ---------------------------
+  // Se preparan solos cuando el autor deja de tocar, y se conservan en Libro.tsx.
+  // La portada es la de «Descargar EPUB»: la misma, hecha una vez.
+  const huella = useMemo(() => huellaDeCubierta(p, anio), [p, anio])
+  const huellaPortada = useMemo(() => huellaDePortada(p), [p])
+  const hechos = usePreparado(archivos, huella)
+  const jpg = usePreparado(portada, huellaPortada)
+  const alDia = cubiertaAlDia({ paginasDe: paginas?.para, fuente: fuentes?.id ?? null, dibujos: imagenes?.ids ?? null }, { contenido: preparado.contenido, fuente: impreso.fuente, dibujos: ids })
+  const { titulo, autor } = p.datos
+  const prepararArchivos = useCallback(() => {
+    if (!alDia || !compuesta || !fuentes || !pintar) return
+    archivos.pedir(huella, () => archivosDeCubierta(compuesta, fuentes.f, pintar, { color, limite, titulo, autor, fecha: new Date() }))
+  }, [alDia, archivos, autor, color, compuesta, fuentes, huella, limite, pintar, titulo])
+  const prepararPortada = useCallback(() => {
+    if (repo) portada.pedir(huellaPortada, () => portadaParaKindle(p, estado.imagenes, repo))
+  }, [estado.imagenes, huellaPortada, p, portada, repo])
+  usePrepararSolo(alDia && hechos.fase === 'nada' ? esperaDeCubierta(color) : null, prepararArchivos)
+  usePrepararSolo(jpg.fase === 'nada' ? esperaDeCubierta('rgb') : null, prepararPortada)
   const nombre = (ext: string): string => `${nombreSeguro(p.datos.titulo) || 'libro'}-cubierta.${ext}`
-  const nombreEbook = `${nombreSeguro(p.datos.titulo) || 'libro'}-portada-ebook.jpg`
-  const prepararPdf = async (): Promise<void> => {
-    if (!compuesta || !fuentes || !pintar) return
-    setPreparando(true)
-    try {
-      // El fondo a 300 ppi, solo las capas: el texto lo pone el PDF en vectores.
-      const k = 300 / 72
-      const w = Math.round(compuesta.medidas.ancho * k)
-      const h = Math.round(compuesta.medidas.alto * k)
-      const l = lienzoDe(w, h)
-      const ctx = l.getContext('2d') as CanvasRenderingContext2D | null
-      if (!ctx) throw new Error('canvas')
-      pintarCubierta(ctx, compuesta, k, pintar, { capas: true, texto: false })
-      const fondo =
-        color === 'cmyk'
-          ? // En CMYK: los pixeles del lienzo, separados con el perfil en su hilo (tarda segundos).
-            { cmykComprimido: await separarEnHilo(ctx.getImageData(0, 0, w, h).data, w, h, limite), ancho: w, alto: h }
-          : { jpeg: new Uint8Array(await (await blobDe(l, 'image/jpeg', 0.92)).arrayBuffer()), ancho: w, alto: h }
-      const bytes = escribirCubierta(compuesta, {
-        fuentes: fuentes.f,
-        fondo,
-        titulo: p.datos.titulo,
-        autor: p.datos.autor,
-        fecha: new Date(),
-        ...(color === 'cmyk' ? { condicion: CONDICION_PERFIL } : {}),
-      })
-      // La vista previa: la misma cubierta con su texto, a 150 ppi.
-      const kp = 150 / 72
-      const lp = lienzoDe(Math.round(compuesta.medidas.ancho * kp), Math.round(compuesta.medidas.alto * kp))
-      const cp = lp.getContext('2d') as CanvasRenderingContext2D | null
-      if (!cp) throw new Error('canvas')
-      pintarCubierta(cp, compuesta, kp, pintar, { capas: true, texto: true })
-      const png = new Blob([conPpi(new Uint8Array(await (await blobDe(lp, 'image/png')).arrayBuffer()), 150) as Uint8Array<ArrayBuffer>], { type: 'image/png' })
-      setPdf({ blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), png, de: compuesta, color })
-    } catch (e) {
-      setError(t.error(e instanceof Error ? e.message : String(e)))
-    } finally {
-      setPreparando(false)
-    }
-  }
 
   const m = compuesta?.medidas
   const avisos = useMemo(() => (compuesta ? avisosDeCubierta(compuesta.avisos) : []), [compuesta])
@@ -878,23 +828,45 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
               )}
               <p className="ayuda">{t.color.pantallas}</p>
             </fieldset>
-            <div className="descargas">
-              <button type="button" className="boton-principal" disabled={!compuesta || !pintar || preparando} onClick={() => void prepararPdf()}>
-                {preparando ? (color === 'cmyk' ? t.color.preparando : t.pdf.preparando) : t.pdf.preparar}
-              </button>
-              {pdf && pdf.de === compuesta && pdf.color === color && (
-                <button type="button" className="boton-descarga" onClick={() => descargar(pdf.blob, nombre('pdf'), 'application/pdf')}>
-                  <strong>{t.pdf.descargar(ui.formato.tamano(pdf.blob.size))}</strong>
-                  <span>{nombre('pdf')}</span>
-                </button>
-              )}
-              {pdf && pdf.de === compuesta && pdf.color === color && (
-                <button type="button" className="boton-secundario" onClick={() => descargar(pdf.png, nombre('png'), 'image/png')}>
-                  {t.pdf.png}
-                </button>
-              )}
-            </div>
-            {pdf && (pdf.de !== compuesta || pdf.color !== color) && <p className="alerta nivel-aviso compacta">{t.pdf.desactualizado}</p>}
+          </section>
+          <section className="tienda pdf-impreso">
+            <h2>{t.archivos.titulo}</h2>
+            <p className="ayuda">{t.archivos.ayuda}</p>
+            <ArchivoPreparado
+              que={hechos}
+              titulo={t.archivos.pdf}
+              dibujo={(x) => x.url}
+              detalle={(x) => `${t.archivos.pdfDetalle} · ${ui.formato.tamano(x.pdf.size)}`}
+              esperando={color === 'cmyk' ? t.color.preparando : ui.descargar.tiendas.preparando}
+              fallo={t.error}
+              nombre={t.archivos.descargarPdf}
+              alBajar={(x) => descargar(x.pdf, nombre('pdf'), 'application/pdf')}
+              alReintentar={prepararArchivos}
+            />
+            <ArchivoPreparado
+              que={hechos}
+              titulo={t.archivos.png}
+              dibujo={(x) => x.url}
+              detalle={(x) => `${t.archivos.pngDetalle} · ${ui.formato.tamano(x.png.size)}`}
+              esperando={ui.descargar.tiendas.preparando}
+              fallo={t.error}
+              nombre={t.archivos.descargarPng}
+              secundario
+              alBajar={(x) => descargar(x.png, nombre('png'), 'image/png')}
+              alReintentar={prepararArchivos}
+            />
+            <ArchivoPreparado
+              que={jpg}
+              titulo={t.archivos.jpg}
+              dibujo={(x) => x.url}
+              detalle={(x) => `${t.archivos.jpgDetalle} · ${ui.formato.tamano(x.blob.size)}`}
+              esperando={ui.descargar.tiendas.preparando}
+              fallo={t.error}
+              nombre={ui.descargar.tiendas.descargarPortada}
+              secundario
+              alBajar={(x) => descargar(x.blob, nombreDePortada(p), 'image/jpeg')}
+              alReintentar={prepararPortada}
+            />
           </section>
           <section className="pdf-impreso">
             <h2>{t.ebook.titulo}</h2>
@@ -904,18 +876,6 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
               {t.ebook.enEpub}
             </label>
             <p className="ayuda">{t.ebook.enEpubAyuda}</p>
-            <div className="descargas">
-              <button type="button" className="boton-secundario" disabled={!compuesta || !pintar || preparandoEbook} onClick={() => void prepararEbook()}>
-                {preparandoEbook ? t.ebook.preparando : compuesta ? t.ebook.preparar(medidasDelEbook(compuesta).ancho, medidasDelEbook(compuesta).alto) : t.ebook.preparar(0, 0)}
-              </button>
-              {ebook && ebook.de === compuesta && (
-                <button type="button" className="boton-descarga" onClick={() => descargar(ebook.blob, nombreEbook, 'image/jpeg')}>
-                  <strong>{t.ebook.descargar(ui.formato.tamano(ebook.blob.size))}</strong>
-                  <span>{nombreEbook}</span>
-                </button>
-              )}
-            </div>
-            {ebook && ebook.de !== compuesta && <p className="alerta nivel-aviso compacta">{t.pdf.desactualizado}</p>}
           </section>
         </div>
       </div>

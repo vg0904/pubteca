@@ -37,6 +37,18 @@ export function pixelesDestino(original: { ancho: number; alto: number }, impres
   return { ancho: Math.max(1, Math.round(original.ancho * escala)), alto: Math.max(1, Math.round(original.alto * escala)) }
 }
 
+/** Los pixeles que suman las imagenes del libro en su PDF: un byte cada uno, en gris. */
+export function pixelesDelPdf(paginas: readonly PaginaCompuesta[], medidas: Readonly<Record<string, { readonly ancho: number; readonly alto: number }>>): number {
+  let n = 0
+  for (const [clave, tam] of tamanosImpresos(paginas)) {
+    const m = medidas[clave]
+    if (!m) continue
+    const d = pixelesDestino(m, tam)
+    n += d.ancho * d.alto
+  }
+  return n
+}
+
 /**
  * De RGBA a gris, con la transparencia aplanada sobre blanco. Luma de BT.601
  * (la de la television de siempre y la de casi todos los programas de
