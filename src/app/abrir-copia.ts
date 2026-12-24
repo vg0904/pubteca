@@ -31,6 +31,7 @@ import { claseDe } from '../core/medios'
 import { CONFIG_DEFAULT, leerConfig, si } from '../core/config'
 import { normalizarConfig, type ConfigImpreso } from '../core/impreso/config'
 import { normalizarCubierta } from '../core/impreso/cubierta-config'
+import { normalizarWeb, type ConfigWeb } from '../core/web/config'
 import { inspeccionarImagen, type InfoImagen } from '../core/imagen-inspeccion'
 import { Imagenes } from '../core/imagenes'
 import { EXT_EXTRA, EXT_IMG, EXT_TEXTO } from '../core/libro'
@@ -62,6 +63,7 @@ import {
   type Tramo,
 } from './modelo'
 import { canonicos, limpiarTexto } from './tramos'
+import { configParaElCore, omitidosEnArchivos } from './web/preparar'
 
 export interface ImagenDeCopia {
   readonly id: string
@@ -111,6 +113,7 @@ export type ClaveAvisoCopia =
   | 'epigrafeDeMas'
   | 'copiaAntigua'
   | 'editadaFuera'
+  | 'sinPublicarPerdidos'
   | 'fuentesPropias'
 
 export interface AvisoCopia {
@@ -447,13 +450,19 @@ interface Recuperado {
   readonly medios: readonly MedioDeCopia[]
 }
 
+/** Lo leido de las carpetas, con el id que se llevo cada archivo (`capitulos/cap03.md`). */
+interface DeCarpetas extends Recuperado {
+  readonly partes: ReadonlyMap<string, string>
+}
+
 function desdeCarpetas(
   archivos: ReadonlyMap<string, Uint8Array>,
   grandes: ReadonlyMap<string, GrandeDeZip>,
   nuevoId: NuevoId,
   avisos: AvisoCopia[],
-): Recuperado {
+): DeCarpetas {
   const pm = proyectoMotorDe(archivos)
+  const partes = new Map<string, string>()
   const datos = datosDeLibroTxt(pm.libroTxt, avisos)
   const recogida = new Recogida(nuevoId, avisos)
   const recogidaMedios = new RecogidaMedios(nuevoId, archivos, grandes)
@@ -523,9 +532,11 @@ function desdeCarpetas(
       avisos.push({ clave: 'capituloVacio', detalle: a.ruta })
       continue
     }
+    const id = nuevoId('cap')
+    partes.set(a.ruta, id)
     capitulos.push({
       ...cap,
-      id: nuevoId('cap'),
+      id,
       aperturas: cap.aperturas.map((x) => ({ imagenId: resolver(x.imagenId, a.ruta), alt: x.alt })),
       bloques: cap.bloques.map((b) => conImagenes(b, a.ruta)),
     })
@@ -546,8 +557,10 @@ function desdeCarpetas(
     const sobra = tipo !== 'conTitulo' && extras.some((x) => x.tipo === tipo)
     if (sobra) avisos.push({ clave: tipo === 'dedicatoria' ? 'dedicatoriaDeMas' : 'epigrafeDeMas', detalle: a.ruta })
     const rotulo = tituloDeArchivo(a.stem)
+    const id = nuevoId('extra')
+    partes.set(a.ruta, id)
     extras.push({
-      id: nuevoId('extra'),
+      id,
       donde: sobra ? 'inicio' : donde,
       tipo: sobra ? 'conTitulo' : tipo,
       titulo: sobra ? [{ texto: rotulo.charAt(0).toUpperCase() + rotulo.slice(1), marcas: [] }] : leido.titulo,
@@ -600,7 +613,7 @@ function desdeCarpetas(
     laminas,
     portada,
   }
-  return { proyecto, imagenes: recogida.imagenes, medios: recogidaMedios.medios }
+  return { proyecto, imagenes: recogida.imagenes, medios: recogidaMedios.medios, partes }
 }
 
 // ---------------------------------------------------------------------------
@@ -696,13 +709,17 @@ function proyectoDeJson(
     })
 
   const capitulos: Capitulo[] = []
+  // Los ids se regeneran, y el libro web apunta por id lo que no se publica.
+  const idsDePartes = new Map<string, string>()
   for (const c of x['capitulos']) {
     if (!esObjeto(c)) {
       descartados += 1
       continue
     }
+    const id = nuevoId('cap')
+    if (typeof c['id'] === 'string') idsDePartes.set(c['id'], id)
     capitulos.push({
-      id: nuevoId('cap'),
+      id,
       etiqueta: texto(c['etiqueta']),
       titulo: tramosDe(c['titulo']) ?? [],
       aperturas: (Array.isArray(c['aperturas']) ? c['aperturas'] : []).flatMap((a) =>
@@ -722,7 +739,10 @@ function proyectoDeJson(
       continue
     }
     const id = nuevoId('extra')
-    if (typeof e['id'] === 'string') idsDeExtras.set(e['id'], id)
+    if (typeof e['id'] === 'string') {
+      idsDeExtras.set(e['id'], id)
+      idsDePartes.set(e['id'], id)
+    }
     extras.push({
       id,
       donde: e['donde'] === 'inicio' ? 'inicio' : 'final',
@@ -767,9 +787,11 @@ function proyectoDeJson(
   // extra que ya no esta se queda fuera del orden (ver `ordenDeExtras`).
   const impreso = x['impreso'] !== undefined ? normalizarConfig(x['impreso'], (v) => idsDeExtras.get(v) ?? `perdido-${v}`) : undefined
   const cubierta = x['cubierta'] !== undefined ? normalizarCubierta(x['cubierta']) : undefined
+  // Lo omitido que ya no existe se suelta: no hay nada que dejar de publicar.
+  const web = x['web'] !== undefined ? normalizarWeb(x['web'], (v) => idsDePartes.get(v) ?? null) : undefined
   return {
     id: nuevoId('libro'),
-    version: versionNecesaria({ capitulos, extras, impreso, cubierta, portada }),
+    version: versionNecesaria({ capitulos, extras, impreso, cubierta, portada, web }),
     datos: { ...datos, idioma: idioma ?? 'es', portadilla },
     capitulos,
     extras: nombresDeExtras(ordenarExtras(extras)),
@@ -780,6 +802,7 @@ function proyectoDeJson(
     ...(descargado ? { descargado } : {}),
     ...(impreso ? { impreso } : {}),
     ...(cubierta ? { cubierta } : {}),
+    ...(web ? { web } : {}),
   }
 }
 
@@ -934,6 +957,7 @@ export function leerCopia(
   const bytesJson = raiz(archivos, NOMBRE_JSON)
   // Cada lectura con sus avisos: si el json resulta desfasado y se leen las
   // carpetas, los avisos de haber leido el json ya no valen.
+  let partes: ReadonlyMap<string, string> = new Map()
   const leerCarpetas = (): LecturaCopia => {
     const avisos: AvisoCopia[] = []
     const tieneLibro = carpeta(archivos, 'capitulos').some((a) => EXT_TEXTO.includes(a.suffix.toLowerCase()))
@@ -942,7 +966,8 @@ export function leerCopia(
     if (leeme && utf8(leeme).startsWith('Copia de seguridad de Pubteca') && !bytesJson) {
       avisos.push({ clave: 'copiaAntigua', detalle: '' })
     }
-    const r = desdeCarpetas(archivos, grandes, nuevoId, avisos)
+    const { partes: suyas, ...r } = desdeCarpetas(archivos, grandes, nuevoId, avisos)
+    partes = suyas
     return { ok: true, copia: { origen: 'carpetas', ...r, avisos, creada: null } }
   }
 
@@ -970,6 +995,7 @@ export function leerCopia(
     const r = leerCarpetas()
     if (!r.ok) return r
     const { proyecto: dePapel } = r.copia
+    const web = proyecto.web ? conLoOmitido(proyecto, archivos, partes) : null
     return {
       ok: true,
       copia: {
@@ -983,14 +1009,38 @@ export function leerCopia(
           // va por ids que los archivos no tienen: ese vuelve al del EPUB.
           ...(proyecto.impreso ? { impreso: sinOrdenDeExtras(proyecto.impreso) } : {}),
           ...(proyecto.cubierta ? { cubierta: proyecto.cubierta } : {}),
-          version: versionNecesaria({ ...dePapel, impreso: proyecto.impreso, cubierta: proyecto.cubierta }),
+          // Lo que no se publica va por ids que los archivos no tienen: se busca
+          // cual es cada uno, para no publicar lo que el autor quito.
+          ...(web ? { web: web.config } : {}),
+          version: versionNecesaria({ ...dePapel, impreso: proyecto.impreso, cubierta: proyecto.cubierta, web: proyecto.web }),
         },
-        avisos: [{ clave: 'editadaFuera', detalle: '' }, ...r.copia.avisos],
+        avisos: [
+          { clave: 'editadaFuera', detalle: '' },
+          ...(web && web.perdidas > 0 ? [{ clave: 'sinPublicarPerdidos' as const, detalle: String(web.perdidas) }] : []),
+          ...r.copia.avisos,
+        ],
         creada,
       },
     }
   }
   return { ok: true, copia: { origen: 'pubteca', proyecto, imagenes, medios, avisos, creada } }
+}
+
+/** Las opciones del libro web, con lo omitido apuntando a los capitulos y extras que salieron de los archivos. */
+function conLoOmitido(
+  p: Proyecto,
+  archivos: ReadonlyMap<string, Uint8Array>,
+  partes: ReadonlyMap<string, string>,
+): { readonly config: ConfigWeb; readonly perdidas: number } {
+  const e = exportar(p, new Map(), new Map())
+  const textos = (lista: readonly Archivo[]): Map<string, string> => new Map(lista.map((a) => [a.ruta, utf8(a.bytes)]))
+  const { omitidos, ...resto } = configParaElCore(p, e)
+  const { rutas, perdidas } = omitidosEnArchivos(
+    omitidos,
+    textos([...e.proyecto.capitulos, ...e.proyecto.extras]),
+    textos([...carpeta(archivos, 'capitulos'), ...carpeta(archivos, 'extras')]),
+  )
+  return { config: { ...resto, omitidos: rutas.flatMap((r) => partes.get(r) ?? []) }, perdidas }
 }
 
 /** Las opciones del impreso sin su orden propio de extras. */

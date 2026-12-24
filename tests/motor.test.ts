@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { construir } from '../src/core/construir'
 import { correrMotor, type PedidoMotor } from '../src/app/motor'
+import { atender, HiloRoto, pedirAlHilo, type Hilo, type Sobre } from '../src/app/hilo'
 import { leerProyecto } from '../scripts/leer-proyecto'
 
 /**
@@ -23,20 +24,24 @@ function workerFalso(fallar = false) {
   const creados: { mensajes: number }[] = []
   class Falso extends EventTarget {
     readonly registro = { mensajes: 0 }
+    /** El otro lado, con el codigo de verdad del hilo (`motor.worker.ts`). */
+    private readonly dentro = {
+      onmessage: null as ((e: { data: Sobre<PedidoMotor> }) => void) | null,
+      postMessage: (r: unknown): void => void this.dispatchEvent(new MessageEvent('message', { data: structuredClone(r) })),
+    }
     constructor() {
       super()
       creados.push(this.registro)
+      atender(this.dentro, correrMotor, () => [])
     }
-    postMessage(m: PedidoMotor): void {
+    postMessage(m: Sobre<PedidoMotor>): void {
       this.registro.mensajes += 1
       setTimeout(() => {
         if (fallar) {
           this.dispatchEvent(Object.assign(new Event('error', { cancelable: true }), { message: 'no carga' }))
           return
         }
-        const pedidoEnElHilo = structuredClone(m)
-        const respuesta = structuredClone({ ok: true, respuesta: correrMotor(pedidoEnElHilo) })
-        this.dispatchEvent(new MessageEvent('message', { data: respuesta }))
+        this.dentro.onmessage?.({ data: structuredClone(m) })
       }, 0)
     }
     terminate(): void {}
@@ -111,12 +116,51 @@ describe('el motor en su hilo', () => {
 
   it('un error del motor dentro del hilo llega como error, no como cuelgue', async () => {
     class ConError extends EventTarget {
-      postMessage(): void {
-        setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: { ok: false, error: 'algo salio mal' } })), 0)
+      postMessage(m: Sobre<PedidoMotor>): void {
+        setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: { numero: m.numero, ok: false, error: 'algo salio mal' } })), 0)
       }
       terminate(): void {}
     }
     const enSuHilo = await generarCon(ConError)
     await expect(enSuHilo(pedido)).rejects.toThrow('algo salio mal')
+  })
+})
+
+describe('dos pedidos a la vez al mismo hilo', () => {
+  /** Un hilo que contesta cuando se le dice, y en el orden que se le diga. */
+  function hiloAMano() {
+    const entrada: Sobre<string>[] = []
+    const h = Object.assign(new EventTarget(), { postMessage: (m: unknown): void => void entrada.push(m as Sobre<string>) }) as unknown as Hilo & EventTarget
+    const contestar = (i: number): void => {
+      const s = entrada[i] as Sobre<string>
+      h.dispatchEvent(new MessageEvent('message', { data: { numero: s.numero, ok: true, respuesta: `libro ${s.pedido}` } }))
+    }
+    return { h, contestar }
+  }
+
+  it('cada uno recibe SU respuesta: preparar, corregir y volver a preparar no da el libro de antes', async () => {
+    const { h, contestar } = hiloAMano()
+    const viejo = pedirAlHilo<string, string>(h, 'sin corregir')
+    const nuevo = pedirAlHilo<string, string>(h, 'corregido')
+    contestar(0)
+    contestar(1)
+    expect(await nuevo).toBe('libro corregido')
+    expect(await viejo).toBe('libro sin corregir')
+  })
+
+  it('y tambien si llegan al reves', async () => {
+    const { h, contestar } = hiloAMano()
+    const a = pedirAlHilo<string, string>(h, 'a')
+    const b = pedirAlHilo<string, string>(h, 'b')
+    contestar(1)
+    contestar(0)
+    expect(await Promise.all([a, b])).toEqual(['libro a', 'libro b'])
+  })
+
+  it('si el hilo se rompe, se enteran los dos', async () => {
+    const { h } = hiloAMano()
+    const dos = [pedirAlHilo<string, string>(h, 'a'), pedirAlHilo<string, string>(h, 'b')]
+    h.dispatchEvent(new Event('error', { cancelable: true }))
+    for (const p of dos) await expect(p).rejects.toBeInstanceOf(HiloRoto)
   })
 })

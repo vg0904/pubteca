@@ -306,8 +306,10 @@ function lineaDeTitulo(cap: Capitulo, avisos: Aviso[]): string {
   }
 
   // Sin etiqueta, pero si el titulo solo ya parece una cabecera de capitulo, al
-  // releerlo se partiria en etiqueta + titulo.
-  if (RE_TITULO.test(plano)) {
+  // releerlo se partiria en etiqueta + titulo. Una etiqueta a secas («Prólogo»)
+  // no: no hay nada que partir, y avisar de ella mandaba a arreglar lo que esta
+  // bien.
+  if (RE_TITULO.exec(plano)?.[2]) {
     avisos.push({
       que: `Título del capítulo «${plano}»`,
       porque:
