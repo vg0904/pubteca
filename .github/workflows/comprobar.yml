@@ -1,0 +1,41 @@
+name: Comprobar
+
+# Lo mismo que comprueba deploy.yml antes de publicar, mas el lint, pero en el
+# pull request: el 24 dic 2026 el PR 29 se fusiono con los tests en verde en
+# local, fallaron en el despliegue y la app se quedo sin publicar.
+#
+# Es un archivo aparte, y no un workflow que compartan los dos, para no tocar
+# deploy.yml: sigue comprobando por su cuenta, y este no tiene permiso ni pasos
+# para desplegar. Si cambia una comprobacion alli, cambiala tambien aqui.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Un push nuevo al mismo pull request cancela la vuelta anterior.
+concurrency:
+  group: comprobar-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Construir
+        # Con el mismo base path que deploy.yml, para construir lo que se
+        # publicaria.
+        run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
