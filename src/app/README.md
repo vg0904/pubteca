@@ -225,7 +225,12 @@ apunta a los capitulos y extras con sus ids nuevos.
   motor corre en la pagina.
 - `fuentes.ts` trae las letras de `public/fuentes/impreso/` la primera vez.
 - `lienzo.ts` pinta una pagina con los contornos de los glifos que da el core:
-  las mismas operaciones que el PDF. La miniatura entera va en gris por CSS.
+  las mismas operaciones que el PDF. En blanco y negro la miniatura entera va en
+  gris por CSS; a color, las imagenes llegan ya pasadas por la prueba de imprenta
+  (`comoSeImprime`), la misma que usa la vista de la cubierta (`ui/prueba.ts`).
+- `color.ts`: con la tinta a color, cada imagen separada en CMYK en el hilo de la
+  cubierta. La que no tiene color (un dibujo a tinta) se queda en gris: con cuatro
+  tintas, sus lineas saldrian borrosas.
 - `grises.ts`: cada imagen, en gris, aplanada sobre blanco y a 300 ppi del
   tamaño al que se imprime (sin ampliar nunca).
 - `avisos.ts` agrupa los avisos por clase, con su nivel. Nada bloquea.

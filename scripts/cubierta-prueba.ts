@@ -99,6 +99,7 @@ export function datosDePrueba(cambios: Partial<DatosCubierta> = {}): DatosCubier
     isbn: '978-84-09-12345-2',
     destino: 'kdp',
     papel: 'crema',
+    tinta: 'negro',
     corte: { ancho: 6 * 72, alto: 9 * 72 },
     paginas: 212,
     imagenes: { portada: { ancho: ARTE.ancho, alto: ARTE.alto, luz: luminancias(ARTE) } },

@@ -1,5 +1,6 @@
 /**
- * Las imagenes del interior, preparadas para el PDF: en gris, aplanadas sobre
+ * Las imagenes de un interior en blanco y negro (a color, ver color.ts),
+ * preparadas para el PDF: en gris, aplanadas sobre
  * blanco y a la resolucion que pide la imprenta.
  *
  * Lo hace la app porque decodificar es del navegador (el core solo lee bytes),
@@ -37,7 +38,7 @@ export function pixelesDestino(original: { ancho: number; alto: number }, impres
   return { ancho: Math.max(1, Math.round(original.ancho * escala)), alto: Math.max(1, Math.round(original.alto * escala)) }
 }
 
-/** Los pixeles que suman las imagenes del libro en su PDF: un byte cada uno, en gris. */
+/** Los pixeles que suman las imagenes del libro en su PDF. */
 export function pixelesDelPdf(paginas: readonly PaginaCompuesta[], medidas: Readonly<Record<string, { readonly ancho: number; readonly alto: number }>>): number {
   let n = 0
   for (const [clave, tam] of tamanosImpresos(paginas)) {
@@ -64,20 +65,32 @@ export function aGris(rgba: Uint8ClampedArray | Uint8Array, ancho: number, alto:
   return { ancho, alto, pixeles }
 }
 
-/** Decodifica, reduce y pasa a gris. Con el lienzo del navegador. */
-export async function imagenEnGris(blob: Blob, destino: { ancho: number; alto: number }): Promise<ImagenGris> {
+/** Los pixeles de una imagen ya decodificada, a ese tamaño. */
+export function pixelesDe(bmp: ImageBitmap, { ancho, alto }: { readonly ancho: number; readonly alto: number }, sobreBlanco = false): Uint8ClampedArray {
+  const lienzo: OffscreenCanvas | HTMLCanvasElement =
+    typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(ancho, alto) : Object.assign(document.createElement('canvas'), { width: ancho, height: alto })
+  const ctx = lienzo.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
+  if (!ctx) throw new Error('Este navegador no deja dibujar la imagen.')
+  ctx.imageSmoothingQuality = 'high'
+  if (sobreBlanco) {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, ancho, alto)
+  }
+  ctx.drawImage(bmp, 0, 0, ancho, alto)
+  return ctx.getImageData(0, 0, ancho, alto).data
+}
+
+/** Los pixeles de una imagen a ese tamaño, con el lienzo del navegador. `sobreBlanco` los da ya opacos. */
+export async function rgbaDe(blob: Blob, destino: { readonly ancho: number; readonly alto: number }, sobreBlanco = false): Promise<Uint8ClampedArray> {
   const bmp = await createImageBitmap(blob)
   try {
-    const { ancho, alto } = destino
-    const lienzo: OffscreenCanvas | HTMLCanvasElement =
-      typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(ancho, alto) : Object.assign(document.createElement('canvas'), { width: ancho, height: alto })
-    const ctx = lienzo.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
-    if (!ctx) throw new Error('Este navegador no deja dibujar la imagen.')
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(bmp, 0, 0, ancho, alto)
-    // Sin pintar el blanco antes: los pixeles transparentes salen con su alfa, y aGris los aplana.
-    return aGris(ctx.getImageData(0, 0, ancho, alto).data, ancho, alto)
+    return pixelesDe(bmp, destino, sobreBlanco)
   } finally {
     bmp.close()
   }
+}
+
+/** Decodifica, reduce y pasa a gris. Los pixeles transparentes llegan con su alfa, y aGris los aplana. */
+export async function imagenEnGris(blob: Blob, destino: { readonly ancho: number; readonly alto: number }): Promise<ImagenGris> {
+  return aGris(await rgbaDe(blob, destino), destino.ancho, destino.alto)
 }

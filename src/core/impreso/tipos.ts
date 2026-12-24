@@ -93,6 +93,10 @@ export type AvisoImpreso =
   /** Un margen elegido por debajo de lo que pide el destino: se subio, en mm. */
   | { readonly codigo: 'margenSubido'; readonly lado: 'interior' | 'exterior' | 'superior' | 'inferior'; readonly elegido: number; readonly usado: number; readonly porque: 'medianil' | 'destino' | 'cabecera' | 'folio' }
   | { readonly codigo: 'paginasFueraDeRango'; readonly paginas: number; readonly min: number; readonly max: number }
+  /** Esa tienda no imprime esa clase de color en ese tamaño. */
+  | { readonly codigo: 'tintaNoDisponible'; readonly destino: 'kdp' | 'ingram'; readonly tinta: 'estandar' | 'premium' }
+  /** El interior va a color y no lleva ni una imagen: se pagaria de mas por nada. */
+  | { readonly codigo: 'colorSinImagenes' }
   /** Caracteres por linea fuera de 45–75 (Bringhurst). */
   | { readonly codigo: 'medidaFuera'; readonly caracteres: number }
   | { readonly codigo: 'mediosFuera'; readonly medios: number }

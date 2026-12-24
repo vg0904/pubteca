@@ -10,13 +10,12 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { componerCubierta, ESTILOS_ORDEN, type CubiertaCompuesta, type FuentesCubierta, type RolCubierta } from '../../core/impreso/cubierta'
 import { colorDe, ESCALAS, LIMITE_TINTA, type Ajuste, type ColorCubierta, type ConfigCubierta, type EstiloId, type PiezaContra, type Punto, type QuePieza, type Tono } from '../../core/impreso/cubierta-config'
-import { probarFilas, pruebaEnPantalla, type RejillaRgb } from '../../core/impreso/color'
+import { probarFilas, type RejillaRgb } from '../../core/impreso/color'
+import { papelDe } from '../../core/impreso/config'
 import { nombreSeguro } from '../../core/texto'
 import { descargar } from '../copia'
 import { codigoSuelto, muestraDelCodigo } from '../cubierta/codigo'
 import { archivosDeCubierta, blobDe, lienzoDe, type ArchivosCubierta } from '../cubierta/archivos'
-import { separacionDe } from '../cubierta/cmyk-motor'
-import { perfilCmyk } from '../cubierta/perfil'
 import { arrastrada, direccionDeTecla, escalaDe, esDeContra, movibles, movidaDe, paso, piezaEn, type Direccion, type PiezaMovible } from '../cubierta/mover'
 import { alineada, colocar, conTamano, esquinaEn, tirarDeEsquina, type Alineacion, type Esquina, type Guia } from '../cubierta/iman'
 import { ASA, cursorDeEsquina, pintarCapa } from '../cubierta/capa'
@@ -41,6 +40,7 @@ import { ArchivoPreparado } from './Archivo'
 import { useDespacho, useMedios, useTextos } from './contexto'
 import { useAnio, usePreparado, usePrepararSolo } from './preparado'
 import { BotonIr, IrDesde } from './Problemas'
+import { usePrueba } from './prueba'
 
 type Ui = ReturnType<typeof useTextos>
 type Imagenes = ReadonlyMap<RolCubierta, ImageBitmap>
@@ -481,20 +481,9 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
   // -- el color del PDF: RGB o CMYK, y la prueba de como sale impreso -----------------------
   const color: ColorCubierta = colorDe(c, impreso.destino)
   const [verPrueba, setVerPrueba] = useState(true)
-  const [prueba, setPrueba] = useState<{ limite: number; rejilla: RejillaRgb } | null>(null)
   const limite = LIMITE_TINTA[impreso.destino]
-  useEffect(() => {
-    if (color !== 'cmyk' || (prueba && prueba.limite === limite)) return undefined
-    let vivo = true
-    perfilCmyk().then(
-      ({ perfil }) => vivo && setPrueba({ limite, rejilla: pruebaEnPantalla(perfil, separacionDe(perfil, limite)) }),
-      () => vivo && setError(t.color.sinPerfil),
-    )
-    return () => {
-      vivo = false
-    }
-  }, [color, limite, prueba, t])
-  const pruebaVista = color === 'cmyk' && verPrueba && prueba && prueba.limite === limite ? prueba.rejilla : null
+  const prueba = usePrueba(color === 'cmyk' ? limite : null)
+  const pruebaVista = verPrueba ? prueba.rejilla : null
 
   // -- el codigo suelto (SVG y PNG a 300 ppi) ------------------------------------------
   // Se prepara en cuanto hay ISBN y letras, para que el clic baje el archivo al momento.
@@ -559,12 +548,13 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
       <div className="medida-en-vivo" role="status" aria-live="polite">
         {m && n !== null ? (
           <p className="medida-cifras">
-            <strong>{t.medidas(t.hoja(`${f(m.ancho / 72, 2)} × ${f(m.alto / 72, 2)}`, `${f((m.ancho / 72) * 2.54, 2)} × ${f((m.alto / 72) * 2.54, 2)}`), f((m.lomo / 72) * 25.4, 1), n, t.papeles[impreso.papel])}</strong>
+            <strong>{t.medidas(t.hoja(`${f(m.ancho / 72, 2)} × ${f(m.alto / 72, 2)}`, `${f((m.ancho / 72) * 2.54, 2)} × ${f((m.alto / 72) * 2.54, 2)}`), f((m.lomo / 72) * 25.4, 1), n, t.papeles[papelDe(impreso)])}</strong>
           </p>
         ) : (
           <p className="componiendo">{t.componiendo}</p>
         )}
         {error && <p className="alerta nivel-error compacta">{error}</p>}
+        {prueba.fallo && <p className="alerta nivel-error compacta">{t.color.sinPerfil}</p>}
       </div>
 
       <section>

@@ -9,7 +9,7 @@
  * autor (la misma regla que la entrega de Kindle).
  */
 import { revisarIsbn } from './ean13'
-import { CORTE_POR_DEFECTO, CORTES, DESTINOS, type Destino, type Papel } from './formatos'
+import { CORTE_POR_DEFECTO, CORTES, DESTINOS, soloPapelBlanco, TINTAS, type Destino, type Papel, type Tinta } from './formatos'
 import { FAMILIA_POR_DEFECTO, FAMILIAS, familia } from './familias'
 
 /** Los margenes que elige el autor, en milimetros. El interior es el del lomo (medianil). */
@@ -44,7 +44,9 @@ export interface ConfigImpreso {
   readonly corte: string
   /** El de una imprenta local, en milimetros. Solo cuenta con `corte: 'personalizado'`. */
   readonly personalizado: { readonly ancho: number; readonly alto: number }
+  /** El que elige el autor. Con que papel se cuenta de verdad: `papelDe`. */
   readonly papel: Papel
+  readonly tinta: Tinta
   readonly fuente: string
   /** En puntos. */
   readonly cuerpo: number
@@ -66,7 +68,7 @@ export interface ConfigImpreso {
   readonly anteportada: boolean
   readonly indice: boolean
   readonly colofon: boolean
-  /** Las laminas a color, en un interior en blanco y negro. */
+  /** Si van las laminas: con la tinta del interior (`grises`, su nombre de cuando no habia color), o fuera. */
   readonly laminas: 'grises' | 'omitir'
   /** El ISBN del impreso: cada formato lleva el suyo, distinto del del EPUB. */
   readonly isbn: string
@@ -79,6 +81,7 @@ export const CONFIG_IMPRESO_POR_DEFECTO: ConfigImpreso = {
   corte: CORTE_POR_DEFECTO,
   personalizado: { ancho: 170, alto: 230 },
   papel: 'crema',
+  tinta: 'negro',
   fuente: FAMILIA_POR_DEFECTO,
   cuerpo: familia(FAMILIA_POR_DEFECTO).cuerpo,
   interlineado: familia(FAMILIA_POR_DEFECTO).interlineado,
@@ -141,6 +144,7 @@ export function normalizarConfig(x: unknown, extraId: (viejo: string) => string 
     corte: uno(x['corte'], [...CORTES.map((c) => c.id), 'personalizado'], d.corte),
     personalizado: { ancho: lado('ancho'), alto: lado('alto') },
     papel: uno(x['papel'], ['crema', 'blanco'], d.papel),
+    tinta: uno(x['tinta'], TINTAS, d.tinta),
     fuente: uno(x['fuente'], FAMILIAS.map((f) => f.id), d.fuente),
     cuerpo: numero(x['cuerpo'], d.cuerpo, RANGOS.cuerpo.min, RANGOS.cuerpo.max),
     interlineado: numero(x['interlineado'], d.interlineado, RANGOS.interlineado.min, RANGOS.interlineado.max),
@@ -190,6 +194,15 @@ export function ordenDeExtras(
   const nuevos = existentes.filter((e) => !vistos.has(e.id)).map((e) => ({ id: e.id, donde: e.donde, incluir: true }))
   const todos = [...guardados, ...nuevos]
   return [...todos.filter((e) => e.donde === 'inicio'), ...todos.filter((e) => e.donde === 'final')]
+}
+
+/**
+ * El papel en que se imprime. A color, KDP e IngramSpark solo tienen blanco:
+ * se cuenta con el aunque el autor eligiera crema, y su eleccion se conserva
+ * para cuando vuelva a la tinta negra.
+ */
+export function papelDe(c: Pick<ConfigImpreso, 'destino' | 'papel' | 'tinta'>): Papel {
+  return soloPapelBlanco(c.destino, c.tinta) ? 'blanco' : c.papel
 }
 
 /** El interlineado en puntos, redondeado a la centesima (el PDF no necesita mas). */

@@ -342,11 +342,16 @@ export interface Proyecto {
  *       (`encuadreContra`). Una version 6 los perderia al normalizar.
  *   8 · `web`, las opciones del libro para la web. Campo opcional, como
  *       `impreso`: una version 7 lo tiraria al abrir una copia.
+ *   9 · en `impreso`, el interior a color (`tinta`). Una version 8 lo tiraria
+ *       al normalizar y haria el PDF, y el lomo, en blanco y negro. Solo lo pide
+ *       un libro a color: con tinta negra se guarda como antes.
  */
-export const VERSION_PROYECTO = 8
+export const VERSION_PROYECTO = 9
 
 /** La version minima con la que hay que guardar este libro. */
 export function versionNecesaria(p: Pick<Proyecto, 'capitulos' | 'extras'> & Partial<Pick<Proyecto, 'impreso' | 'cubierta' | 'portada' | 'web'>>): number {
+  // Un libro guardado antes de que hubiera color no trae `tinta`.
+  if ((p.impreso?.tinta ?? 'negro') !== 'negro') return 9
   if (p.web) return 8
   if (p.cubierta && hayAjustesContra(p.cubierta)) return 7
   if (p.cubierta && p.cubierta.color !== null && p.cubierta.color !== undefined) return 6

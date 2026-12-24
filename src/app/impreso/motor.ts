@@ -12,7 +12,7 @@
 import type { ConfigImpreso } from '../../core/impreso/config'
 import type { Contenido } from '../../core/impreso/contenido'
 import type { ImagenImpresa } from '../../core/impreso/paginar'
-import { escribirPdf, type ImagenGris } from '../../core/impreso/pdf'
+import { escribirPdf, type ImagenPdf } from '../../core/impreso/pdf'
 import { componerImpreso, type Impreso } from '../../core/impreso/plan'
 import { Fuente } from '../../core/impreso/sfnt'
 import type { Cara, Fuentes } from '../../core/impreso/tipos'
@@ -32,7 +32,7 @@ export interface PedidoPdf {
   readonly tipo: 'pdf'
   /** La composicion de la que sale: si ya no es la ultima, se recompone con lo que trae. */
   readonly componer: PedidoComponer
-  readonly pixeles: Readonly<Record<string, ImagenGris>>
+  readonly pixeles: Readonly<Record<string, ImagenPdf>>
   readonly titulo: string
   readonly autor: string
   /** Cuando, en ms: el reloj se inyecta (el core no lo lee). */

@@ -18,7 +18,7 @@
  */
 import { zlibSync } from 'fflate'
 import type { CubiertaCompuesta, FuentesCubierta, LetraCubierta } from './cubierta'
-import { ascii, cadena, CONDICIONES, fechaPdf, incrustar, num, Objetos, tj } from './pdf'
+import { ascii, cadena, CONDICIONES, fechaPdf, filtroCmyk, incrustar, num, Objetos, tj } from './pdf'
 import type { Fuente } from './sfnt'
 import type { Cara } from './tipos'
 
@@ -77,9 +77,7 @@ export function escribirCubierta(c: CubiertaCompuesta, o: OpcionesCubierta): Uin
       n = obj.nuevo(concatenarFlujo(`${dic} /ColorSpace /DeviceRGB /Filter /FlateDecode`, zlibSync(f.rgb, { level: 9 })))
     } else {
       const datos = 'cmyk' in f ? comprimirCmyk(f.cmyk, f.ancho, f.alto) : f.cmykComprimido
-      n = obj.nuevo(
-        concatenarFlujo(`${dic} /ColorSpace /DeviceCMYK /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 4 /BitsPerComponent 8 /Columns ${f.ancho} >>`, datos),
-      )
+      n = obj.nuevo(concatenarFlujo(`${dic} ${filtroCmyk(f.ancho)}`, datos))
     }
     imagen = `/Fondo ${n} 0 R`
   }
