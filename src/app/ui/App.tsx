@@ -52,7 +52,8 @@ function stem(nombre: string): string {
 export default function App() {
   const [estado, despachar] = useReducer(reducir, ESTADO_INICIAL)
   const [db, setDb] = useState<Almacen | null>(null)
-  const [sinAlmacen, setSinAlmacen] = useState<string | null>(null)
+  /** Por que no se puede guardar. Sin detalle, lo dice la interfaz en su idioma. */
+  const [sinAlmacen, setSinAlmacen] = useState<{ detalle: string | null } | null>(null)
   const [proyectos, setProyectos] = useState<ResumenProyecto[]>([])
   const [repo, setRepo] = useState<Repositorio | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
@@ -149,6 +150,10 @@ export default function App() {
   const [guardador, setGuardador] = useState<Guardador | null>(null)
 
   // -- almacen ----------------------------------------------------------------
+  // Una sola vez: aqui no puede entrar nada que cambie con la app abierta, como
+  // los textos. El Guardador es quien sabe que hay guardado de cada libro; uno
+  // nuevo a mitad de un libro no lo sabe, toma lo de esta misma pestaña por un
+  // cambio de otra y deja de guardar. Pasaba al cambiar de idioma.
   useEffect(() => {
     abrirAlmacen()
       .then(async (d) => {
@@ -172,9 +177,9 @@ export default function App() {
         setProyectos(await listarProyectos(d))
       })
       .catch((e: unknown) => {
-        setSinAlmacen(e instanceof Error ? e.message : ui.inicio.privado)
+        setSinAlmacen({ detalle: e instanceof Error ? e.message : null })
       })
-  }, [avisar, ui])
+  }, [avisar])
 
   /** Guarda ya todo lo pendiente; se puede esperar antes de leer de IndexedDB. */
   const guardarYa = useCallback(async () => {
@@ -577,7 +582,7 @@ export default function App() {
           {estado.pantalla === 'inicio' && (
             <PantallaInicio
               proyectos={proyectos}
-              sinAlmacen={sinAlmacen}
+              sinAlmacen={sinAlmacen && (sinAlmacen.detalle || ui.inicio.privado)}
               ocupado={ocupado}
               alNuevo={nuevo}
               alImportar={() => void elegirManuscrito()}
