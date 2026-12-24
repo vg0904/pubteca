@@ -10,6 +10,7 @@
  * y escribir el titulo a mano son dos segundos.
  */
 import { pareceTitulo } from './docx'
+import { encabezaIndice } from './indice'
 
 /** Una linea con texto de las que van antes del primer capitulo. */
 export interface LineaPrevia {
@@ -32,9 +33,9 @@ export interface DatosDePortadilla {
 /** Hasta donde se mira: una portadilla son titulo, subtitulo, autor y poco mas. */
 const MAX_LINEAS = 4
 
-/** Donde deja de ser la portadilla: el indice o los creditos. */
+/** Donde deja de ser la portadilla, ademas del indice: la dedicatoria o los creditos. */
 const RE_FIN =
-  /^(?:[ií]ndice|contenidos?|sumario|tabla de contenidos?|(?:table of )?contents|dedicatoria|dedication)$|©|\(c\)|\bisbn\b|copyright|derechos reservados|rights reserved|dep[oó]sito legal/iu
+  /^(?:dedicatoria|dedication)$|©|\(c\)|\bisbn\b|copyright|derechos reservados|rights reserved|dep[oó]sito legal/iu
 
 /**
  * Una dedicatoria. Debajo de un titulo lo es todo lo que empieza por «Para»; en
@@ -77,7 +78,7 @@ export function proponerDatos(previas: readonly LineaPrevia[]): DatosDePortadill
   const limpias = previas.map((l) => ({ indice: l.indice, texto: l.texto.replace(/\s+/gu, ' ').trim() })).filter((l) => l.texto !== '')
   const fin = limpias.findIndex(
     ({ texto }, i) =>
-      RE_FIN.test(texto) || RE_DEDICATORIA_CLARA.test(texto) || RE_DEDICATORIA_CON_NOMBRE.test(texto) || (i > 0 && RE_DEDICATORIA.test(texto)),
+      encabezaIndice(texto) || RE_FIN.test(texto) || RE_DEDICATORIA_CLARA.test(texto) || RE_DEDICATORIA_CON_NOMBRE.test(texto) || (i > 0 && RE_DEDICATORIA.test(texto)),
   )
   const suyas = (fin === -1 ? limpias : limpias.slice(0, fin)).slice(0, MAX_LINEAS)
   const [primera, segunda] = suyas

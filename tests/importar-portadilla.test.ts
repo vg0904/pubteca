@@ -36,6 +36,8 @@ describe('lo que se propone', () => {
     [['La sal en las lámparas'], 'La sal en las lámparas / '],
     [['La sal en las lámparas', 'Para mi madre'], 'La sal en las lámparas / '],
     [['  La sal\ten las  lámparas ', 'Índice'], 'La sal en las lámparas / '],
+    // «Índice General» parece un nombre: dos palabras con mayuscula.
+    [['La sal en las lámparas', 'Índice General'], 'La sal en las lámparas / '],
   ])('%j', (textos, esperado) => {
     expect(proponer(...textos)).toBe(esperado)
   })
