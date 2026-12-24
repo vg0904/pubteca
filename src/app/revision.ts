@@ -10,8 +10,8 @@
 import { identificador } from '../core/identificador'
 import { revisarImagen, type RolImagen } from '../core/imagen-validacion'
 import { Diagnosticos } from '../core/mensajes'
-import { agrupar, tiendasDe, type Grupo, type Nivel, type Tienda } from './avisos'
-import { arreglableEnLote, seArreglaEnKindle } from './imagen-ajuste'
+import { agrupar, type Grupo, type Nivel } from './avisos'
+import { seArreglaEnKindle } from './imagen-ajuste'
 import { partirCabecera } from './importar/dialecto'
 import { capituloConTexto } from './estado'
 import type { Destino } from './navegacion'
@@ -74,8 +74,9 @@ export function etiquetaReconocida(etiqueta: string): boolean {
   return partirCabecera(`${etiqueta}: x`).etiqueta === etiqueta
 }
 
-function imagenesUsadas(p: Proyecto, n: Nombres): { id: string; ir: Problema['ir']; que: string }[] {
-  const usadas: { id: string; ir: Problema['ir']; que: string }[] = []
+/** Cada sitio del libro donde hay una imagen, en su orden. La misma puede salir varias veces. */
+export function imagenesUsadas(p: Proyecto, n: Nombres): { id: string; ir: Destino; que: string }[] {
+  const usadas: { id: string; ir: Destino; que: string }[] = []
   for (const [i, c] of p.capitulos.entries()) {
     const nombre = nombreDeCapitulo(c, i, n)
     for (const a of c.aperturas) usadas.push({ id: a.imagenId, ir: { capitulo: c.id }, que: nombre })
@@ -125,7 +126,7 @@ export function revisar(
     const clave = `${u.que}|${u.id}`
     if (vistas.has(clave)) continue
     vistas.add(clave)
-    r.push({ clave: 'faltaImagen', nivel: 'error', ...(u.ir ? { ir: u.ir } : {}), que: u.que })
+    r.push({ clave: 'faltaImagen', nivel: 'error', ir: u.ir, que: u.que })
   }
 
   // Audio y video: el que no esta, y lo que pesa todo junto.
@@ -268,21 +269,17 @@ export function rolesDeImagenes(p: Proyecto): Map<string, RolImagen> {
 export interface Pendiente {
   readonly clave: Grupo['clave']
   readonly nivel: Nivel
-  /** A que tiendas les importa. */
-  readonly tiendas: readonly Tienda[]
   /** Los ids de las afectadas, en el orden del libro y sin repetir. */
   readonly imagenes: readonly string[]
-  /** Si «Arreglarlas todas» puede con esto sin tocar el dibujo. */
-  readonly enLote: boolean
 }
 
 /**
  * Lo que les queda por hacer a las imagenes del libro, agrupado.
  *
- * Es lo que la pantalla de descarga recuerda ANTES de preparar los EPUB. No
- * bloquea nada: un libro con imagenes grandes se publica igual, solo que mas
- * caro de entregar y peor de ver. Lo que no se puede es descubrirlo despues de
- * subirlo a KDP.
+ * La revision de la descarga lo junta con lo que dice el motor (ver
+ * `revision-descarga.ts`). No bloquea nada: un libro con imagenes grandes se
+ * publica igual, solo que mas caro de entregar y peor de ver. Lo que no se puede
+ * es descubrirlo despues de subirlo a KDP.
  *
  * Es el mismo codigo que la tarjeta de cada imagen (`avisosDeImagen`, que a su
  * vez es el del motor), solo que de todas a la vez: asi no hay dos opiniones
@@ -308,36 +305,5 @@ export function pendientesDeImagenes(
       if (!ya.imagenes.includes(id)) ya.imagenes.push(id)
     }
   }
-  return [...grupos].map(([clave, x]) => ({
-    clave,
-    nivel: x.nivel,
-    tiendas: tiendasDe(clave),
-    imagenes: x.imagenes,
-    enLote: arreglableEnLote(clave),
-  }))
-}
-
-/** Las imagenes que «Arreglarlas todas» va a tocar, sin repetir. */
-export function imagenesDelLote(pendientes: readonly Pendiente[]): string[] {
-  const ids: string[] = []
-  for (const x of pendientes) {
-    if (!x.enLote) continue
-    for (const id of x.imagenes) if (!ids.includes(id)) ids.push(id)
-  }
-  return ids
-}
-
-/**
- * Lo que queda pendiente SOLO para Kindle.
- *
- * Son los que «Comprimirlas en JPEG para Kindle» contesta por si sola, y la
- * casilla esta en esta misma pantalla: la transparencia (el JPEG no la guarda,
- * que es lo que Kindle hace de todos modos) y el peso (la tarifa de Amazon se
- * cobra por MB, y comprimir es justo eso).
- *
- * Lo que ademas le pasa a Apple Books NO esta aqui: comprimir para Kindle no
- * arregla un color en P3 ni una imagen borrosa en el otro EPUB.
- */
-export function pendientesDeKindle(pendientes: readonly Pendiente[]): Pendiente[] {
-  return pendientes.filter((x) => x.tiendas.length === 1 && x.tiendas[0] === 'kindle')
+  return [...grupos].map(([clave, x]) => ({ clave, nivel: x.nivel, imagenes: x.imagenes }))
 }

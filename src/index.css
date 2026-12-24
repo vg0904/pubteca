@@ -1033,8 +1033,7 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 
 /* Vista previa del EPUB */
 /* Nombre propio: «.vista-previa» ya es la del capitulo en la pantalla de importar. */
-.vista-epub { margin-top: 1.6rem; }
-.vista-epub h2 { margin-bottom: 0.2rem; }
+.vista-epub { margin-top: 0.4rem; }
 .vista-controles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1rem; margin: 0.8rem 0; }
 .vista-controles label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--suave); }
 .vista-controles .vista-pagina { flex: 1 1 14rem; }
@@ -1159,23 +1158,69 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .diseno-portadilla .opcion { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
 .diseno-portadilla .ayuda { margin: 0.35rem 0 0; }
 
-/* El recordatorio de antes de descargar. Recuerda, NO bloquea: por eso lleva
-   el mismo papel que el resto y no el rojo de un error. */
-.antes-de-descargar { margin: 1rem 0; border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
-.antes-de-descargar h2 { margin-top: 0; }
-.antes-de-descargar .avisos-imagen { margin: 0.6rem 0 0.9rem; font-size: 0.88rem; }
-.antes-de-descargar .avisos-imagen li { margin-bottom: 0.45rem; }
+/* Descargar EPUB: como van los archivos, que se sube a cada tienda y la revision. */
+.estado-descarga > .alerta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0.9rem 0; background-color: var(--papel); }
+.estado-descarga > .nivel-bloquea, .estado-descarga > .nivel-error { background-color: var(--rojo-fondo); }
+.estado-descarga > .nivel-aviso { background-color: var(--ambar-fondo); }
+.estado-descarga > .nivel-nota { background-color: var(--azul-fondo); }
+.estado-descarga > .listo { background-color: var(--verde-fondo); border-color: color-mix(in srgb, var(--verde) 30%, transparent); }
+.estado-descarga .icono { flex: none; color: var(--verde); }
+/* El texto cede sitio al boton, y si no caben los dos el boton baja. */
+.estado-descarga > .alerta > :is(span:not(.progreso), p) { flex: 1 1 14rem; min-width: 0; margin: 0; }
+.estado-descarga > .alerta > button { flex: none; margin: 0; }
+.estado-descarga .progreso { flex: none; width: 4rem; margin: 0; }
 
-/* Las imagenes en cada tienda, en la pantalla de descarga. */
+.tiendas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.9rem; }
+.tienda, .caja-plegable { border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); }
+.tienda { padding: 0.9rem 1rem 0.3rem; }
+.tienda h2, .caja-plegable h2 { margin: 0; }
+.tienda > .ayuda { margin: 0.1rem 0 0.7rem; }
+.archivo { display: flex; align-items: center; gap: 0.75rem; min-height: 4.9rem; padding: 0.7rem 0; border-top: 1px solid var(--borde); }
+.archivo-texto { flex: 1; min-width: 0; }
+.archivo-texto h3 { margin: 0; font: inherit; font-weight: 600; }
+.archivo-texto p { margin: 0; overflow-wrap: anywhere; }
+.archivo > button { flex: none; min-height: 2.75rem; }
+.archivo-dibujo { flex: none; width: 2.2rem; display: grid; place-items: center; }
+.archivo-dibujo img { display: block; max-width: 100%; max-height: 3.4rem; border-radius: 2px; }
+/* Una hoja con sus renglones. */
+.dibujo-epub { width: 2.1rem; aspect-ratio: 2 / 3; border: 1px solid var(--borde-fuerte); border-radius: 3px; background: repeating-linear-gradient(var(--borde-fuerte) 0 1px, transparent 1px 5px) center / 62% 62% no-repeat var(--papel); }
+.tienda-pie { margin: 0; padding: 0.6rem 0; color: var(--suave); font-size: 0.88rem; }
+.archivo + .tienda-pie { border-top: 1px solid var(--borde); }
+.tienda-pie + .tienda-pie { padding-top: 0; }
+
+.caja-plegable { margin: 0.9rem 0; padding: 0.7rem 1rem; }
+.caja-plegable-cabecera { display: flex; align-items: center; gap: 0.8rem; }
+.caja-plegable-cabecera > div { flex: 1; min-width: 0; }
+.caja-plegable-cabecera h2 { font: inherit; font-weight: 600; }
+.caja-plegable-cabecera p { margin: 0; }
+.caja-plegable-cabecera button { flex: none; }
+
+.revision-descarga { margin: 1.6rem 0; }
+.revision-descarga > h2 { margin: 0; }
+.revision-descarga > h2:focus { outline: none; }
+.monton h3 { margin: 1rem 0 0; font: inherit; font-weight: 600; }
+.monton-arreglar h3 { color: var(--rojo); }
+.monton-mirar h3 { color: var(--ambar); }
+.monton .revision { margin: 0 0 0.8rem; }
+.monton .revision > li { align-items: center; }
+.monton .revision > li > button { flex: none; }
+/* Con la lista de sitios abierta, su boton se queda junto al titulo. */
+.monton .revision > li:has(.sitios) { align-items: flex-start; }
+.monton .revision-texto p { margin: 0; overflow-wrap: anywhere; }
+.monton .revision-texto .nivel { display: inline-block; }
+.solo-tienda { display: inline-block; padding: 0 0.5rem; border: 1px solid var(--borde-fuerte); border-radius: 999px; color: var(--suave); font-size: 0.8rem; white-space: nowrap; }
+.motivos, .sitios { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; }
+.sitios > li { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; padding: 0.3rem 0; }
+.sitios > li > span { min-width: 0; }
+
+/* Las cajas del libro para la web. */
 .por-tienda { margin: 1rem 0; border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
 .por-tienda h2 { margin-top: 0; }
-.tienda-apple { margin: 0.8rem 0; }
-.tienda-kindle { border: 0; border-top: 1px solid var(--borde); padding: 0.8rem 0 0; margin: 0.8rem 0 0; }
-.tienda-kindle legend { padding: 0; font-weight: 600; }
 .mandos-kindle { margin: 0.7rem 0 0 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; max-width: 28rem; }
 .mandos-kindle input[type='range'] { width: 100%; }
 .mandos-kindle .ayuda { margin: 0; }
-.por-tienda .estimado { margin: 0.4rem 0 0; }
+.mandos-kindle .estimado { margin: 0.4rem 0 0; }
+.mandos-kindle .alerta { margin: 0.2rem 0; }
 .por-tienda .alerta { margin: 0.2rem 0; }
 
 /* ---------------------------------------------------------------------------

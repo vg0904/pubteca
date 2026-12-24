@@ -60,7 +60,8 @@ export const IR_DESDE_CUBIERTA: Partial<Record<AvisoCubierta['codigo'], Destino>
   sinopsisCortada: { dato: 'descripcion' },
 }
 
-/** Los que da el motor al preparar los EPUB. */
+/** Los que da el motor al preparar los EPUB y no son de un capitulo. */
 export const IR_DESDE_EPUB: Partial<Record<ClaveGrupo, Destino>> = {
   sinPortada: { seccion: 'portada' },
+  sinLogoBlanco: { seccion: 'portada' },
 }

@@ -15,7 +15,8 @@ Nada de aqui puede importarse desde `src/core/`. La flecha va siempre
   `revision.ts`, `imagen-ajuste.ts` (el encuadre y el tamano de una imagen),
   `entrega.ts` (que imagenes recibe cada tienda), `formato.ts` (la mecanica de
   los numeros, sin el idioma), `navegacion.ts` (los grupos del menu y a que
-  pantalla manda cada aviso), mas lo de H4 (`modelo`, `serializar`,
+  pantalla manda cada aviso), `descarga.ts`, `preparador.ts` y
+  `revision-descarga.ts` (la pantalla de descarga), mas lo de H4 (`modelo`, `serializar`,
   `exportar`, `html`). Si una decision de la interfaz se puede tomar aqui, se
   toma aqui.
 - **Navegador**: `editor-dom.ts` (contenteditable <-> tramos), `pegar.ts`,
@@ -90,7 +91,28 @@ aviso cuyas acciones ya no cambian nada (`trasAviso`) deja de verse.
 - **De entrega, para todas a la vez** (`entrega.ts` + la pantalla de descarga):
   si a Kindle se le manda una version mas ligera. Es la misma decision para las
   treinta ilustraciones del libro, asi que pedirla una por una serian treinta
-  veces el mismo gesto. Ahi el peso se estima midiendo una muestra.
+  veces el mismo gesto. Ahi el peso se estima midiendo una muestra. Una imagen
+  puede llevar ademas su propio ajuste (`kindlePorImagen`), que manda sobre el de
+  todas y vale aunque ese este apagado.
+
+## Descargar EPUB
+
+Los archivos se preparan solos al entrar, y el boton solo los baja. Tiene que ser
+asi: Safari descarta una descarga que llega tarde tras el clic.
+
+- `preparador.ts` guarda lo preparado con su HUELLA (las partes del libro de las
+  que sale), hace un trabajo cada vez y suelta la memoria en cuanto el libro
+  cambia. Hay dos, uno para los EPUB y otro para la portada en JPG, y viven en
+  `ui/Libro.tsx`: por eso siguen listos al ir a otra pantalla y volver.
+- `descarga.ts` decide la huella de cada archivo. Una parte nueva del `Proyecto`
+  que cambie el EPUB tiene que estar ahi, o se bajaria uno viejo: lo pregunta el
+  tipo de la tabla de `tests/descarga.test.ts`. Tambien decide si se preparan
+  solos: con mas de 100 MB de imagenes espera a que el autor lo pida, porque los
+  dos EPUB se quedan en memoria mientras sigue escribiendo.
+- `revision-descarga.ts` junta lo que ve la app con lo que dice el motor en una
+  sola lista, sin repetir: lo que hay que arreglar y lo que conviene mirar.
+- A KDP se suben dos archivos: el EPUB y la portada en JPG, que es la misma de
+  «Cubierta» (`portadaDelEbook`) y no va dentro del EPUB.
 
 ## Añadir audio o video
 

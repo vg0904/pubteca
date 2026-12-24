@@ -58,6 +58,9 @@ export const ui = {
 
   vistaPrevia: {
     titulo: 'Vista previa',
+    resumen: 'Los EPUB de verdad, página a página.',
+    abrir: 'Abrir',
+    cerrar: 'Cerrar',
     ayuda:
       'Es el EPUB de verdad, el mismo que se descarga, página a página. Cada lector lo pinta a su manera: el tamaño de la letra y los márgenes los elige quien lee.',
     tienda: 'Tienda',
@@ -469,7 +472,7 @@ export const ui = {
     contraportada: 'Contraportada',
     contraportadaAyuda: 'Va al final del libro, como última página.',
     incluirContraportada: 'Incluir la contraportada en el libro',
-    kindlePideJpg: 'KDP no acepta PNG: descárgala en JPG al final de «Cubierta».',
+    kindlePideJpg: 'KDP no acepta PNG: en «Descargar EPUB» la tienes en JPG.',
     logo: 'La portadilla',
     logoAyuda:
       'La portadilla es la página del título, antes del primer capítulo. Kindle no usa imagen aquí: allí el título va en texto, que se adapta solo.',
@@ -561,83 +564,115 @@ export const ui = {
   descargar: {
     titulo: 'Descargar los EPUB',
     cambiarDatos: 'Cambiar los datos del libro',
-    revision: 'Antes de generar',
-    todoBien: 'Al texto y a los datos del libro no les falta nada.',
-    generar: 'Preparar los dos EPUB',
-    regenerar: 'Volver a prepararlos',
-    generando: 'Preparando los EPUB…',
-    bloqueado: 'Arregla lo marcado como «Impide generar» y vuelve a intentarlo.',
+    /** Los nombres de los dos libros en la vista previa. */
     kindle: 'EPUB para Kindle (KDP)',
     apple: 'EPUB para Apple Books',
-    tarifa: (dolares: string) => `tarifa de entrega ≈ ${dolares} por venta`,
-    tarifaAyuda: 'Amazon cobra la entrega por MB con la regalía del 70 % (EE. UU.).',
-    listos: 'Listos. Descarga cada uno para su tienda:',
-    desactualizado: 'Cambiaste el libro después de prepararlos. Vuelve a prepararlos para descargar lo último.',
-    sinFuentes:
-      'No pude cargar la letra del libro (¿sin conexión?). El EPUB de Apple Books usará la Baskerville del sistema.',
-    portadaConTexto: 'El EPUB de Apple Books lleva la portada con su texto, como en «Cubierta».',
-    portadaConTextoFallo: 'No pude componer la portada con su texto (¿sin conexión para las letras?): el EPUB de Apple Books lleva el dibujo limpio.',
-    resultado: 'Lo que dice la revisión',
-    resultadoResumen: (mensajes: number, grupos: number) =>
-      mensajes === grupos ? '' : `${mensajes} avisos, agrupados en ${grupos}.`,
-    verDetalle: 'Ver los mensajes originales',
     afectadas: (n: number) => (n === 1 ? '1 afectada' : `${n} afectadas`),
     reporte: 'Descargar el reporte (.txt)',
 
-    // Lo que les queda a las imagenes, antes de preparar los EPUB. RECUERDA,
-    // NO BLOQUEA: el libro se descarga igual. Ver ui/Descargar.tsx.
-    antes: {
-      titulo: 'Antes de descargar',
-      ayuda:
-        'Esto es lo que les queda a tus imágenes. Los avisos están también en la tarjeta de cada una; aquí los ves todos juntos, antes de subir el libro.',
-      cuales: (n: number, lista: string) => (n === 1 ? lista : `${n}: ${lista}`),
-      conComprimir: 'Se arregla con «Comprimirlas en JPEG para Kindle», aquí arriba.',
-      arreglar: (n: number) => (n === 1 ? 'Arreglarlo (1 imagen)' : `Arreglarlas todas (${n})`),
-      soloComprimir: 'Comprimirlas en JPEG para Kindle',
-      comprimirPuesto: 'Listo: las imágenes de Kindle se comprimirán al preparar los EPUB.',
-      arreglando: 'Arreglando…',
-      hecho: (n: number) => (n === 1 ? 'Arreglada 1 imagen.' : `Arregladas ${n} imágenes.`),
-      nadaQueHacer: 'No había nada que arreglar sin recortar el dibujo.',
-      noBloquea:
-        'Puedes descargar igual: nada de esto impide publicar. Las imágenes que pesan mucho encarecen la entrega en Amazon, y las que se quedan pequeñas se ven borrosas en pantallas grandes. Lo que se arregla recortando no se toca aquí: eso se decide en cada dibujo.',
+    // Como van los archivos: se preparan solos, y aqui se dice si ya estan.
+    estado: {
+      preparando: 'Preparando los archivos…',
+      preparandoDetalle: 'No hace falta que esperes aquí: puedes seguir con el libro.',
+      /** Le sigue una de las tres de abajo, con su puntuacion. */
+      listos: 'Listos para descargar',
+      limpio: '. La revisión no encontró nada.',
+      porMirar: (mirar: number) => (mirar === 1 ? '. Hay 1 cosa que conviene mirar.' : `. Hay ${mirar} cosas que conviene mirar.`),
+      porArreglar: (arreglar: number, mirar: number) =>
+        `, pero hay ${arreglar === 1 ? '1 cosa' : `${arreglar} cosas`} por arreglar${mirar > 0 ? ` y ${mirar} que conviene mirar` : ''}.`,
+      verRevision: 'Ver la revisión',
+      grande: (peso: string) => `Este libro lleva ${peso} de imágenes.`,
+      grandeDetalle: 'Prepararlo ocupa mucha memoria, así que no empieza hasta que tú lo digas.',
+      preparar: 'Preparar los archivos',
+      impedido: 'Todavía no se puede descargar.',
+      impedidoDetalle: 'Arregla lo que dice «Impide descargar».',
+      fallo: 'No se pudieron preparar los archivos.',
+      reintentar: 'Volver a intentarlo',
+    },
+
+    // Que se sube a cada tienda. KDP pide la portada aparte, y quien no lo sabe
+    // llega alli sin ella.
+    tiendas: {
+      kindle: 'Para Kindle',
+      kindleDetalle: 'Dos archivos: KDP los pide por separado.',
+      apple: 'Para Apple Books',
+      appleDetalle: 'Un solo archivo.',
+      libro: 'El libro (EPUB)',
+      portada: 'La portada (JPG)',
+      descargar: 'Descargar',
+      /** El nombre completo de cada boton: tres «Descargar» seguidos suenan igual. */
+      descargarKindle: 'Descargar el EPUB para Kindle',
+      descargarPortada: 'Descargar la portada para Kindle',
+      descargarApple: 'Descargar el EPUB para Apple Books',
+      preparando: 'Preparando…',
+      sinPreparar: 'Sin preparar',
+      aproximado: (tamano: string) => `Unos ${tamano}`,
+      entrega: (dolares: string) => `entrega ≈ ${dolares}`,
+      entregaAyuda: 'La entrega la descuenta Amazon en cada venta, por MB, con la regalía del 70 % (EE. UU.).',
+      medidas: (ancho: number, alto: number) => `${ancho} × ${alto}`,
+      aparte: 'La portada no va dentro del EPUB de Kindle.',
+      cambiarPortada: 'Cambiarla en «Cubierta»',
+      sinDibujo: 'Todavía no tiene dibujo',
+      portadaFallo: 'No se pudo componer. ¿Sin conexión?',
+      conPortada: 'con su portada',
+      conPortadaYTexto: 'con la portada de «Cubierta»',
+      sinPortada: 'sin portada',
+      medios: (videos: number, audios: number) =>
+        [videos === 1 ? '1 video' : videos > 1 ? `${videos} videos` : '', audios === 1 ? '1 audio' : audios > 1 ? `${audios} audios` : ''].filter(Boolean).join(' y '),
+      sinMedios: 'El audio y el video no van en Kindle: solo en el EPUB de Apple Books.',
+    },
+
+    // Una sola revision, con dos montones. Ver revision-descarga.ts.
+    revision: {
+      titulo: 'Revisión',
+      arreglar: 'Hay que arreglarlo',
+      mirar: 'Conviene mirarlo',
+      nadaImpide: 'Nada de esto te impide descargar.',
+      soloEn: (tienda: string) => `Solo ${tienda}`,
+      ver: (n: number) => `Ver dónde (${n})`,
+      ocultar: 'Ocultar',
+      varios: {
+        capituloSinTitulo: (n: number) => `${n} capítulos no tienen título ni etiqueta: el libro tomaría su primer párrafo como título.`,
+        paginaSinTitulo: (n: number) => `${n} páginas extra no tienen título: el libro tomaría su primer párrafo como título.`,
+      },
+      lote: {
+        titulo: (n: number) => (n === 1 ? 'Pubteca puede arreglar 1 imagen sin recortarla' : `Pubteca puede arreglar ${n} imágenes sin recortarlas`),
+        tambienKindle: 'Además, a Kindle irán en JPEG.',
+        arreglarUna: 'Arreglarla',
+        arreglarVarias: 'Arreglarlas',
+        comprimir: 'Comprimir para Kindle',
+        arreglando: 'Arreglando…',
+        hecho: (n: number) => (n === 1 ? 'Arreglada 1 imagen.' : `Arregladas ${n} imágenes.`),
+        comprimidas: 'A Kindle irán en JPEG.',
+        nada: 'Este navegador no pudo arreglar ninguna imagen.',
+      },
+      identidad: 'Ya lo descargaste con otro título u otro autor',
+      sinFuentes: 'No se pudo cargar la letra del libro (¿sin conexión?): el EPUB de Apple Books usará la Baskerville del sistema.',
+      portadaSinTexto: 'No se pudo poner el texto en la portada (¿sin conexión para las letras?): el EPUB de Apple Books lleva el dibujo limpio.',
     },
 
     // Decision de ENTREGA, no de autor: va aqui y vale para todas las imagenes
     // del libro, para no configurarlas una por una.
-    // Audio y video: cuanto suman, y si el EPUB de Apple Books pasa de lo que
-    // Apple recomienda o acepta.
-    medios: {
-      titulo: 'Audio y video',
-      detalle: (videos: number, audios: number, tamano: string) =>
-        `${[videos === 1 ? '1 video' : videos > 1 ? `${videos} videos` : '', audios === 1 ? '1 audio' : audios > 1 ? `${audios} audios` : ''].filter(Boolean).join(' y ')} · ${tamano}`,
-      soloApple: 'Solo van en el EPUB de Apple Books: Kindle no admite audio ni video.',
-      estimado: (tamano: string) => `El EPUB de Apple Books pesará unos ${tamano}.`,
-      limites: 'Apple recomienda no pasar de 500 MB y no acepta más de 2 GB.',
-    },
     imagenes: {
-      titulo: 'Las imágenes en cada tienda',
-      ayuda:
-        'Apple Books no cobra por el tamaño del archivo (admite hasta 2 GB), así que allí van tus imágenes tal como las subiste. Amazon cobra la entrega por MB, así que a Kindle puedes mandar una versión más ligera. Tus originales no se tocan.',
-      apple: 'Apple Books: tus imágenes, sin tocar',
-      appleDetalle: (n: number, peso: string) =>
-        n === 1 ? `1 imagen · ${peso}` : `${n} imágenes · ${peso}`,
-      kindle: 'Kindle (KDP)',
-      kindleDetalle: (n: number, peso: string) =>
-        n === 1 ? `1 imagen · ${peso}` : `${n} imágenes · ${peso}`,
+      sinComprimir: 'Imágenes para Kindle: sin comprimir',
+      comprimidas: (calidad: number) => `Imágenes para Kindle: en JPEG, calidad ${calidad}`,
+      propias: (n: number) => (n === 1 ? 'Imágenes para Kindle: 1 con su propio ajuste' : `Imágenes para Kindle: ${n} con su propio ajuste`),
+      porMb: 'Amazon cobra la entrega por MB.',
+      bajarian: (antes: string, ahora: string) => `En JPEG pesarían unos ${ahora} en vez de ${antes}.`,
+      ahorro: (antes: string, ahora: string) => `${antes} → ${ahora}`,
+      cambiar: 'Cambiar',
+      cerrar: 'Cerrar',
+      ayuda: 'Solo cambia lo que recibe Kindle: a Apple Books van tal como las subiste, y tus originales no se tocan.',
       comprimir: 'Comprimirlas en JPEG para Kindle',
       calidad: 'Calidad',
       calidadAyuda: 'Entre 70 y 85 casi no se nota al leer y el archivo baja mucho.',
       grises: 'Pasarlas a blanco y negro',
       grisesAyuda:
         'Casi todos los Kindle son de tinta electrónica en gris: así pesan bastante menos y en esos lectores se ven igual.',
-      estimado: (peso: string) => `Las imágenes quedarán en ≈ ${peso}`,
-      ahorro: (antes: string, ahora: string) => `${antes} → ${ahora}`,
-      comprimidas: (antes: string, ahora: string) =>
-        `Las imágenes de Kindle se comprimieron: ${antes} → ${ahora}. Las de Apple Books van sin tocar.`,
       sinAhorro:
         'Con estas imágenes, comprimir no ahorra nada: el PNG ya las guarda mejor que el JPEG. Las que no mejoren se mandan tal cual.',
       calculando: 'Calculando…',
-      noSePudo: 'No pude calcular el tamaño aquí. Prepara los EPUB y verás el de verdad.',
+      noSePudo: 'No pude calcular el tamaño aquí. Lo verás junto al EPUB cuando esté listo.',
       transparencia:
         'JPEG no guarda transparencias: lo transparente saldrá blanco. Kindle hace eso de todas formas.',
       soloKindle: 'La portada y el logo no entran al EPUB de Kindle, así que no se comprimen.',
@@ -654,7 +689,7 @@ export const ui = {
   },
 
   niveles: {
-    bloquea: { icono: '⛔', palabra: 'Impide generar' },
+    bloquea: { icono: '⛔', palabra: 'Impide descargar' },
     error: { icono: '✗', palabra: 'Error' },
     aviso: { icono: '!', palabra: 'Aviso' },
     nota: { icono: 'i', palabra: 'Nota' },
@@ -674,9 +709,18 @@ export const ui = {
   } satisfies Record<ClaveProblema, string>,
 
   // Cada grupo de avisos dice la CONSECUENCIA para el lector, no el tecnicismo.
+  // `uno`, cuando le pasa a una sola cosa y en plural sonaria raro.
   grupos: {
-    noEsImagen: { titulo: 'Imágenes que no se pueden abrir', consejo: 'No entran al libro. Expórtalas como PNG o JPG.' },
-    faltaImagen: { titulo: 'Ilustraciones sin imagen', consejo: 'No entran al libro. Elige la imagen en su tarjeta.' },
+    noEsImagen: {
+      titulo: 'Imágenes que no se pueden abrir',
+      consejo: 'No entran al libro. Expórtalas como PNG o JPG.',
+      uno: { titulo: 'Una imagen que no se puede abrir', consejo: 'No entra al libro. Expórtala como PNG o JPG.' },
+    },
+    faltaImagen: {
+      titulo: 'Ilustraciones sin imagen',
+      consejo: 'No entran al libro. Elige la imagen en su tarjeta.',
+      uno: { titulo: 'Una ilustración no tiene imagen: no entrará al libro' },
+    },
     recursoAusente: {
       titulo: 'Una imagen usada dos veces con papeles distintos',
       consejo: 'Usa una imagen distinta para el logo y para las ilustraciones.',
@@ -684,42 +728,75 @@ export const ui = {
     transparencia: {
       titulo: 'Con zonas transparentes: Kindle las pinta de blanco',
       consejo: 'Aplánalas sobre su fondo al exportarlas.',
+      uno: { titulo: 'Con zonas transparentes: Kindle las pinta de blanco', consejo: 'Aplánala sobre su fondo al exportarla.' },
     },
-    cmyk: { titulo: 'En CMYK: en pantalla los colores salen apagados o raros', consejo: 'Conviértelas a sRGB.' },
+    cmyk: {
+      titulo: 'En CMYK: en pantalla los colores salen apagados o raros',
+      consejo: 'Conviértelas a sRGB.',
+      uno: { titulo: 'En CMYK: en pantalla los colores salen apagados o raros', consejo: 'Conviértela a sRGB.' },
+    },
     p3: {
       titulo: 'En Display P3: los colores cambian de un lector a otro',
       consejo: 'Expórtalas en sRGB (Procreate y el iPad usan P3 por defecto).',
+      uno: { titulo: 'En Display P3: los colores cambian de un lector a otro', consejo: 'Expórtala en sRGB (Procreate y el iPad usan P3 por defecto).' },
     },
-    pixeles: { titulo: 'Demasiado grandes para Apple Books (más de 5,6 millones de píxeles)', consejo: 'Redúcelas.' },
+    pixeles: {
+      titulo: 'Demasiado grandes para Apple Books (más de 5,6 millones de píxeles)',
+      consejo: 'Redúcelas.',
+      uno: { titulo: 'Demasiado grande para Apple Books (más de 5,6 millones de píxeles)', consejo: 'Redúcela.' },
+    },
     portadaLadoCorto: { titulo: 'Portada pequeña para Apple Books', consejo: 'Apple pide al menos 1400 px en el lado corto.' },
     portadaBaja: { titulo: 'Portada algo baja para pantallas de alta resolución', consejo: 'KDP recomienda 2500 px de alto o más.' },
-    resolucion: { titulo: 'Se verán borrosas en pantallas grandes', consejo: 'Lo ideal es 1600 × 2400 px (horizontal, 2400 × 1600).' },
-    horizontal: { titulo: 'Horizontales: en pantallas verticales se verán reducidas', consejo: '' },
+    resolucion: {
+      titulo: 'Se verán borrosas en pantallas grandes',
+      consejo: 'Lo ideal es 1600 × 2400 px (horizontal, 2400 × 1600).',
+      uno: { titulo: 'Se verá borrosa en pantallas grandes', consejo: 'Lo ideal es 1600 × 2400 px (horizontal, 2400 × 1600).' },
+    },
+    horizontal: {
+      titulo: 'Horizontales: en pantallas verticales se verán reducidas',
+      consejo: '',
+      uno: { titulo: 'Horizontal: en pantallas verticales se verá reducida' },
+    },
     proporcion: { titulo: 'Con franjas vacías en algunas pantallas', consejo: 'La proporción ideal es 2:3 (por ejemplo 1600 × 2400).' },
     peso: {
       titulo: 'Pesadas: encarecen la tarifa de entrega de Kindle',
       consejo: 'Comprímelas: Amazon cobra la entrega por MB.',
+      uno: { titulo: 'Pesada: encarece la tarifa de entrega de Kindle', consejo: 'Comprímela: Amazon cobra la entrega por MB.' },
     },
     logoOpaco: { titulo: 'Logo sin fondo transparente: en modo oscuro se verá un recuadro', consejo: 'Súbelo como PNG transparente.' },
     sinLogoBlanco: { titulo: 'Sin logo blanco: en modo oscuro el logo casi no se verá', consejo: 'Sube el logo en negro sobre transparente y se genera solo.' },
     sinPortada: { titulo: 'Sin portada: el EPUB de Apple Books sale sin portada interna', consejo: 'Súbela en «Portada y láminas».' },
-    capituloVacio: { titulo: 'Capítulos vacíos que no salen en el libro', consejo: '' },
+    capituloVacio: {
+      titulo: 'Capítulos vacíos que no salen en el libro',
+      consejo: '',
+      uno: { titulo: 'Un capítulo está vacío: no saldrá en el libro' },
+    },
     sinDescripcion: {
       titulo: 'Ilustraciones sin descripción: los lectores de pantalla dirán solo «Ilustración»',
       consejo: 'Escribe qué se ve en cada una, o márcalas como decorativas.',
+      uno: { titulo: 'Una ilustración sin descripción: los lectores de pantalla dirán solo «Ilustración»', consejo: 'Escribe qué se ve en ella, o márcala como decorativa.' },
     },
     soloApple: {
       titulo: 'El audio y el video solo van en el EPUB de Apple Books',
       consejo: 'KDP no acepta libros con audio ni video: el EPUB de Kindle sale sin ellos, y el texto queda igual.',
     },
-    faltaMedio: { titulo: 'Audio o video que no está en este navegador', consejo: 'No entra al libro. Quítalo y vuelve a añadirlo.' },
-    sinPoster: { titulo: 'Videos sin póster: Apple Books no los acepta', consejo: 'Elige el póster en la tarjeta de cada video.' },
+    faltaMedio: {
+      titulo: 'Audio o video que no está en este navegador',
+      consejo: 'No entra al libro. Quítalo y vuelve a añadirlo.',
+      uno: { titulo: 'Un audio o un video no está en este navegador: no entrará al libro', consejo: 'Quítalo y vuelve a añadirlo.' },
+    },
+    sinPoster: {
+      titulo: 'Videos sin póster: Apple Books no los acepta',
+      consejo: 'Elige el póster en la tarjeta de cada video.',
+      uno: { titulo: 'Un video no tiene póster: Apple Books no lo acepta', consejo: 'Elígelo en su tarjeta.' },
+    },
     medioSinDescripcion: {
       titulo: 'Audio y video sin descripción: un lector de pantalla no sabrá qué es',
       consejo: 'Escribe qué se ve y se oye en cada uno, o márcalos como ambiente.',
+      uno: { titulo: 'Un audio o un video sin descripción: un lector de pantalla no sabrá qué es', consejo: 'Escribe qué se ve y se oye, o márcalo como ambiente.' },
     },
     otro: { titulo: '', consejo: '' },
-  } satisfies Record<ClaveGrupo, { titulo: string; consejo: string }>,
+  } satisfies Record<ClaveGrupo, { titulo: string; consejo: string; uno?: { titulo: string; consejo?: string } }>,
 
   importar: {
     titulo: 'Importar',

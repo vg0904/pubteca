@@ -401,6 +401,15 @@ export function sinCambios(a: Ajuste, imagen: { ancho: number; alto: number; tip
   )
 }
 
+/**
+ * Si el arreglo en lote le cambia algo a esta imagen. Una en Display P3 o en CMYK
+ * se vuelve a codificar aunque ya mida lo recomendado: es lo que la deja en sRGB.
+ * Mirando solo las medidas, el boton prometia arreglarla y se la saltaba.
+ */
+export function cambiaEnLote(imagen: { ancho: number; alto: number; tipo: Formato; alfa?: boolean; p3?: boolean; cmyk?: boolean }): boolean {
+  return imagen.p3 === true || imagen.cmyk === true || !sinCambios(ajusteEnLote(imagen), imagen)
+}
+
 /** Lo que hay que decirle al autor antes de aplicar, o null si no hay nada. */
 export type ReparoAjuste = 'subira' | 'tope'
 

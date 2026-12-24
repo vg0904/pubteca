@@ -27,4 +27,5 @@ export const IconoCerrar = () => <Icono d="M5 5l10 10M15 5L5 15" lado={20} />
 export const IconoLapiz = () => <Icono d="M4 16l1-4 8.5-8.5 3 3L8 15z" lado={14} />
 export const IconoDeshacer = () => <Icono d="M7 4L3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 010 9H8" />
 export const IconoRehacer = () => <Icono d="M13 4l3.5 3.5L13 11M16 7.5H8.5a4.5 4.5 0 000 9H12" />
+export const IconoListo = () => <Icono d="M4 10.5l4 4 8-9" grosor={2} lado={20} />
 export const IconoMas = () => <Icono d="M4 10h.01M10 10h.01M16 10h.01" grosor={2.6} />

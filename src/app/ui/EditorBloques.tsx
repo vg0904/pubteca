@@ -386,8 +386,8 @@ export function AvisosDeImagen({ imagen, rol, notaKindle }: { imagen: Imagen; ro
   const reparto = porTienda(grupos)
   return (
     <div className="avisos-tiendas">
-      {/* Sin clase por tienda: `tienda-apple` y `tienda-kindle` ya son de la
-          pantalla de descarga, y una clase repetida ya rompio la vista previa. */}
+      {/* Sin clase por tienda: `.tienda` es de la pantalla de descarga, y una
+          clase repetida ya rompio la vista previa. */}
       {TIENDAS.map((t: Tienda) => (
         <section key={t} className="avisos-tienda">
           <h4>{ui.tiendas[t]}</h4>

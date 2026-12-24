@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { capituloActual, extraActual, puedeDeshacer, puedeRehacer, type Estado } from '../estado'
+import { huellaDeEpubs, huellaDePortada } from '../descarga'
+import type { Generado, PortadaParaKindle } from '../generar'
 import { crearId } from '../ids'
 import type { Proyecto } from '../modelo'
+import { Preparador } from '../preparador'
 import { nombreDeCapitulo } from '../revision'
 import { Barra, type EstadoGuardado } from './Barra'
 import { useDespacho, useTextos } from './contexto'
@@ -45,6 +48,23 @@ export function PantallaLibro({
   const extra = extraActual(estado)
   const separador = p.datos.separadorDeEscena || '* * *'
   const contenido = useFocoAlEntrar<HTMLElement>()
+
+  // Los archivos de «Descargar EPUB». Viven aqui y no en su pantalla para que
+  // sigan listos al ir a otra y volver. En cuanto el libro cambia se sueltan,
+  // este donde este el autor: pueden ser cientos de MB. Al salir del libro, igual.
+  const [epubs] = useState(() => new Preparador<Generado>())
+  const [portada] = useState(() => new Preparador<PortadaParaKindle>((x) => URL.revokeObjectURL(x.url)))
+  useEffect(() => {
+    epubs.conservar(huellaDeEpubs(p))
+    portada.conservar(huellaDePortada(p))
+  }, [p, epubs, portada])
+  useEffect(
+    () => () => {
+      epubs.soltar()
+      portada.soltar()
+    },
+    [epubs, portada],
+  )
 
   // Al cambiar de capitulo o de seccion se empieza por arriba, como al pasar
   // de pagina; si no, se hereda el desplazamiento del anterior. Salvo que se
@@ -120,7 +140,7 @@ export function PantallaLibro({
             <PantallaExtras proyecto={p} extra={extra} foco={estado.foco} separador={separador} bloqueActivo={estado.bloqueActivo} />
           )}
           {estado.seccion === 'datos' && <PantallaDatos estado={estado} />}
-          {estado.seccion === 'descargar' && <PantallaDescargar estado={estado} />}
+          {estado.seccion === 'descargar' && <PantallaDescargar estado={estado} epubs={epubs} portada={portada} />}
           {estado.seccion === 'web' && (
             <Suspense fallback={<p className="ayuda">{ui.web.cargando}</p>}>
               <PantallaWeb estado={estado} />
