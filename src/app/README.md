@@ -9,7 +9,8 @@ Nada de aqui puede importarse desde `src/core/`. La flecha va siempre
 
 - **Logica pura, sin React y sin navegador** (se prueba en node): `estado.ts`
   (el reductor de toda la interfaz, con deshacer y el foco), `tramos.ts`,
-  `versos.ts`, `importacion.ts` (la pantalla de importar), `avisos.ts`,
+  `versos.ts`, `importacion.ts` y `importar/lista.ts` (la pantalla de importar:
+  su estado y lo que enseña de cada capitulo), `avisos.ts`,
   `revision.ts`, `imagen-ajuste.ts` (el encuadre y el tamano de una imagen),
   `entrega.ts` (que imagenes recibe cada tienda), `formato.ts` (la mecanica de
   los numeros, sin el idioma), mas lo de H4 (`modelo`, `serializar`,

@@ -68,7 +68,20 @@ export interface Importacion {
   readonly huerfanos: DestinoHuerfanos
   /** Que capitulo se esta mirando en la vista previa. */
   readonly viendo: number
+  /**
+   * Las secciones con el texto desplegado: el `indice` de su corte, o `ANTES`.
+   * Lo normal es ninguna, que el autor viene a confirmar una lista de capitulos
+   * y no a recorrer la novela.
+   */
+  readonly abiertos: readonly number[]
+  /** Las secciones con sus dudas desplegadas, cuando van juntas (ver importar/lista.ts). */
+  readonly dudasAbiertas: readonly number[]
+  /** Si se ven las lineas del indice escrito a mano. */
+  readonly indiceAbierto: boolean
 }
+
+/** La seccion con lo que hay antes del primer capitulo: la unica sin corte. */
+export const ANTES = -1
 
 export type AccionImportacion =
   | { readonly tipo: 'marcar'; readonly indice: number; readonly marcado: boolean }
@@ -76,7 +89,9 @@ export type AccionImportacion =
   | { readonly tipo: 'lineaSiguiente'; readonly indice: number; readonly usar: boolean }
   | { readonly tipo: 'quitarVacios' }
   | { readonly tipo: 'huerfanos'; readonly destino: DestinoHuerfanos }
-  | { readonly tipo: 'ver'; readonly capitulo: number }
+  | { readonly tipo: 'abrir'; readonly seccion: number; readonly abierta: boolean }
+  | { readonly tipo: 'abrirDudas'; readonly seccion: number; readonly abierta: boolean }
+  | { readonly tipo: 'abrirIndice'; readonly abierto: boolean }
 
 const textoDe = (b: Bloque | undefined): string =>
   b && (b.tipo === 'parrafo' || b.tipo === 'subtitulo') ? textoDeTramos(b.tramos) : ''
@@ -208,9 +223,53 @@ export function corteEn(imp: Importacion, indice: number): Corte | undefined {
   return imp.cortes.find((c) => c.indice === indice)
 }
 
-/** Si el bloque es la SEGUNDA linea de la cabecera de un corte marcado. */
-export function esLineaDeTitulo(imp: Importacion, indice: number): boolean {
-  return imp.cortes.some((c) => c.marcado && c.indice < indice && finDeCabecera(c) >= indice)
+const indicesMarcados = (cortes: readonly Corte[]): number[] => cortes.filter((c) => c.marcado).map((c) => c.indice)
+
+/** En que seccion cae una linea: el corte marcado que la abre, o `ANTES`. */
+export const seccionDe = (imp: Importacion, indice: number): number =>
+  indicesMarcados(imp.cortes).findLast((i) => i <= indice) ?? ANTES
+
+/**
+ * Cambia los cortes sin que el autor pierda el sitio.
+ *
+ * Partir un texto abierto deja abiertos los dos trozos: si el nuevo naciera
+ * plegado, el autor veria desaparecer lo que estaba leyendo. Y unir dos deja el
+ * de arriba como estaba. La vista previa se queda en el capitulo que se acaba
+ * de tocar (`tocado`) o, si no es uno solo, en el que se estaba mirando.
+ */
+function conCortes(imp: Importacion, cambiados: readonly Corte[], tocado?: number): Importacion {
+  const cortes = sinSolapes(ordenar(cambiados), imp.bloques)
+  const antes = indicesMarcados(imp.cortes)
+  const ahora = indicesMarcados(cortes)
+  const heredar = (abiertas: readonly number[]): number[] =>
+    [ANTES, ...ahora].filter((i) => abiertas.includes(i === ANTES || antes.includes(i) ? i : seccionDe(imp, i)))
+  const abiertos = heredar(imp.abiertos)
+  // Sin ningun capitulo no hay lista que mirar: hay que ver el texto para cortar.
+  if (ahora.length === 0 && abiertos.length === 0) abiertos.push(ANTES)
+  const mirado = tocado ?? antes[imp.viendo] ?? 0
+  return {
+    ...imp,
+    cortes,
+    abiertos,
+    dudasAbiertas: heredar(imp.dudasAbiertas),
+    viendo: Math.max(0, ahora.findLastIndex((i) => i <= mirado)),
+  }
+}
+
+/**
+ * Como sale la pantalla la primera vez: todo plegado, salvo que haya un solo
+ * capitulo o ninguno. Entonces la lista no dice nada y casi seguro faltan
+ * cortes, asi que el texto sale a la vista.
+ */
+function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo'>): Importacion {
+  const marcados = indicesMarcados(imp.cortes)
+  return {
+    ...imp,
+    viendo: 0,
+    abiertos: marcados.length <= 1 ? [ANTES, ...marcados] : [],
+    dudasAbiertas: [],
+    indiceAbierto: false,
+  }
 }
 
 export function reducirImportacion(imp: Importacion, a: AccionImportacion): Importacion {
@@ -223,7 +282,7 @@ export function reducirImportacion(imp: Importacion, a: AccionImportacion): Impo
         !a.marcado && corte.motivo === 'manual'
           ? imp.cortes.filter((c) => c !== corte)
           : imp.cortes.map((c) => (c === corte ? { ...c, marcado: a.marcado } : c))
-      return { ...imp, cortes: sinSolapes(cortes, imp.bloques) }
+      return conCortes(imp, cortes, a.indice)
     }
 
     case 'cortarAqui': {
@@ -237,7 +296,7 @@ export function reducirImportacion(imp: Importacion, a: AccionImportacion): Impo
           ? cabeceraDe(imp.bloques, a.indice, false)
           : sugerida
       const nuevo: Corte = { indice: a.indice, ...cabecera, motivo: 'manual', marcado: true }
-      return { ...imp, cortes: sinSolapes(ordenar([...imp.cortes, nuevo]), imp.bloques) }
+      return conCortes(imp, [...imp.cortes, nuevo], a.indice)
     }
 
     case 'lineaSiguiente': {
@@ -257,19 +316,42 @@ export function reducirImportacion(imp: Importacion, a: AccionImportacion): Impo
     case 'quitarVacios': {
       const vacios = new Set(capitulosVacios(imp))
       if (vacios.size === 0) return imp
-      return {
-        ...imp,
-        cortes: imp.cortes
+      // Dos o mas seguidos son un indice, que es lo que se le pregunta al autor:
+      // se quedan como sus lineas, juntas y plegadas, y no como otras tantas
+      // dudas. Uno suelto es un hueco de la novela y sigue a la vista.
+      const marcados = indicesMarcados(imp.cortes)
+      const seguidos = new Set(
+        marcados.filter(
+          (n, i) => vacios.has(n) && [marcados[i - 1], marcados[i + 1]].some((v) => v !== undefined && vacios.has(v)),
+        ),
+      )
+      return conCortes(
+        imp,
+        imp.cortes
           .filter((c) => !(vacios.has(c.indice) && c.motivo === 'manual'))
-          .map((c) => (vacios.has(c.indice) ? { ...c, marcado: false } : c)),
-      }
+          .map((c) =>
+            vacios.has(c.indice) ? { ...c, marcado: false, esIndice: c.esIndice || seguidos.has(c.indice) } : c,
+          ),
+      )
     }
 
     case 'huerfanos':
       return { ...imp, huerfanos: a.destino }
 
-    case 'ver':
-      return { ...imp, viendo: Math.max(0, a.capitulo) }
+    case 'abrir': {
+      const otros = imp.abiertos.filter((i) => i !== a.seccion)
+      if (!a.abierta) return { ...imp, abiertos: otros }
+      const capitulo = indicesMarcados(imp.cortes).indexOf(a.seccion)
+      return { ...imp, abiertos: [...otros, a.seccion], viendo: capitulo === -1 ? imp.viendo : capitulo }
+    }
+
+    case 'abrirDudas': {
+      const otras = imp.dudasAbiertas.filter((i) => i !== a.seccion)
+      return { ...imp, dudasAbiertas: a.abierta ? [...otras, a.seccion] : otras }
+    }
+
+    case 'abrirIndice':
+      return { ...imp, indiceAbierto: a.abierto }
   }
 }
 
@@ -338,7 +420,7 @@ export function desdePropuesta(propuesta: Propuesta, nombre: string, tieneDedica
   const cortes: Corte[] = propuesta.cortes
     .filter((c) => esTexto(bloques[c.indice]))
     .map((c) => ({ ...c, marcado: vieneMarcado(c) }))
-  const imp: Importacion = {
+  const imp = desplegada({
     origen: 'docx',
     nombre,
     bloques,
@@ -353,8 +435,7 @@ export function desdePropuesta(propuesta: Propuesta, nombre: string, tieneDedica
     faltan: [],
     sobrantes: [],
     huerfanos: 'fuera',
-    viendo: 0,
-  }
+  })
   return { ...imp, huerfanos: destinoInicial(imp, tieneDedicatoria) }
 }
 
@@ -481,7 +562,7 @@ export function desdeDialecto(
     cortes.push(...dentro)
   }
 
-  return {
+  return desplegada({
     origen: 'texto',
     nombre: archivos.length === 1 ? (archivos[0] as { nombre: string }).nombre : `${archivos.length} archivos`,
     bloques,
@@ -491,8 +572,7 @@ export function desdeDialecto(
     faltan: [...faltan],
     sobrantes: imagenes.filter((i) => !pedidas.has(i.id)).map((i) => i.nombreOriginal),
     huerfanos: 'fuera',
-    viendo: 0,
-  }
+  })
 }
 
 /**
@@ -508,7 +588,7 @@ export function desdeParrafos(
   const bloques = escenasDeLinea(
     parrafos.filter((t) => textoDeTramos(t).trim() !== '').map((t) => p(nuevoId('b'), t)),
   )
-  const imp: Importacion = {
+  const imp = desplegada({
     origen: 'texto',
     nombre,
     bloques,
@@ -518,8 +598,7 @@ export function desdeParrafos(
     faltan: [],
     sobrantes: [],
     huerfanos: 'fuera',
-    viendo: 0,
-  }
+  })
   return { ...imp, huerfanos: destinoInicial(imp, tieneDedicatoria) }
 }
 
