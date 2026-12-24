@@ -10,9 +10,10 @@
  * sale de la ultima composicion, la que el autor esta viendo.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { RANGOS, interlineaDe, type ConfigImpreso, type ExtraImpreso, type Margenes } from '../../core/impreso/config'
+import { RANGOS, interlineaDe, papelDe, type ConfigImpreso, type ExtraImpreso, type Margenes } from '../../core/impreso/config'
 import { FAMILIAS } from '../../core/impreso/familias'
-import { CORTES, DESTINOS } from '../../core/impreso/formatos'
+import { LIMITE_TINTA } from '../../core/impreso/cubierta-config'
+import { CORTES, DESTINOS, rangoDePaginas, soloPapelBlanco } from '../../core/impreso/formatos'
 import type { Impreso, Pieza } from '../../core/impreso/plan'
 import type { AvisoImpreso, Fuentes, PaginaCompuesta } from '../../core/impreso/tipos'
 import { nombreSeguro } from '../../core/texto'
@@ -21,6 +22,7 @@ import { esperaDelInterior, huellaDeInterior } from '../descarga'
 import type { Estado } from '../estado'
 import { motivoIsbn } from '../isbn'
 import { agruparAvisos, type GrupoImpreso } from '../impreso/avisos'
+import { comoSeImprime } from '../impreso/color'
 import { bytesDeFamilia, fuentesDeFamilia } from '../impreso/fuentes'
 import { pixelesDelPdf, tamanosImpresos } from '../impreso/grises'
 import { ColaDeComposicion, idDePedido } from '../impreso/hilo'
@@ -35,6 +37,7 @@ import { ArchivoPreparado } from './Archivo'
 import { useDespacho, useMedios, useTextos } from './contexto'
 import { useAnio, usePreparado, usePrepararSolo } from './preparado'
 import { IrDesde } from './Problemas'
+import { usePrueba } from './prueba'
 
 type Ui = ReturnType<typeof useTextos>
 
@@ -203,6 +206,12 @@ function textoDeGrupo(g: GrupoImpreso, ui: Ui, nombreImagen: (clave: string) => 
       )
     case 'paginasFueraDeRango':
       return t.paginasFueraDeRango(primero.paginas, primero.min, primero.max)
+    case 'tintaNoDisponible': {
+      const clases = ui.impreso.formato.clases
+      return t.tintaNoDisponible(ui.impreso.destino[primero.destino], clases[primero.tinta], clases[primero.tinta === 'estandar' ? 'premium' : 'estandar'])
+    }
+    case 'colorSinImagenes':
+      return t.colorSinImagenes
     case 'medidaFuera':
       return t.medidaFuera(primero.caracteres)
     case 'mediosFuera':
@@ -408,31 +417,40 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
   // Por el id de la imagen, no por su clave: la clave va por posicion
   // (`cap01-02`), y al borrar o deshacer una ilustracion pasa a ser otra
   // imagen. Guardadas por clave, la vista previa seguia pintando la borrada.
-  const [bitmaps, setBitmaps] = useState<ReadonlyMap<string, ImageBitmap>>(new Map())
+  // A color, pasadas por la prueba de imprenta: lo que se ve es lo que da el
+  // papel. En blanco y negro van tal cual, y el gris lo pone el CSS.
+  const aColor = c.tinta !== 'negro'
+  const limite = LIMITE_TINTA[c.destino]
+  const prueba = usePrueba(aColor ? limite : null)
+  const modo = !aColor ? 'tal cual' : prueba.rejilla ? `papel ${limite}` : prueba.fallo ? 'tal cual' : null
+  const [vistas, setVistas] = useState<{ readonly modo: string | null; readonly mapa: ReadonlyMap<string, ImageBitmap> }>({ modo, mapa: new Map() })
+  const bitmaps = vistas.mapa
   useEffect(() => {
-    if (!compuesto || !repo || typeof createImageBitmap !== 'function') return undefined
+    if (!compuesto || !repo || modo === null || typeof createImageBitmap !== 'function') return undefined
     let vivo = true
     const usadas = [...tamanosImpresos(compuesto.impreso.paginas).keys()].flatMap((k) => compuesto.idDeClave.get(k) ?? [])
-    const faltan = [...new Set(usadas)].filter((id) => !bitmaps.has(id))
+    const hay: ReadonlyMap<string, ImageBitmap> = vistas.modo === modo ? vistas.mapa : new Map()
+    const faltan = [...new Set(usadas)].filter((id) => !hay.has(id))
     if (faltan.length === 0) return undefined
     void (async () => {
-      const nuevas = new Map(bitmaps)
+      const nuevas = new Map(hay)
       for (const id of faltan) {
         const blob = repo.blob(id)
         if (!blob) continue
         try {
-          nuevas.set(id, await createImageBitmap(blob))
+          const bmp = await createImageBitmap(blob)
+          nuevas.set(id, prueba.rejilla ? await comoSeImprime(bmp, prueba.rejilla) : bmp)
         } catch {
           // Sin decodificar se pinta un recuadro gris: la vista previa no se rompe por una imagen.
         }
       }
       // Solo si entro alguna: un mapa nuevo sin nada nuevo relanzaria este efecto sin fin.
-      if (vivo && nuevas.size > bitmaps.size) setBitmaps(nuevas)
+      if (vivo && nuevas.size > hay.size) setVistas({ modo, mapa: nuevas })
     })()
     return () => {
       vivo = false
     }
-  }, [compuesto, repo, bitmaps])
+  }, [compuesto, repo, vistas, modo, prueba.rejilla])
   const pintar = useMemo<ParaPintar | null>(() => {
     // La letra que se pinta tiene que ser la de la composicion que se ve.
     if (!fuentes || !compuesto || fuentes.id !== compuesto.pedido.fuente.id) return null
@@ -456,7 +474,7 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
   const prepararPdf = useCallback(() => {
     if (alDia && compuesto && repo) interior.pedir(huella, () => pdfDelInterior(compuesto, p, estado.imagenes, repo, Date.now()))
   }, [alDia, compuesto, estado.imagenes, huella, interior, p, repo])
-  const espera = useMemo(() => (impreso && compuesto ? esperaDelInterior(pixelesDelPdf(impreso.paginas, compuesto.pedido.imagenes)) : null), [impreso, compuesto])
+  const espera = useMemo(() => (impreso && compuesto ? esperaDelInterior(pixelesDelPdf(impreso.paginas, compuesto.pedido.imagenes), compuesto.pedido.config.tinta) : null), [impreso, compuesto])
   const porPedir = alDia && pdf.fase === 'nada'
   usePrepararSolo(porPedir ? espera : null, prepararPdf)
   const pesado = porPedir && espera === null
@@ -472,13 +490,15 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
     return `${nombreSeguro(p.datos.titulo) || 'libro'}-interior-${corte}.pdf`
   }
 
+  const rango = rangoDePaginas(c.destino, papelDe(c), c.tinta, c.corte)
+  const soloBlanco = soloPapelBlanco(c.destino, c.tinta)
   const grupos = useMemo(() => (impreso ? agruparAvisos(impreso.avisos) : []), [impreso])
   const sinCapitulos = preparado.contenido.capitulos.length === 0
   const margen = (lado: keyof Margenes, v: number): void => cambiar({ margenes: { ...c.margenes, [lado]: v } })
   const corteNombre = (ancho: number, alto: number): string => t.formato.corteNombre(`${f(ancho, 2)} × ${f(alto, 2)}`, `${f(ancho * 2.54, 2)} × ${f(alto * 2.54, 2)}`)
 
   return (
-    <div className="pantalla pantalla-impreso">
+    <div className={`pantalla pantalla-impreso${aColor ? ' a-color' : ''}`}>
       <header className="impreso-cabecera">
         <h1>{t.titulo}</h1>
         <p className="ayuda">{t.intro}</p>
@@ -492,7 +512,7 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
             valor={c.destino}
             opciones={DESTINOS.map((d) => [d, t.destino[d]] as const)}
             alCambiar={(destino) => cambiar({ destino })}
-            ayuda={t.destino.ayuda[c.destino]}
+            ayuda={`${t.destino.ayuda[c.destino]}${rango ? ` ${t.destino.rango(rango.min, rango.max)}` : ''}`}
           />
 
           <fieldset className="opciones-impreso">
@@ -519,20 +539,39 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
               <span className="rotulo">{t.formato.papel}</span>
               {(['crema', 'blanco'] as const).map((v) => (
                 <label key={v} className="casilla">
-                  <input type="radio" name="impreso-papel" checked={c.papel === v} onChange={() => cambiar({ papel: v })} />
+                  <input type="radio" name="impreso-papel" checked={papelDe(c) === v} disabled={soloBlanco && v === 'crema'} onChange={() => cambiar({ papel: v })} />
                   {t.formato[v]}
                 </label>
               ))}
             </div>
-            <p className="ayuda">{t.formato.papelAyuda}</p>
+            <p className="ayuda">{soloBlanco ? t.formato.soloBlanco : t.formato.papelAyuda}</p>
             <div className="fila-opciones">
               <span className="rotulo">{t.formato.tinta}</span>
               <label className="casilla">
-                <input type="radio" name="impreso-tinta" checked readOnly />
+                <input type="radio" name="impreso-tinta" checked={!aColor} onChange={() => cambiar({ tinta: 'negro' })} />
                 {t.formato.bn}
               </label>
+              <label className="casilla">
+                <input type="radio" name="impreso-tinta" checked={aColor} onChange={() => cambiar({ tinta: 'estandar' })} />
+                {t.formato.color}
+              </label>
             </div>
-            <p className="ayuda">{t.formato.color}</p>
+            <p className="ayuda">{t.formato.tintaAyuda[aColor ? 'color' : 'negro']}</p>
+            {/* Una imprenta tiene sus propias clases: la suya la dice ella. */}
+            {c.tinta !== 'negro' && c.destino !== 'imprenta' && (
+              <>
+                <div className="fila-opciones">
+                  <span className="rotulo">{t.formato.clase}</span>
+                  {(['estandar', 'premium'] as const).map((v) => (
+                    <label key={v} className="casilla">
+                      <input type="radio" name="impreso-clase" checked={c.tinta === v} onChange={() => cambiar({ tinta: v })} />
+                      {t.formato.clases[v]}
+                    </label>
+                  ))}
+                </div>
+                <p className="ayuda">{t.formato.clasesAyuda[c.tinta]}</p>
+              </>
+            )}
           </fieldset>
 
           <fieldset className="opciones-impreso">
@@ -670,11 +709,11 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
                 leyenda={t.paginas.laminas(p.laminas.length)}
                 valor={c.laminas}
                 opciones={[
-                  ['grises', t.paginas.grises],
+                  ['grises', aColor ? t.paginas.aColor : t.paginas.grises],
                   ['omitir', t.paginas.omitir],
                 ]}
                 alCambiar={(laminas) => cambiar({ laminas })}
-                ayuda={t.paginas.laminasAyuda}
+                {...(aColor ? {} : { ayuda: t.paginas.laminasAyuda })}
               />
             )}
           </fieldset>
@@ -704,6 +743,7 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
               <p className="componiendo">{t.medida.componiendo}</p>
             )}
             {error && error.para === preparado && <p className="alerta nivel-error compacta">{error.texto}</p>}
+            {prueba.fallo && <p className="alerta nivel-error compacta">{ui.cubierta.color.sinPerfil}</p>}
           </div>
 
           {impreso && !sinCapitulos && (
@@ -727,12 +767,12 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
 
               <section className="tienda pdf-impreso">
                 <h2>{t.pdf.titulo}</h2>
-                <p className="ayuda">{t.pdf.ayuda}</p>
+                <p className="ayuda">{aColor ? t.pdf.ayudaColor : t.pdf.ayuda}</p>
                 {pesado && (
                   <div className="estado-descarga">
                     <div className="alerta nivel-nota">
                       <p>
-                        <strong>{t.pdf.pesado}</strong> {t.pdf.pesadoDetalle}
+                        <strong>{t.pdf.pesado}</strong> {aColor ? t.pdf.pesadoColor : t.pdf.pesadoDetalle}
                       </p>
                       <button type="button" className="boton-principal" disabled={!repo} onClick={prepararPdf}>
                         {t.pdf.preparar}
@@ -744,7 +784,7 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
                   que={pdf}
                   titulo={t.pdf.archivo}
                   detalle={(x) => `${t.medida.paginas(x.paginas)} · ${ui.formato.tamano(x.blob.size)}`}
-                  esperando={pesado ? ui.descargar.tiendas.sinPreparar : ui.descargar.tiendas.preparando}
+                  esperando={pesado ? ui.descargar.tiendas.sinPreparar : aColor && pdf.fase === 'preparando' ? t.pdf.separando : ui.descargar.tiendas.preparando}
                   fallo={t.error}
                   nombre={t.pdf.descargar}
                   alBajar={(x) => descargar(x.blob, nombrePdf(), 'application/pdf')}

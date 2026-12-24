@@ -6,6 +6,7 @@
  * del interior YA COMPUESTO: asi, al quitar un capitulo, el lomo cambia solo.
  */
 import { CONFIG_CUBIERTA_POR_DEFECTO, type ConfigCubierta } from '../../core/impreso/cubierta-config'
+import { papelDe } from '../../core/impreso/config'
 import type { DatosCubierta, ImagenDeCubierta, Luminancias, RolCubierta } from '../../core/impreso/cubierta'
 import { medidasDeCorte } from '../../core/impreso/plan'
 import type { Imagen, Proyecto } from '../modelo'
@@ -61,7 +62,8 @@ export function datosDeCubierta(
     idioma: p.datos.idioma,
     isbn: c.isbn,
     destino: c.destino,
-    papel: c.papel,
+    papel: papelDe(c),
+    tinta: c.tinta,
     corte: medidasDeCorte(c),
     paginas,
     imagenes: imgs,

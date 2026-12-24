@@ -32,7 +32,7 @@
 import { CONFIG_CUBIERTA_POR_DEFECTO, ESTILOS_ORDEN, normalizarCubierta, type Ajuste, type ConfigCubierta, type EstiloId, type PiezaContra, type Punto, type QuePieza, type Tono } from './cubierta-config'
 import { componerCodigo } from './codigo'
 import { cifrasDeIsbn, isbnLegible } from './ean13'
-import { PT_POR_MM, type Destino, type Papel } from './formatos'
+import { PT_POR_MM, type Destino, type Papel, type Tinta } from './formatos'
 import { Componedor, trozosDeHtml, type Linea } from './parrafo'
 import type { Fuente, Glifo } from './sfnt'
 import type { Cara, Fuentes } from './tipos'
@@ -45,8 +45,10 @@ const IN = 72
 // ---------------------------------------------------------------------------
 
 export const SANGRADO_CUBIERTA = 0.125 * IN
-/** Lo que mide cada hoja (dos paginas), en pulgadas: KDP, interior en blanco y negro. */
+/** Lo que suma cada pagina al lomo, en pulgadas: KDP, interior en blanco y negro. */
 export const GROSOR_HOJA: Readonly<Record<Papel, number>> = { blanco: 0.002252, crema: 0.0025 }
+/** A color el papel es siempre blanco, y el del premium, mas grueso (pagina de la cubierta de KDP, G201953020). */
+const GROSOR_COLOR: Readonly<Record<Exclude<Tinta, 'negro'>, number>> = { estandar: 0.002252, premium: 0.002347 }
 /** Desde cuantas paginas admite texto el lomo. */
 export const PAGINAS_TEXTO_LOMO: Readonly<Record<Destino, number>> = { kdp: 79, ingram: 48, imprenta: 79 }
 export const MARGEN_LOMO = 0.0625 * IN
@@ -76,13 +78,13 @@ export interface MedidasCubierta {
 }
 
 /** El ancho del lomo: el de la plantilla de la imprenta si se da, y si no, el de KDP. */
-export function anchoDelLomo(paginas: number, papel: Papel, manual = 0): number {
-  return manual > 0 ? manual : paginas * GROSOR_HOJA[papel] * IN
+export function anchoDelLomo(paginas: number, papel: Papel, manual = 0, tinta: Tinta = 'negro'): number {
+  return manual > 0 ? manual : paginas * (tinta === 'negro' ? GROSOR_HOJA[papel] : GROSOR_COLOR[tinta]) * IN
 }
 
-export function medidasCubierta(corte: { readonly ancho: number; readonly alto: number }, paginas: number, papel: Papel, manual = 0): MedidasCubierta {
+export function medidasCubierta(corte: { readonly ancho: number; readonly alto: number }, paginas: number, papel: Papel, manual = 0, tinta: Tinta = 'negro'): MedidasCubierta {
   const s = SANGRADO_CUBIERTA
-  const lomo = anchoDelLomo(paginas, papel, manual)
+  const lomo = anchoDelLomo(paginas, papel, manual, tinta)
   return {
     ancho: 2 * s + 2 * corte.ancho + lomo,
     alto: 2 * s + corte.alto,
@@ -273,6 +275,8 @@ export interface DatosCubierta {
   readonly isbn: string
   readonly destino: Destino
   readonly papel: Papel
+  /** La del interior: el papel del color premium es mas grueso. */
+  readonly tinta: Tinta
   /** El corte, en puntos, y las paginas del interior compuesto. */
   readonly corte: { readonly ancho: number; readonly alto: number }
   readonly paginas: number
@@ -431,7 +435,7 @@ class Cubierta {
     this.c = c
     this.f = f
     this.altoFranja = altoFranja
-    this.m = medidasCubierta(d.corte, d.paginas, d.papel, c.lomoManual * MM)
+    this.m = medidasCubierta(d.corte, d.paginas, d.papel, c.lomoManual * MM, d.tinta)
     this.A = d.corte.ancho
     this.fondo = c.fondo || d.bordePortada || FONDO_POR_DEFECTO
   }

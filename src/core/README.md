@@ -53,7 +53,8 @@ no carga nada.
   que se imprime.
 - `subconjunto.ts` recorta una fuente a los glifos usados (y las piezas de
   los compuestos), conservando sus ids.
-- `pdf.ts` escribe el PDF/X-1a: PDF 1.3, solo gris, fuentes en subconjunto
+- `pdf.ts` escribe el PDF/X-1a: PDF 1.3, el texto en negro de una tinta, las
+  imagenes en gris o (interior a color) en CMYK ya separado, fuentes en subconjunto
   con ToUnicode, cajas con sangrado, OutputIntent por nombre. Determinista:
   el reloj se inyecta y el /ID es un hash del contenido.
 - `familias.ts` (las seis letras, con su cuerpo recomendado), `formatos.ts`

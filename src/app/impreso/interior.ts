@@ -4,10 +4,12 @@
  * Los pixeles de las imagenes se preparan aqui, en la pagina (hace falta un
  * lienzo), y el PDF lo escribe el hilo que compuso el libro.
  */
-import type { ImagenGris } from '../../core/impreso/pdf'
+import { LIMITE_TINTA } from '../../core/impreso/cubierta-config'
+import type { ImagenPdf } from '../../core/impreso/pdf'
 import type { Impreso } from '../../core/impreso/plan'
 import type { Imagen, Proyecto } from '../modelo'
 import type { Repositorio } from '../repositorio'
+import { imagenAColor } from './color'
 import { imagenEnGris, pixelesDestino, tamanosImpresos } from './grises'
 import { pedirAlImpreso } from './hilo'
 import type { PedidoComponer } from './motor'
@@ -34,9 +36,11 @@ export async function pdfDelInterior(
   repo: Pick<Repositorio, 'blob'>,
   fecha: number,
   // Los tests ponen los suyos: en node no hay lienzo ni Worker.
-  { gris = imagenEnGris, pedir = pedirAlImpreso }: { readonly gris?: typeof imagenEnGris; readonly pedir?: typeof pedirAlImpreso } = {},
+  { gris = imagenEnGris, color = imagenAColor, pedir = pedirAlImpreso }: { readonly gris?: typeof imagenEnGris; readonly color?: typeof imagenAColor; readonly pedir?: typeof pedirAlImpreso } = {},
 ): Promise<PdfInterior> {
-  const pixeles: Record<string, ImagenGris> = {}
+  const pixeles: Record<string, ImagenPdf> = {}
+  // La tinta y el destino de ESTA composicion: son los del libro que se ve.
+  const { tinta, destino } = compuesto.pedido.config
   const sinImagen: string[] = []
   for (const [clave, tam] of tamanosImpresos(compuesto.impreso.paginas)) {
     const id = compuesto.idDeClave.get(clave)
@@ -44,7 +48,8 @@ export async function pdfDelInterior(
     const blob = id ? repo.blob(id) : undefined
     try {
       if (!img || !blob) throw new Error(clave)
-      pixeles[clave] = await gris(blob, pixelesDestino(img, tam))
+      const medidas = pixelesDestino(img, tam)
+      pixeles[clave] = tinta === 'negro' ? await gris(blob, medidas) : await color(blob, medidas, LIMITE_TINTA[destino])
     } catch {
       // Una imagen que no se lee sale gris lisa, del tamaño que le toca, y se dice.
       sinImagen.push(img?.nombreOriginal ?? clave)
@@ -53,7 +58,10 @@ export async function pdfDelInterior(
   }
   const r = await pedir(
     { tipo: 'pdf', componer: compuesto.pedido, pixeles, titulo: p.datos.titulo, autor: p.datos.autor, fecha },
-    Object.values(pixeles).flatMap((g) => (g.pixeles.buffer instanceof ArrayBuffer ? [g.pixeles.buffer] : [])),
+    Object.values(pixeles).flatMap((x) => {
+      const { buffer } = 'pixeles' in x ? x.pixeles : x.cmykComprimido
+      return buffer instanceof ArrayBuffer ? [buffer] : []
+    }),
   )
   if (r.tipo !== 'pdf') throw new Error(r.tipo === 'error' ? r.error : r.tipo)
   return { blob: new Blob([r.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), paginas: compuesto.impreso.paginas.length, sinImagen }

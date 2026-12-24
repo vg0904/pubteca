@@ -3,6 +3,7 @@
  * sale cada uno, si se prepara solo y cuando, y como se llama la portada. Son los
  * de «Descargar EPUB», «Libro impreso» y «Cubierta».
  */
+import type { Tinta } from '../core/impreso/formatos'
 import { nombreSeguro } from '../core/texto'
 import type { Imagen, Proyecto } from './modelo'
 import { idsDeImagenes } from './modelo'
@@ -83,15 +84,23 @@ export const sePreparaSolo = (p: Proyecto, imagenes: ReadonlyMap<string, Imagen>
 
 /**
  * Hasta cuantos pixeles de imagenes (en gris, un byte cada uno) se escribe solo el
- * PDF del interior. Aqui no vale lo que pesan sus archivos: en el PDF van a 300
+ * PDF de un interior en blanco y negro. Aqui no vale lo que pesan sus archivos: en el PDF van a 300
  * ppi, y un JPG de 1 MB a pagina entera son 5 MB. Medido en Chromium con 400
  * paginas: 30 laminas son 82 MB, un PDF de 55 y 3,8 s; sin laminas, 0,4 s.
  */
 export const MAX_PIXELES_SOLO = 100_000_000
 
+/**
+ * A color manda el tiempo: separar un millon de pixeles en CMYK y comprimirlo son
+ * de 0,1 s (un dibujo) a 0,3 (una foto), y una lamina a pagina entera tiene cuatro
+ * millones. Con este tope, unos 12 s como mucho, en su hilo.
+ */
+export const MAX_PIXELES_COLOR_SOLO = 40_000_000
+
 /** Cuanto se espera con todo quieto antes de escribir los archivos del impreso y de la cubierta. */
 const ESPERA_PAPEL = 800
 const ESPERA_POR_MB = 25
+const ESPERA_POR_MB_COLOR = 75
 
 /**
  * Cuando se escribe solo el PDF del interior: los ms que hay que esperar sin que
@@ -101,8 +110,9 @@ const ESPERA_POR_MB = 25
  * el mismo hilo que compone: empezar en cuanto se para un momento dejaria la vista
  * esperando detras. Cuanto mas cuesta el PDF, mas se espera a que de verdad pare.
  */
-export function esperaDelInterior(pixeles: number): number | null {
-  return pixeles > MAX_PIXELES_SOLO ? null : ESPERA_PAPEL + Math.round((pixeles / 1e6) * ESPERA_POR_MB)
+export function esperaDelInterior(pixeles: number, tinta: Tinta = 'negro'): number | null {
+  const [tope, porMb] = tinta === 'negro' ? [MAX_PIXELES_SOLO, ESPERA_POR_MB] : [MAX_PIXELES_COLOR_SOLO, ESPERA_POR_MB_COLOR]
+  return pixeles > tope ? null : ESPERA_PAPEL + Math.round((pixeles / 1e6) * porMb)
 }
 
 /**
