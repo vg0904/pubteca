@@ -61,7 +61,8 @@ un escritorio el menu sigue ahi, y quitarle el foco obligaria a volver a el.
 - `ui/Indice.tsx` llena el alto de la ventana y solo encoge la lista de capitulos,
   que tiene su propio desplazamiento. Las demas pantallas van FUERA de ella: antes
   colgaban de su primer renglon, y con veintidos capitulos empezaban a 1281 px en
-  una ventana de 900. En un telefono se abre encima del libro.
+  una ventana de 900. En un telefono se abre encima del libro, y tambien en una
+  ventana de menos de 30rem de alto (un telefono tumbado), en dos columnas.
 - Una pantalla nueva se pone en `MENU` (`navegacion.ts`); si no, no la encuentra
   nadie. Lo vigila `tests/navegacion.test.ts`.
 - Un aviso que se arregla en otra pantalla lleva su «Ir» (`ui/Problemas.tsx`), y a

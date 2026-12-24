@@ -369,21 +369,25 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
 .pantalla { max-width: 46rem; margin: 0 auto; }
 .vacio { text-align: center; margin-top: 4rem; color: var(--suave); }
 
+/* Los anchos y los altos en que cambia la interfaz. Una ventana baja (un telefono
+   tumbado) se trata como un telefono aunque sea ancha: al lado del texto, el
+   indice solo enseñaba dos pantallas de siete y dos capitulos y medio. */
+
 /* Tableta: el idioma pasa al menu «⋯» y la barra cabe en una fila. */
-@media (max-width: 60rem) {
+@media (max-width: 60rem), (max-height: 30rem) {
   .barra .selector-idioma { display: none; }
   .barra .barra-mas { display: inline-block; }
   .barra .marca-nombre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .atajos { display: none; }
 }
-@media (max-width: 75rem) {
+@media (max-width: 75rem), (max-height: 30rem) {
   .estado-guardado .largo { display: none; }
   .estado-guardado .corto { display: inline; }
 }
-@media (min-width: 801px) { .barra-mas .solo-movil { display: none; } }
+@media (min-width: 801px) and (min-height: 30.01rem) { .barra-mas .solo-movil { display: none; } }
 
 /* Telefono: una sola fila, con el indice detras de «☰» y la copia en «⋯». */
-@media (max-width: 800px) {
+@media (max-width: 800px), (max-height: 30rem) {
   .libro-cuerpo { grid-template-columns: minmax(0, 1fr); }
   .barra { flex-wrap: nowrap; gap: 0; padding: 0.2rem 0.3rem; }
   .barra .marca, .barra .copia { display: none; }
@@ -427,6 +431,17 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
      lineas: aqui va en la barra de formato. Soltar una imagen en el hueco sigue. */
   .bloques .hueco .menu { display: none; }
 }
+/* Tumbado, los capitulos a un lado y las demas pantallas al otro: se ven todas, y
+   lo unico que se desplaza es la lista. */
+@media (max-height: 30rem) and (min-width: 35rem) {
+  .lateral.abierta { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem; }
+  .lateral .grupo-escribir:has(.lista-capitulos > li:nth-child(4)) { min-height: 14rem; }
+  .grupo-escribir { grid-row: 1 / span 2; }
+  .lateral .grupo-disenar { margin-top: 0; }
+}
+/* Entre medias (un portatil con la ventana baja) se desplazan los dos: al llegar
+   al final de la lista, el gesto sigue en el indice y no se queda atrapado. */
+@media (max-height: 38rem) { .lista-capitulos { overscroll-behavior: auto; } }
 
 /* Menus */
 .menu { position: relative; display: inline-block; }
@@ -631,7 +646,7 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
 .hueco .menu { position: absolute; left: -2.6rem; top: -0.85rem; z-index: 5; }
 /* El «+» va en el margen izquierdo del texto. En una tableta no hay margen y
    caia encima de los «⋯» de la lista de al lado: se le hace sitio. */
-@media (min-width: 801px) and (max-width: 60rem) { .principal > .editor { margin-left: 2rem; } }
+@media (min-width: 801px) and (max-width: 60rem) and (min-height: 30.01rem) { .principal > .editor { margin-left: 2rem; } }
 @media (min-width: 801px) and (max-width: 75rem) { .extras-editor { padding-left: 1.3rem; } }
 .hueco .menu-boton {
   opacity: 0;
@@ -707,7 +722,7 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
 .atajos { color: var(--suave); font-size: 0.78rem; margin-left: auto; }
 /* «Insertar debajo»: solo donde no hay margen para el «+» de cada hueco. */
 .insertar-debajo { display: none; }
-@media (max-width: 800px) {
+@media (max-width: 800px), (max-height: 30rem) {
   .insertar-debajo { display: inline-block; }
   .barra-formato .insertar-debajo .menu-boton { border: 1px solid var(--acento); color: var(--acento); background: var(--papel); min-width: 2.1rem; }
 }
