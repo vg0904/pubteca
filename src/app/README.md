@@ -55,6 +55,19 @@ Una pantalla o un cuadro nuevos tienen que usar uno de los dos. Entre las partes
 de un libro lo hace `useFocoAlCambiar`, y solo si lo que se pulso ya no se ve: en
 un escritorio el menu sigue ahi, y quitarle el foco obligaria a volver a el.
 
+## El inicio
+
+Son dos pantallas en una (`ui/Inicio.tsx`): con libros, la lista va lo primero;
+sin ninguno, la presentacion. Hasta que el almacen contesta no se sabe cual toca
+(`proyectos` es null), y el CSS espera un momento antes de enseñar nada.
+
+- Un libro abierto desde una copia se guarda con la hora de ahora, asi que sale
+  el primero aunque su texto sea viejo. Por eso el proyecto recuerda de cuando
+  era la copia (`deCopia`), y `inicio.ts` decide cuando hace falta decirlo.
+- «Abrir copia» lee tambien la carpeta de un libro de `generar_epub.py`
+  comprimida en .zip. La pantalla no lo cuenta: solo lo entiende quien conoce
+  ese script.
+
 ## La barra y el indice
 
 - `ui/Barra.tsx` es una fila en los tres tamaños. Lo que no cabe pasa al menu

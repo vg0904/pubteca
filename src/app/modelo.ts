@@ -293,6 +293,13 @@ export interface Proyecto {
    */
   readonly ultimaCopia?: number
   /**
+   * Si el libro se abrio desde una copia (.zip), cuando se hizo esa copia, en
+   * ms; null si la copia no lo dice. Solo lo mira la lista del inicio, para
+   * distinguirlo del original. No sube la version del formato: una app vieja
+   * que lo tire no pierde nada del libro.
+   */
+  readonly deCopia?: number | null
+  /**
    * Con que identidad se descargo el libro por ultima vez. El identificador
    * del EPUB sale de titulo|autor (sin ISBN), asi que si cambian despues de
    * publicar, para las tiendas es OTRO libro, y hay que avisar.

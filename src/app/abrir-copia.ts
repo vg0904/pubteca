@@ -1026,6 +1026,15 @@ export function leerCopia(
   return { ok: true, copia: { origen: 'pubteca', proyecto, imagenes, medios, avisos, creada } }
 }
 
+/**
+ * El libro que se guarda al confirmar una copia: sabe de cual viene. Se guarda
+ * con la hora de AHORA, asi que en la lista sale el primero, y sin esto un texto
+ * de hace meses pareceria el mas reciente de los dos.
+ */
+export function libroDeCopia(c: Copia): Proyecto {
+  return { ...c.proyecto, deCopia: c.creada }
+}
+
 /** Las opciones del libro web, con lo omitido apuntando a los capitulos y extras que salieron de los archivos. */
 function conLoOmitido(
   p: Proyecto,

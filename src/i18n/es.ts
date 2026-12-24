@@ -7,15 +7,17 @@ import type { ClaveGrupo } from '../app/avisos'
 import type { ClaveProblema } from '../app/revision'
 import type { Seccion } from '../app/estado'
 import type { GrupoDelMenu } from '../app/navegacion'
-import { decimal, dolares, duracion, frecuencia, numero, tamano, type Separadores } from '../app/formato'
+import { decimal, diasEntre, dolares, duracion, fecha, frecuencia, hora, numero, tamano, type Separadores } from '../app/formato'
 
 const SEPARADORES: Separadores = { miles: '.', decimal: ',' }
+
+const haceDias = (dias: number): string => (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`)
 
 export const ui = {
   nombre: 'Pubteca',
   lema: 'Tu libro, listo para las tiendas.',
   descripcion:
-    'Convierte tu manuscrito en dos EPUB listos para publicar: uno para Kindle (KDP) y otro para Apple Books. Gratis y sin instalar nada.',
+    'Convierte tu manuscrito en todo lo que necesitas para publicarlo. Gratis y sin instalar nada.',
   privacidad: 'Tu libro se queda en este navegador. Nunca se sube a ningún servidor.',
 
   /** El idioma de la INTERFAZ, que no es el del libro: ver core/textos-libro.ts. */
@@ -33,12 +35,27 @@ export const ui = {
     duracion: (segundos: number) => duracion(segundos),
     frecuencia: (hz: number) => frecuencia(hz, SEPARADORES),
     decimal: (n: number, cifras = 1) => decimal(n, SEPARADORES, cifras),
-    haceDias: (dias: number) => (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`),
+    haceDias,
+    /** «hoy, 10:24» · «el 17 de diciembre, 18:05»: con la hora, dos libros iguales nunca dicen lo mismo. */
+    diaYHora: (ms: number, ahora: number) => {
+      const dias = diasEntre(ms, ahora)
+      return `${dias < 2 ? haceDias(dias) : `el ${fecha(ms, ahora, 'es')}`}, ${hora(ms, 'es')}`
+    },
   },
 
   inicio: {
+    /** Lo que sale de Pubteca. El impreso y el de la web se llaman como sus pantallas: ver `secciones`. */
+    sale: {
+      epub: 'Libro electrónico',
+      epubDetalle: 'Dos EPUB: uno para Kindle (KDP) y otro para Apple Books.',
+      impresoDetalle: 'El PDF del interior y la cubierta entera, para KDP, IngramSpark o tu imprenta.',
+      webDetalle: 'Para leerlo en el navegador, entero o solo una muestra.',
+    },
+    empezar: 'Empezar un libro',
+    empezarOtro: 'Empezar otro libro',
     nuevo: 'Libro nuevo',
     nuevoDetalle: 'Empieza con un capítulo en blanco.',
+    nuevoBoton: 'Empezar a escribir',
     importar: 'Importar un manuscrito',
     importarDetalle: 'Un .docx de Word, o tus capítulos en .md o .txt. Nada se aplica sin que lo confirmes.',
     continuar: 'Continuar',
@@ -46,9 +63,12 @@ export const ui = {
     sinTitulo: 'Libro sin título',
     modificado: (cuando: string) => `Modificado ${cuando}`,
     capitulos: (n: number) => (n === 1 ? '1 capítulo' : `${n} capítulos`),
+    /** Sin fecha, si la copia no dice cuando se hizo. */
+    deCopia: (fecha: string | null) => (fecha === null ? 'Abierto desde una copia' : `Abierto desde la copia del ${fecha}`),
     borrar: 'Borrar',
-    confirmarBorrar: (titulo: string) =>
-      `¿Borrar «${titulo}» de este navegador? Se borran también sus imágenes. Si no tienes una copia (.zip), no se puede recuperar.`,
+    /** Con su fecha: de dos libros que se llaman igual, hay que saber cual se borra. */
+    confirmarBorrar: (titulo: string, modificado: string) =>
+      `¿Borrar «${titulo}» (modificado ${modificado}) de este navegador? Se borran también sus imágenes. Si no tienes una copia (.zip), no se puede recuperar.`,
     honestidad:
       'Ojo: Safari y otros navegadores pueden borrar lo que guarda una página si pasas semanas sin abrirla. La copia de verdad es el .zip que guardas tú: el botón «Guardar copia» está siempre arriba, y «Abrir copia» la recupera.',
     privado:
@@ -75,7 +95,7 @@ export const ui = {
   copia: {
     abrir: 'Abrir copia (.zip)',
     abrirDetalle:
-      'Una copia que guardaste con Pubteca, o la carpeta de un libro del generador comprimida en .zip. Se abre como un libro nuevo: no pisa nada.',
+      'La copia que guardaste con Pubteca. Se abre como un libro nuevo: no pisa nada.',
     leyendo: 'Leyendo la copia…',
     titulo: 'Esto trae la copia',
     hecha: (fecha: string) => `Copia hecha el ${fecha}.`,
