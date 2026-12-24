@@ -2,10 +2,12 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import {
   ANTES,
   capitulosVacios,
+  datosPropuestos,
   seccionDe,
   vistaImportacion,
   type AccionImportacion,
   type Corte,
+  type DatosPropuestos,
   type ImagenImportada,
   type Importacion,
 } from '../importacion'
@@ -331,6 +333,41 @@ function FilaDeCapitulo({ s, corte, manos }: { s: Seccion; corte: Corte; manos: 
   )
 }
 
+/**
+ * El titulo y el autor que traia el manuscrito, para que el autor los confirme.
+ * Van lo primero y ya escritos: importar con la casilla marcada es decir que si.
+ */
+function DatosDelManuscrito({ datos, enviar }: { datos: DatosPropuestos; enviar: Manos['enviar'] }) {
+  const ui = useTextos()
+  const t = ui.importar.datos
+  // Lo que se encontro, no lo que queda escrito: borrar el autor no cambia la pregunta.
+  const conAutor = datos.lineas.length > 1
+  return (
+    <fieldset className="datos-manuscrito">
+      <legend>{conAutor ? t.pregunta : t.soloTitulo}</legend>
+      <p className="ayuda">{t.ayuda}</p>
+      <div className="rejilla-campos">
+        {(['titulo', 'autor'] as const).map((campo) => (
+          <label className="campo" key={campo}>
+            <span>{ui.datos.campos[campo]}</span>
+            <input
+              type="text"
+              autoComplete="off"
+              value={datos[campo]}
+              disabled={!datos.usar}
+              onChange={(e) => enviar({ tipo: 'datos', cambios: { [campo]: e.target.value } })}
+            />
+          </label>
+        ))}
+      </div>
+      <label className="casilla">
+        <input type="checkbox" checked={datos.usar} onChange={(e) => enviar({ tipo: 'datos', cambios: { usar: e.target.checked } })} />
+        {t.usar}
+      </label>
+    </fieldset>
+  )
+}
+
 /** Lo que hay antes del primer capitulo, y que hacer con ello. */
 function FilaDeAntes({
   s,
@@ -497,6 +534,7 @@ export function PantallaImportar({
   const descartados = imp.descartado.reduce((n, d) => n + d.cuantos, 0)
   const lineasDeIndice = imp.cortes.filter((c) => c.esIndice && !c.marcado).length
   const inservibles = imp.imagenes.filter((i) => i.info.tipo === null)
+  const datos = datosPropuestos(imp)
 
   const enviar = (accion: AccionImportacion): void => despachar({ tipo: 'importacion', accion })
   const manos: Manos = {
@@ -542,6 +580,7 @@ export function PantallaImportar({
 
       <div className="importar-cuerpo">
         <section className="documento" aria-label={imp.nombre}>
+          {datos && <DatosDelManuscrito datos={datos} enviar={enviar} />}
           {secciones.map((s) =>
             s.corte ? null : (
               <FilaDeAntes

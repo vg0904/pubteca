@@ -752,6 +752,12 @@ export const ui: Ui = {
     lineaSiguiente: 'The title is the next line',
     usarLineaSiguiente: 'Use the next line as the title',
     esTexto: 'It is text, not a title',
+    datos: {
+      pregunta: 'Are these the title and the author?',
+      soloTitulo: 'Is this the book’s title?',
+      ayuda: 'Pubteca read this in the first lines of the manuscript. Correct anything you need to here.',
+      usar: 'Yes, use these details in the book',
+    },
     antes: 'Before the first chapter',
     huerfanos: {
       dedicatoria: 'It is the dedication: move it to “Extra pages”',

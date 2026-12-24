@@ -496,7 +496,7 @@ export default function App() {
         guardador?.conocer(idP, null)
       }
       cambiarRepo(destino)
-      despachar({ tipo: 'incorporar', idProyecto: idP, idioma, capitulos: r.capitulos, extras: r.extras, imagenes })
+      despachar({ tipo: 'incorporar', idProyecto: idP, idioma, capitulos: r.capitulos, extras: r.extras, imagenes, ...(r.datos ? { datos: r.datos } : {}) })
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e), { tipo: 'error' })
     } finally {

@@ -25,6 +25,7 @@ import {
   type Propuesta,
 } from './importar/docx'
 import { capituloDesdeDialecto, partirCabecera, resumir, type ResumenImportacion } from './importar/dialecto'
+import { proponerDatos } from './importar/portadilla'
 import { textoDeTramos, type Bloque, type Capitulo, type Extra, type Tramo } from './modelo'
 
 /** Una imagen que vino con la importacion, ya inspeccionada por sus bytes. */
@@ -49,6 +50,16 @@ export interface Corte extends CorteSugerido {
   readonly esIndice?: boolean
 }
 
+/** El titulo y el autor que se leyeron en la primera pagina, y lo que el autor corrige. */
+export interface DatosPropuestos {
+  readonly titulo: string
+  readonly autor: string
+  /** La casilla: solo entran en «Datos del libro» si sigue marcada al importar. */
+  readonly usar: boolean
+  /** Las lineas de donde salieron, en `bloques`. */
+  readonly lineas: readonly number[]
+}
+
 export interface Importacion {
   readonly origen: 'docx' | 'texto'
   /** El nombre del archivo, o «Texto pegado». */
@@ -66,6 +77,8 @@ export interface Importacion {
    */
   readonly sobrantes: readonly string[]
   readonly huerfanos: DestinoHuerfanos
+  /** `null` si no se reconocieron, o si el libro ya tiene los suyos. */
+  readonly datos: DatosPropuestos | null
   /** Que capitulo se esta mirando en la vista previa. */
   readonly viendo: number
   /**
@@ -89,6 +102,7 @@ export type AccionImportacion =
   | { readonly tipo: 'lineaSiguiente'; readonly indice: number; readonly usar: boolean }
   | { readonly tipo: 'quitarVacios' }
   | { readonly tipo: 'huerfanos'; readonly destino: DestinoHuerfanos }
+  | { readonly tipo: 'datos'; readonly cambios: Partial<Omit<DatosPropuestos, 'lineas'>> }
   | { readonly tipo: 'abrir'; readonly seccion: number; readonly abierta: boolean }
   | { readonly tipo: 'abrirDudas'; readonly seccion: number; readonly abierta: boolean }
   | { readonly tipo: 'abrirIndice'; readonly abierto: boolean }
@@ -256,15 +270,44 @@ function conCortes(imp: Importacion, cambiados: readonly Corte[], tocado?: numbe
   }
 }
 
+/** Lo que las lineas de antes del primer capitulo dicen del libro. */
+function datosDe(imp: Pick<Importacion, 'bloques' | 'cortes'>): DatosPropuestos | null {
+  const primero = indicesMarcados(imp.cortes)[0] ?? imp.bloques.length
+  const delIndice = new Set(imp.cortes.filter((c) => c.esIndice).map((c) => c.indice))
+  const previas = imp.bloques
+    .slice(0, primero)
+    .flatMap((b, indice) => (esTexto(b) && !delIndice.has(indice) ? [{ indice, texto: textoDe(b) }] : []))
+  const datos = proponerDatos(previas)
+  return datos && { ...datos, usar: true }
+}
+
+/**
+ * Los datos que se le preguntan al autor AHORA. Si corto un capitulo en una de
+ * sus lineas, esa linea ya es la cabecera de un capitulo y la pregunta sobra.
+ */
+export function datosPropuestos(imp: Importacion): DatosPropuestos | null {
+  const primero = indicesMarcados(imp.cortes)[0] ?? imp.bloques.length
+  return imp.datos?.lineas.every((i) => i < primero) ? imp.datos : null
+}
+
+/** Los bloques sin el titulo y el autor: si van a «Datos del libro», no son la dedicatoria. */
+function sinPortadilla(imp: Importacion, bloques: readonly Bloque[]): readonly Bloque[] {
+  const datos = datosPropuestos(imp)
+  if (!datos?.usar) return bloques
+  const suyos = new Set(datos.lineas.map((i) => imp.bloques[i]?.id))
+  return bloques.filter((b) => !suyos.has(b.id))
+}
+
 /**
  * Como sale la pantalla la primera vez: todo plegado, salvo que haya un solo
  * capitulo o ninguno. Entonces la lista no dice nada y casi seguro faltan
  * cortes, asi que el texto sale a la vista.
  */
-function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo'>): Importacion {
+function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo' | 'datos'>): Importacion {
   const marcados = indicesMarcados(imp.cortes)
   return {
     ...imp,
+    datos: datosDe(imp),
     viendo: 0,
     abiertos: marcados.length <= 1 ? [ANTES, ...marcados] : [],
     dudasAbiertas: [],
@@ -337,6 +380,9 @@ export function reducirImportacion(imp: Importacion, a: AccionImportacion): Impo
 
     case 'huerfanos':
       return { ...imp, huerfanos: a.destino }
+
+    case 'datos':
+      return imp.datos ? { ...imp, datos: { ...imp.datos, ...a.cambios } } : imp
 
     case 'abrir': {
       const otros = imp.abiertos.filter((i) => i !== a.seccion)
@@ -446,7 +492,7 @@ export function desdePropuesta(propuesta: Propuesta, nombre: string, tieneDedica
  */
 function destinoInicial(imp: Importacion, tieneDedicatoria: boolean): DestinoHuerfanos {
   if (tieneDedicatoria) return 'fuera'
-  const textos = vistaImportacion(imp).huerfanos.filter(esTexto)
+  const textos = sinPortadilla(imp, vistaImportacion(imp).huerfanos).filter(esTexto)
   return textos.length > 0 && textos.length <= 6 ? 'dedicatoria' : 'fuera'
 }
 
@@ -605,6 +651,8 @@ export function desdeParrafos(
 export interface Resultado {
   readonly capitulos: readonly Capitulo[]
   readonly extras: readonly Extra[]
+  /** El titulo y el autor confirmados, para «Datos del libro». */
+  readonly datos: { readonly titulo: string; readonly autor: string } | null
   /** Solo las imagenes que se usan y que el EPUB puede llevar (PNG o JPG). */
   readonly imagenes: readonly ImagenImportada[]
   /** Las que venian pero no son PNG ni JPG. Se dicen, no se tiran en silencio. */
@@ -654,7 +702,7 @@ export function resultadoImportacion(imp: Importacion, nuevoId: (prefijo: string
   if (imp.huerfanos === 'dedicatoria') {
     // La dedicatoria solo lleva parrafos y versos: el motor ignora lo demas,
     // asi que el subtitulo pasa a parrafo y no se cuela nada que no saldria.
-    const bloques = huerfanos.flatMap((b): Bloque[] =>
+    const bloques = sinPortadilla(imp, huerfanos).flatMap((b): Bloque[] =>
       b.tipo === 'parrafo' || b.tipo === 'versos'
         ? [{ ...b, id: nuevoId('b') }]
         : b.tipo === 'subtitulo'
@@ -673,9 +721,11 @@ export function resultadoImportacion(imp: Importacion, nuevoId: (prefijo: string
     }
   }
 
+  const datos = datosPropuestos(imp)
   return {
     capitulos: caps,
     extras,
+    datos: datos?.usar ? { titulo: datos.titulo.trim(), autor: datos.autor.trim() } : null,
     imagenes: imp.imagenes.filter((i) => usadas.has(i.id)),
     inservibles: [...inservibles.values()],
   }

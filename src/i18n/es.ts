@@ -780,6 +780,13 @@ export const ui = {
     lineaSiguiente: 'El título es la línea siguiente',
     usarLineaSiguiente: 'Usar la línea siguiente como título',
     esTexto: 'Es texto, no título',
+    /** El titulo y el autor que se leyeron en la primera pagina del manuscrito. */
+    datos: {
+      pregunta: '¿Son estos el título y el autor?',
+      soloTitulo: '¿Es este el título del libro?',
+      ayuda: 'Pubteca lo leyó en las primeras líneas del manuscrito. Corrige aquí lo que haga falta.',
+      usar: 'Sí, usar estos datos en el libro',
+    },
     antes: 'Antes del primer capítulo',
     huerfanos: {
       dedicatoria: 'Es la dedicatoria: llevarla a «Páginas extra»',

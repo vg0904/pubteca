@@ -10,7 +10,8 @@ Nada de aqui puede importarse desde `src/core/`. La flecha va siempre
 - **Logica pura, sin React y sin navegador** (se prueba en node): `estado.ts`
   (el reductor de toda la interfaz, con deshacer y el foco), `tramos.ts`,
   `versos.ts`, `importacion.ts` y `importar/lista.ts` (la pantalla de importar:
-  su estado y lo que enseña de cada capitulo), `avisos.ts`,
+  su estado y lo que enseña de cada capitulo), `importar/portadilla.ts` (el
+  titulo y el autor que trae el manuscrito, para proponerlos), `avisos.ts`,
   `revision.ts`, `imagen-ajuste.ts` (el encuadre y el tamano de una imagen),
   `entrega.ts` (que imagenes recibe cada tienda), `formato.ts` (la mecanica de
   los numeros, sin el idioma), `navegacion.ts` (los grupos del menu y a que
