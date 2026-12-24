@@ -155,6 +155,8 @@ export type Accion =
       readonly capitulos: readonly Capitulo[]
       readonly extras: readonly Extra[]
       readonly imagenes: readonly Imagen[]
+      /** El titulo y el autor que traia el manuscrito, ya confirmados. */
+      readonly datos?: { readonly titulo: string; readonly autor: string }
     }
   // capitulos
   | { readonly tipo: 'nuevoCapitulo'; readonly id: string; readonly bloque: string; readonly despuesDe?: string }
@@ -626,7 +628,9 @@ export function reducir(e: Estado, a: Accion): Estado {
 
     // -- importar ----------------------------------------------------------
     case 'empezarImportacion':
-      return { ...e, pantalla: 'importar', importacion: a.importacion }
+      // Al importar mas capitulos en un libro con sus datos puestos, no se pregunta
+      // por ellos: lo que hay lo escribio el autor.
+      return { ...e, pantalla: 'importar', importacion: p && (p.datos.titulo.trim() || p.datos.autor.trim()) ? { ...a.importacion, datos: null } : a.importacion }
     case 'importacion':
       return e.importacion ? { ...e, importacion: reducirImportacion(e.importacion, a.accion) } : e
     case 'cancelarImportacion':
@@ -635,9 +639,11 @@ export function reducir(e: Estado, a: Accion): Estado {
       const imagenes = new Map(e.imagenes)
       for (const i of a.imagenes) imagenes.set(i.id, i)
       const primero = a.capitulos[0]?.id ?? null
+      const conDatos = (d: DatosLibro): DatosLibro =>
+        a.datos ? { ...d, titulo: limpiarTexto(a.datos.titulo) || d.titulo, autor: limpiarTexto(a.datos.autor) || d.autor } : d
       if (!p) {
         const base = proyectoVacio(a.idProyecto, '', '', idiomaDeCabeceras(a.capitulos, a.idioma ?? 'es'))
-        const nuevo = conExtras({ ...base, capitulos: [...a.capitulos] }, a.extras)
+        const nuevo = conExtras({ ...base, datos: conDatos(base.datos), capitulos: [...a.capitulos] }, a.extras)
         return { ...abrirEn(e, nuevo, imagenes), capituloActivo: primero }
       }
       // Si el libro solo tiene capitulos vacios (el «Libro nuevo» recien
@@ -651,7 +657,7 @@ export function reducir(e: Estado, a: Accion): Estado {
           (x) => !(x.tipo === 'dedicatoria' && hayDedicatoria) && !(x.tipo === 'epigrafe' && hayEpigrafe),
         ),
       ]
-      const tras = cambiar(e, conExtras({ ...p, capitulos }, extras))
+      const tras = cambiar(e, conExtras({ ...p, datos: conDatos(p.datos), capitulos }, extras))
       return {
         ...tras,
         pantalla: 'libro',

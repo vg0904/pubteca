@@ -776,10 +776,17 @@ export const ui = {
         ? 'La primera línea parece el índice del libro: no se cortó ahí.'
         : `Las ${n} primeras líneas parecen el índice del libro, no capítulos: no se cortó ahí.`,
     indiceAyuda:
-      'Pubteca hace el índice sola, con los capítulos que importes. Si alguna de esas líneas sí empieza un capítulo, abre el índice en la lista y pulsa «Cortar aquí» en ella.',
+      'Pubteca hace el índice sola, con los capítulos que importes: el escrito a mano no entra en el libro, salvo que cortes en la línea que lo encabeza. Si alguna de esas líneas sí empieza un capítulo, abre el índice en la lista y pulsa «Cortar aquí» en ella.',
     lineaSiguiente: 'El título es la línea siguiente',
     usarLineaSiguiente: 'Usar la línea siguiente como título',
     esTexto: 'Es texto, no título',
+    /** El titulo y el autor que se leyeron en la primera pagina del manuscrito. */
+    datos: {
+      pregunta: '¿Son estos el título y el autor?',
+      soloTitulo: '¿Es este el título del libro?',
+      ayuda: 'Pubteca lo leyó en las primeras líneas del manuscrito. Corrige aquí lo que haga falta.',
+      usar: 'Sí, usar estos datos en el libro',
+    },
     antes: 'Antes del primer capítulo',
     huerfanos: {
       dedicatoria: 'Es la dedicatoria: llevarla a «Páginas extra»',

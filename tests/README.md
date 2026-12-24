@@ -46,6 +46,7 @@ proteger. Un test que nunca falla no protege nada.
 | `versos.test.ts` | Las teclas de un bloque de versos: verso nuevo, estrofa nueva, salir, unir |
 | `importacion.test.ts` | La pantalla de importar sin pantalla: cortar, no cortar, cabecera en dos lineas, el indice escrito a mano del principio, que texto esta abierto, varios `.md` con sus imagenes |
 | `importar-lista.test.ts` | La lista de capitulos con el texto plegado: que un capitulo sin detectar se vea faltar (dudas y buscador) y que se pueda cortar en las mismas lineas que con el documento entero a la vista |
+| `importar-portadilla.test.ts` | El titulo y el autor que se proponen al importar, y sobre todo cuando NO: una dedicatoria, una carta al lector o los creditos no son el titulo del libro. Que entren solo con la casilla marcada, que no acaben en la dedicatoria y que no pisen los de un libro que ya los tiene |
 | `importar-docx-navegador.test.ts` | El `.docx` por el camino de mammoth que usa el NAVEGADOR (otra clave de opciones y sin `Buffer`): los demas tests van por el de Node |
 | `avisos.test.ts` | Los avisos agrupados (30 ilustraciones -> 4 renglones) y la revision antes de generar |
 | `editor-dom.test.ts` | El puente `contenteditable` <-> tramos y el pegado desde Word y Google Docs |

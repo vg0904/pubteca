@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { inspeccionarImagen } from '../src/core/imagen-inspeccion'
-import { importarDocx } from '../src/app/importar/docx'
+import { importarDocx, pareceTitulo } from '../src/app/importar/docx'
 import {
   ANTES,
   capitulosVacios,
@@ -42,6 +42,22 @@ async function docx(nombre: string): Promise<Importacion> {
   const buf = readFileSync(join(FIXTURES, 'docx', `${nombre}.docx`))
   const bytes = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer
   return desdePropuesta(await importarDocx(bytes, { nombreArchivo: nombre, nuevoId }), `${nombre}.docx`, false)
+}
+
+/** Un Word con sus saltos de pagina: `\f` delante de una linea es que empieza pagina. */
+function conSaltos(...lineas: string[]): Importacion {
+  const textos = lineas.map((l) => l.replace('\f', ''))
+  const { bloques, cortes } = desdeParrafos(textos.map((x) => [t(x)]), 'x', nuevoId, false)
+  const porLinea = cortes.map((c) => ({ ...c, marcado: true, esIndice: false }))
+  const porSalto = lineas.flatMap((l, indice) => {
+    const titulo = textos[indice] as string
+    const tomada = porLinea.some((c) => indice >= c.indice && indice <= (c.finCabecera ?? c.indice))
+    return l.startsWith('\f') && !tomada
+      ? [{ indice, etiqueta: '', titulo, motivo: 'saltoDePagina' as const, marcado: pareceTitulo(titulo) }]
+      : []
+  })
+  const ordenados = [...porLinea, ...porSalto].sort((a, b) => a.indice - b.indice)
+  return desdePropuesta({ bloques, cortes: ordenados, imagenes: [], descartado: [] }, 'x.docx', false)
 }
 
 const aplicar = (imp: Importacion, ...acciones: AccionImportacion[]): Importacion =>
@@ -156,6 +172,98 @@ describe('el indice escrito a mano del principio', () => {
       'Capítulo 2: Indagación\t7',
       'Capítulo 3: Encuentro\t14',
     ])
+  })
+})
+
+describe('el indice en su propia pagina: la palabra que lo encabeza no es un capitulo', () => {
+  const LIBRO = ['\fCapítulo 1: La sal', 'Llovía.', '\fCapítulo 2: El faro', 'El viento.']
+  const DOS = ['Capítulo 1: La sal', 'Capítulo 2: El faro']
+  const dedicatoria = (imp: Importacion): string[] =>
+    resultadoImportacion(imp, nuevoId).extras.flatMap((x) => x.bloques.map(textoDe))
+
+  it('una novela de 22 capitulos propone 22, y nada del indice entra en el libro', async () => {
+    const imp = await docx('manuscrito-indice-en-su-pagina')
+    expect(titulos(imp)).toHaveLength(22)
+    expect(titulos(imp)[0]).toBe('Capítulo 1: La sal')
+    expect(imp.cortes.find((c) => c.titulo === 'Índice')).toMatchObject({ marcado: false, esIndice: true, motivo: 'saltoDePagina' })
+    const r = resultadoImportacion(imp, nuevoId)
+    expect(r.capitulos.map((c) => c.bloques.length)).toEqual(Array.from({ length: 22 }, () => 2))
+    expect(r.extras).toEqual([])
+    // La portadilla sigue acabando donde empieza el indice.
+    expect(r.datos).toEqual({ titulo: 'La sal en las lámparas', autor: 'Marina Olvido' })
+  })
+
+  it.each([
+    'Índice', 'ÍNDICE', 'INDICE:', 'Índice general', 'Índice de capítulos', 'Contenido', 'Contenidos', 'Sumario',
+    'Tabla de contenido', 'Capítulos', 'Contents', 'Table of Contents', 'Chapters',
+  ])('«%s»', (palabra) => {
+    const imp = conSaltos('La sal en las lámparas', 'Marina Olvido', `\f${palabra}`, ...DOS, ...LIBRO)
+    expect(titulos(imp)).toEqual(DOS)
+    expect(corteEn(imp, 2)).toMatchObject({ marcado: false, esIndice: true })
+    expect(imp.datos).toMatchObject({ titulo: 'La sal en las lámparas', autor: 'Marina Olvido' })
+  })
+
+  it('un capitulo que se titula asi y lleva prosa debajo sigue saliendo', () => {
+    const prosa = ['\fContenido', 'El baúl estaba vacío.']
+    expect(titulos(conSaltos(...prosa, ...LIBRO))).toEqual(['Contenido', ...DOS])
+    expect(titulos(conSaltos('\fÍndice', ...DOS, ...LIBRO, ...prosa))).toEqual([...DOS, 'Contenido'])
+    // Ni aunque lo que venga detras sea un indice: con prosa en medio no es el suyo.
+    expect(titulos(conSaltos('Para Ana.', ...prosa, ...DOS, ...LIBRO))).toEqual(['Contenido', ...DOS])
+  })
+
+  it('una primera linea que no parece una cabecera no esconde el indice', () => {
+    const imp = conSaltos('\fÍndice', '¡Advertencia!', ...DOS, '\f¡Advertencia!', 'Está incompleto.', ...LIBRO)
+    expect(titulos(imp)).toEqual(['¡Advertencia!', ...DOS])
+    expect(imp.huerfanos).toBe('fuera')
+    // Y es del indice aunque en el libro no vuelva a salir.
+    const suelta = conSaltos('\fÍndice', 'Nota de la autora', ...DOS, ...LIBRO)
+    expect(titulos(suelta)).toEqual(DOS)
+    expect(suelta.huerfanos).toBe('fuera')
+  })
+
+  it('en un libro corto el indice no se propone como dedicatoria', () => {
+    for (const encabezado of ['\fÍndice', 'Índice']) {
+      const imp = conSaltos('La sal en las lámparas', 'Marina Olvido', encabezado, ...DOS, ...LIBRO)
+      expect(imp.huerfanos).toBe('fuera')
+      expect(dedicatoria(aplicar(imp, { tipo: 'huerfanos', destino: 'dedicatoria' }))).toEqual([])
+    }
+  })
+
+  it('la dedicatoria se importa sola, vaya delante o detras del indice', () => {
+    const ella = 'Para quien se quedó en el muelle.'
+    expect(dedicatoria(conSaltos(`\f${ella}`, '\fÍndice', ...DOS, ...LIBRO))).toEqual([ella])
+    expect(dedicatoria(conSaltos('\fÍndice', ...DOS, `\f${ella}`, ...LIBRO))).toEqual([ella])
+    // Sin punto y sin salto se parece a una linea del indice, pero nada la respalda.
+    expect(dedicatoria(conSaltos('\fÍndice', ...DOS, 'Para mi madre', ...LIBRO))).toEqual(['Para mi madre'])
+  })
+
+  it('las ultimas lineas del indice tambien son suyas: llevan pagina o se repiten en el libro', () => {
+    const fin = ['\fAgradecimientos', 'A todos los que esperaron.']
+    for (const ultima of ['Agradecimientos', 'Agradecimientos\t40', 'Sobre la autora ..... 41']) {
+      const imp = conSaltos('\fÍndice', ...DOS, ultima, ...LIBRO, ...fin)
+      expect(titulos(imp), ultima).toEqual([...DOS, 'Agradecimientos'])
+      expect(imp.huerfanos, ultima).toBe('fuera')
+    }
+  })
+
+  it('la portadilla acaba en «Índice»: lo que va detras no da el autor', () => {
+    const imp = conSaltos('La sal en las lámparas', '\fÍndice', ...DOS, 'Julia Ferrer', ...LIBRO)
+    expect(imp.datos).toMatchObject({ titulo: 'La sal en las lámparas', autor: '' })
+  })
+
+  it('un capitulo que va delante no se queda con el indice de texto', () => {
+    // «Para mi madre», sola en su pagina, se toma por un capitulo. Tiene que
+    // seguir diciendo que esta vacio, no publicar el indice con ese titulo.
+    const imp = conSaltos('La sal en las lámparas', '\fPara mi madre', '\fÍndice', ...DOS, ...LIBRO)
+    expect(titulos(imp)).toEqual(['Para mi madre', ...DOS])
+    expect(capitulosVacios(imp)).toEqual([1])
+    expect(resultadoImportacion(imp, nuevoId).capitulos[0]?.bloques).toEqual([])
+  })
+
+  it('si el autor corta en «Índice», quiere el suyo: sale con sus lineas', () => {
+    const imp = aplicar(conSaltos('\fÍndice', ...DOS, ...LIBRO), { tipo: 'cortarAqui', indice: 0 })
+    expect(titulos(imp)).toEqual(['Índice', ...DOS])
+    expect(resultadoImportacion(imp, nuevoId).capitulos[0]?.bloques.map(textoDe)).toEqual(DOS)
   })
 })
 

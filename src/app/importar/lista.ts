@@ -25,6 +25,7 @@ import {
 } from '../importacion'
 import { textoDeTramos, type Bloque } from '../modelo'
 import { finDeCabecera, pareceTitulo, type MotivoCorte } from './docx'
+import { cuantasEntradas, lineasDelIndice } from './indice'
 
 /** Por que una linea que no esta cortada podria empezar un capitulo. */
 export type MotivoDuda = MotivoCorte | 'lineaSuelta'
@@ -38,11 +39,11 @@ export interface Linea {
   readonly duda: MotivoDuda | null
 }
 
-/** Las lineas seguidas de un indice escrito a mano, que se pliegan en una. */
+/** Las lineas seguidas de un indice escrito a mano, con la que lo encabeza, que se pliegan en una. */
 export interface LineasDeIndice {
   readonly tipo: 'indice'
   readonly lineas: readonly Linea[]
-  /** Cuantos capitulos nombra. Una cabecera en dos lineas cuenta una vez. */
+  /** Cuantas entradas tiene. Una cabecera en dos lineas cuenta una vez, y «Índice» ninguna. */
   readonly cuantas: number
 }
 
@@ -133,13 +134,14 @@ export function lineasSueltas(imp: Importacion): number[] {
 }
 
 /** Junta las lineas seguidas del indice. Lo demas se queda como estaba. */
-function plegarIndice(lineas: readonly Linea[], delIndice: ReadonlyMap<number, number>): (Linea | LineasDeIndice)[] {
+function plegarIndice(lineas: readonly Linea[], delIndice: ReadonlyMap<number, number | null>): (Linea | LineasDeIndice)[] {
   const piezas: (Linea | LineasDeIndice)[] = []
   let tirada: Linea[] = []
   const cerrar = (): void => {
-    if (tirada.length === 0) return
-    const cuantas = new Set(tirada.map((l) => delIndice.get(l.indice))).size
-    piezas.push({ tipo: 'indice', lineas: tirada, cuantas })
+    const cuantas = cuantasEntradas(tirada.map((l) => delIndice.get(l.indice)))
+    // «Índice» a solas, si el autor corto en la linea siguiente: no hay nada que plegar.
+    if (cuantas === 0) piezas.push(...tirada)
+    else piezas.push({ tipo: 'indice', lineas: tirada, cuantas })
     tirada = []
   }
   for (const l of lineas) {
@@ -194,12 +196,7 @@ export function seccionesDe(imp: Importacion, vista: VistaImportacion = vistaImp
   const cortes = new Map(imp.cortes.map((c) => [c.indice, c]))
   const sueltas = new Set(lineasSueltas(imp))
   const vacios = new Set(capitulosVacios(imp))
-  /** Cada linea del indice, con el corte sin marcar al que pertenece. */
-  const delIndice = new Map<number, number>()
-  for (const c of imp.cortes) {
-    if (!c.esIndice || c.marcado) continue
-    for (let i = c.indice; i <= finDeCabecera(c); i += 1) delIndice.set(i, c.indice)
-  }
+  const delIndice = lineasDelIndice(imp)
 
   const seccion = (corte: Corte | null, numero: number, desde: number, hasta: number, parrafos: number): Omit<Seccion, 'pistas'> => {
     const clave = corte?.indice ?? ANTES
@@ -208,7 +205,7 @@ export function seccionesDe(imp: Importacion, vista: VistaImportacion = vistaImp
       const indice = desde + k
       const cabecera = corte !== null && indice >= corte.indice && indice <= finDeCabecera(corte)
       const dudoso = cortes.get(indice)
-      const duda = cabecera ? null : (dudoso?.motivo ?? (sueltas.has(indice) ? 'lineaSuelta' : null))
+      const duda = cabecera || delIndice.has(indice) ? null : (dudoso?.motivo ?? (sueltas.has(indice) ? 'lineaSuelta' : null))
       return { tipo: 'linea', indice, cabecera, cortable: esTexto(b) && !cabecera, duda }
     })
     return { clave, corte, numero, abierta, parrafos, vacia: vacios.has(clave), piezas: plegarIndice(lineas, delIndice) }
@@ -273,13 +270,11 @@ export function buscarLineas(
 ): { readonly lineas: readonly Encontrada[]; readonly total: number } {
   const palabras = sinTildes(consulta).split(/\s+/u).filter(Boolean)
   if (palabras.length === 0) return { lineas: [], total: 0 }
-  const fuera = new Set<number>()
+  const fuera = lineasDelIndice(imp)
   const cabeceras = new Map<number, Encontrada['estado']>()
   for (const c of imp.cortes) {
-    for (let i = c.indice; i <= finDeCabecera(c); i += 1) {
-      if (c.marcado) cabeceras.set(i, i === c.indice ? 'corte' : 'titulo')
-      else if (c.esIndice) fuera.add(i)
-    }
+    if (!c.marcado) continue
+    for (let i = c.indice; i <= finDeCabecera(c); i += 1) cabeceras.set(i, i === c.indice ? 'corte' : 'titulo')
   }
   const lineas = imp.bloques
     .flatMap((b, indice) => {

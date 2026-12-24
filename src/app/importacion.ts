@@ -20,11 +20,14 @@ import {
   cabeceraSugerida,
   finDeCabecera,
   vieneMarcado,
+  type Aplicado,
   type CorteSugerido,
   type Descartado,
   type Propuesta,
 } from './importar/docx'
 import { capituloDesdeDialecto, partirCabecera, resumir, type ResumenImportacion } from './importar/dialecto'
+import { encabezadoDe, encabezaIndice, lineasDelIndice, sinPagina } from './importar/indice'
+import { proponerDatos } from './importar/portadilla'
 import { textoDeTramos, type Bloque, type Capitulo, type Extra, type Tramo } from './modelo'
 
 /** Una imagen que vino con la importacion, ya inspeccionada por sus bytes. */
@@ -42,11 +45,21 @@ export type DestinoHuerfanos = 'dedicatoria' | 'fuera'
 export interface Corte extends CorteSugerido {
   readonly marcado: boolean
   /**
-   * Es una linea del indice escrito a mano al principio del documento, no una
-   * cabecera de verdad (ver `sinIndice`). Entra sin marcar, y la interfaz lo
-   * dice en vez de hablar de un salto de pagina que no hay.
+   * Es una linea del indice escrito a mano al principio del documento, o la que
+   * lo encabeza, no una cabecera de verdad (ver `sinIndice`). Entra sin marcar, y
+   * la interfaz lo dice en vez de hablar de un salto de pagina que no hay.
    */
   readonly esIndice?: boolean
+}
+
+/** El titulo y el autor que se leyeron en la primera pagina, y lo que el autor corrige. */
+export interface DatosPropuestos {
+  readonly titulo: string
+  readonly autor: string
+  /** La casilla: solo entran en «Datos del libro» si sigue marcada al importar. */
+  readonly usar: boolean
+  /** Las lineas de donde salieron, en `bloques`. */
+  readonly lineas: readonly number[]
 }
 
 export interface Importacion {
@@ -66,6 +79,8 @@ export interface Importacion {
    */
   readonly sobrantes: readonly string[]
   readonly huerfanos: DestinoHuerfanos
+  /** `null` si no se reconocieron, o si el libro ya tiene los suyos. */
+  readonly datos: DatosPropuestos | null
   /** Que capitulo se esta mirando en la vista previa. */
   readonly viendo: number
   /**
@@ -89,6 +104,7 @@ export type AccionImportacion =
   | { readonly tipo: 'lineaSiguiente'; readonly indice: number; readonly usar: boolean }
   | { readonly tipo: 'quitarVacios' }
   | { readonly tipo: 'huerfanos'; readonly destino: DestinoHuerfanos }
+  | { readonly tipo: 'datos'; readonly cambios: Partial<Omit<DatosPropuestos, 'lineas'>> }
   | { readonly tipo: 'abrir'; readonly seccion: number; readonly abierta: boolean }
   | { readonly tipo: 'abrirDudas'; readonly seccion: number; readonly abierta: boolean }
   | { readonly tipo: 'abrirIndice'; readonly abierto: boolean }
@@ -159,12 +175,7 @@ const pareceCabecera = (texto: string): boolean =>
  * la misma y el indice se colaria entero como capitulos.
  */
 function claveDeCabecera(c: Corte): string {
-  const limpiar = (t: string): string =>
-    t
-      .replace(/(?:\t|[ .·…_-]{2,})\p{Nd}+$/u, '')
-      .replace(/\s+/gu, ' ')
-      .trim()
-      .toLowerCase()
+  const limpiar = (t: string): string => sinPagina(t).replace(/\s+/gu, ' ').toLowerCase()
   return `${limpiar(c.etiqueta)}\u0000${limpiar(c.titulo)}`
 }
 
@@ -194,16 +205,25 @@ function claveDeCabecera(c: Corte): string {
  * repite despues. Hace falta mas de una para creerselo: una linea repetida
  * suelta no es un indice.
  *
+ * La linea que lo ENCABEZA («Índice») no se repite, y si el indice va en su
+ * propia pagina el salto la proponia como capitulo 1, con todas las demas de
+ * texto. Se va con ellas, pero solo si las hay: un capitulo titulado «Contenido»
+ * con su prosa debajo sigue siendo un capitulo.
+ *
  * No se borran: se quedan sin marcar y con su motivo a la vista, porque la
  * deteccion nunca acierta siempre y marcar uno tiene que costar un clic.
  */
 function sinIndice(cortes: readonly Corte[], bloques: readonly Bloque[]): Corte[] {
   const hayTexto = (desde: number, hasta: number): boolean =>
     bloques.slice(desde, hasta).some((b) => b.tipo !== 'escena')
+  // Debajo de «Índice» puede ir una entrada que no parece una cabecera
+  // («¡Advertencia!»): es del indice, no texto que corte la tirada.
+  const encabeza = (c: Corte): boolean => encabezaIndice(textoDe(bloques[c.indice]))
   let fin = 1
   while (
     fin < cortes.length &&
-    !hayTexto(finDeCabecera(cortes[fin - 1] as Corte) + 1, (cortes[fin] as Corte).indice)
+    (encabeza(cortes[fin - 1] as Corte) ||
+      !hayTexto(finDeCabecera(cortes[fin - 1] as Corte) + 1, (cortes[fin] as Corte).indice))
   ) {
     fin += 1
   }
@@ -215,7 +235,8 @@ function sinIndice(cortes: readonly Corte[], bloques: readonly Bloque[]): Corte[
     (_c, i) => i < fin && (ultima.get(claves[i] as string) as number) > i,
   )
   if (delIndice.filter(Boolean).length < 2) return [...cortes]
-  return cortes.map((c, i) => (delIndice[i] ? { ...c, marcado: false, esIndice: true } : c))
+  const encabezado = encabezadoDe(bloques, cortes, (cortes[delIndice.indexOf(true)] as Corte).indice)
+  return cortes.map((c, i) => (delIndice[i] || c.indice === encabezado ? { ...c, marcado: false, esIndice: true } : c))
 }
 
 /** El corte que empieza en `indice`, si lo hay. */
@@ -256,15 +277,47 @@ function conCortes(imp: Importacion, cambiados: readonly Corte[], tocado?: numbe
   }
 }
 
+/** Lo que las lineas de antes del primer capitulo dicen del libro. */
+function datosDe(imp: Pick<Importacion, 'bloques' | 'cortes'>): DatosPropuestos | null {
+  const primero = indicesMarcados(imp.cortes)[0] ?? imp.bloques.length
+  // La que encabeza el indice se queda: es donde acaba la portadilla.
+  const delIndice = lineasDelIndice(imp)
+  const previas = imp.bloques
+    .slice(0, primero)
+    .flatMap((b, indice) => (esTexto(b) && (delIndice.get(indice) ?? null) === null ? [{ indice, texto: textoDe(b) }] : []))
+  const datos = proponerDatos(previas)
+  return datos && { ...datos, usar: true }
+}
+
+/**
+ * Los datos que se le preguntan al autor AHORA. Si corto un capitulo en una de
+ * sus lineas, esa linea ya es la cabecera de un capitulo y la pregunta sobra.
+ */
+export function datosPropuestos(imp: Importacion): DatosPropuestos | null {
+  const primero = indicesMarcados(imp.cortes)[0] ?? imp.bloques.length
+  return imp.datos?.lineas.every((i) => i < primero) ? imp.datos : null
+}
+
+/**
+ * Lo que puede ser la dedicatoria: ni el titulo y el autor, si van a «Datos del
+ * libro», ni el indice escrito a mano, que Pubteca hace el suyo.
+ */
+function paraDedicatoria(imp: Importacion, bloques: readonly Bloque[]): readonly Bloque[] {
+  const datos = datosPropuestos(imp)
+  const ajenas = new Set([...(datos?.usar ? datos.lineas : []), ...lineasDelIndice(imp).keys()].map((i) => imp.bloques[i]?.id))
+  return bloques.filter((b) => !ajenas.has(b.id))
+}
+
 /**
  * Como sale la pantalla la primera vez: todo plegado, salvo que haya un solo
  * capitulo o ninguno. Entonces la lista no dice nada y casi seguro faltan
  * cortes, asi que el texto sale a la vista.
  */
-function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo'>): Importacion {
+function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo' | 'datos'>): Importacion {
   const marcados = indicesMarcados(imp.cortes)
   return {
     ...imp,
+    datos: datosDe(imp),
     viendo: 0,
     abiertos: marcados.length <= 1 ? [ANTES, ...marcados] : [],
     dudasAbiertas: [],
@@ -338,6 +391,9 @@ export function reducirImportacion(imp: Importacion, a: AccionImportacion): Impo
     case 'huerfanos':
       return { ...imp, huerfanos: a.destino }
 
+    case 'datos':
+      return imp.datos ? { ...imp, datos: { ...imp.datos, ...a.cambios } } : imp
+
     case 'abrir': {
       const otros = imp.abiertos.filter((i) => i !== a.seccion)
       if (!a.abierta) return { ...imp, abiertos: otros }
@@ -369,10 +425,30 @@ export interface VistaImportacion {
   readonly resumen: ResumenImportacion
 }
 
+/**
+ * Los capitulos que salen de los cortes marcados, sin las lineas del indice.
+ *
+ * Con una dedicatoria en su pagina que se tomo por un capitulo («Para mi
+ * madre»), el indice que va detras quedaba como su texto: se publicaba ahi, y el
+ * capitulo dejaba de avisar de que esta vacio. Si el autor corta en «Índice» es
+ * que quiere el suyo, y entonces si lleva sus lineas.
+ */
+function repartir(imp: Importacion, nuevoId: (prefijo: string) => string): Aplicado & { readonly marcados: readonly Corte[] } {
+  const marcados = imp.cortes.filter((c) => c.marcado)
+  const { capitulos, huerfanos } = aplicarCortes(imp.bloques, marcados, nuevoId)
+  const delIndice = new Set([...lineasDelIndice(imp).keys()].map((i) => imp.bloques[i]?.id))
+  return {
+    marcados,
+    huerfanos,
+    capitulos: capitulos.map((c, k) =>
+      encabezaIndice(textoDe(imp.bloques[marcados[k]?.indice ?? -1])) ? c : { ...c, bloques: c.bloques.filter((b) => !delIndice.has(b.id)) },
+    ),
+  }
+}
+
 /** Lo que saldria si el autor confirmara ahora mismo. */
 export function vistaImportacion(imp: Importacion): VistaImportacion {
-  const marcados = imp.cortes.filter((c) => c.marcado)
-  const { capitulos, huerfanos } = aplicarCortes(imp.bloques, marcados, idsDeVista())
+  const { capitulos, huerfanos, marcados } = repartir(imp, idsDeVista())
   return {
     capitulos,
     indices: marcados.map((c) => c.indice),
@@ -446,7 +522,7 @@ export function desdePropuesta(propuesta: Propuesta, nombre: string, tieneDedica
  */
 function destinoInicial(imp: Importacion, tieneDedicatoria: boolean): DestinoHuerfanos {
   if (tieneDedicatoria) return 'fuera'
-  const textos = vistaImportacion(imp).huerfanos.filter(esTexto)
+  const textos = paraDedicatoria(imp, vistaImportacion(imp).huerfanos).filter(esTexto)
   return textos.length > 0 && textos.length <= 6 ? 'dedicatoria' : 'fuera'
 }
 
@@ -605,6 +681,8 @@ export function desdeParrafos(
 export interface Resultado {
   readonly capitulos: readonly Capitulo[]
   readonly extras: readonly Extra[]
+  /** El titulo y el autor confirmados, para «Datos del libro». */
+  readonly datos: { readonly titulo: string; readonly autor: string } | null
   /** Solo las imagenes que se usan y que el EPUB puede llevar (PNG o JPG). */
   readonly imagenes: readonly ImagenImportada[]
   /** Las que venian pero no son PNG ni JPG. Se dicen, no se tiran en silencio. */
@@ -625,8 +703,7 @@ function nombreInservible(i: ImagenImportada): string {
  * pisarian en el editor.
  */
 export function resultadoImportacion(imp: Importacion, nuevoId: (prefijo: string) => string): Resultado {
-  const marcados = imp.cortes.filter((c) => c.marcado)
-  const { capitulos, huerfanos } = aplicarCortes(imp.bloques, marcados, nuevoId)
+  const { capitulos, huerfanos } = repartir(imp, nuevoId)
 
   const porId = new Map(imp.imagenes.map((i) => [i.id, i]))
   const usadas = new Set<string>()
@@ -654,7 +731,7 @@ export function resultadoImportacion(imp: Importacion, nuevoId: (prefijo: string
   if (imp.huerfanos === 'dedicatoria') {
     // La dedicatoria solo lleva parrafos y versos: el motor ignora lo demas,
     // asi que el subtitulo pasa a parrafo y no se cuela nada que no saldria.
-    const bloques = huerfanos.flatMap((b): Bloque[] =>
+    const bloques = paraDedicatoria(imp, huerfanos).flatMap((b): Bloque[] =>
       b.tipo === 'parrafo' || b.tipo === 'versos'
         ? [{ ...b, id: nuevoId('b') }]
         : b.tipo === 'subtitulo'
@@ -673,9 +750,11 @@ export function resultadoImportacion(imp: Importacion, nuevoId: (prefijo: string
     }
   }
 
+  const datos = datosPropuestos(imp)
   return {
     capitulos: caps,
     extras,
+    datos: datos?.usar ? { titulo: datos.titulo.trim(), autor: datos.autor.trim() } : null,
     imagenes: imp.imagenes.filter((i) => usadas.has(i.id)),
     inservibles: [...inservibles.values()],
   }

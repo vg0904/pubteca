@@ -758,6 +758,13 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
 .flecha { flex: none; width: 0.45rem; height: 0.45rem; margin: 0 0.15rem; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .plegable[aria-expanded='true'] .flecha { transform: rotate(45deg); }
 
+/* Lo que se le pregunta al autor antes que nada: aparte de la lista, y en azul
+   como las demas cosas que la app noto y no dio por hechas. */
+.datos-manuscrito { margin: 0.2rem 0 0.8rem; padding: 0.1rem 0.9rem 0.8rem; min-width: 0; border: 1px solid color-mix(in srgb, var(--azul) 40%, transparent); border-radius: 10px; background: var(--azul-fondo); }
+.datos-manuscrito legend { float: left; width: 100%; padding: 0.6rem 0 0; font-weight: 600; }
+.datos-manuscrito .ayuda { clear: both; margin: 0 0 0.6rem; }
+.datos-manuscrito .casilla { margin-top: 0.7rem; }
+.datos-manuscrito input:disabled { opacity: 0.55; }
 .antes { padding-bottom: 0.4rem; border-bottom: 1px solid var(--borde); }
 .antes .plegable { width: 100%; }
 .antes-nombre { display: block; font-weight: 600; }
