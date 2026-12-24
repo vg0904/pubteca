@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Copia } from '../abrir-copia'
 import { useLengua, useTextos } from './contexto'
+import { useCuadro } from './cuadros'
 
 /**
  * Lo que trae una copia, ANTES de abrirla. Nada se aplica sin confirmar, y lo
@@ -25,6 +26,10 @@ export function ConfirmarCopia({
   // copia ya se leyo y espera una respuesta.
   const cuadro = useRef<HTMLElement>(null)
   useEffect(() => cuadro.current?.focus(), [])
+  const escape = (): void => {
+    if (!ocupado) alCancelar()
+  }
+  useCuadro(escape)
   const fecha = copia.creada !== null ? new Date(copia.creada).toLocaleDateString(idioma, { day: 'numeric', month: 'long', year: 'numeric' }) : null
   return (
     <section
@@ -34,7 +39,7 @@ export function ConfirmarCopia({
       aria-label={ui.copia.titulo}
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && !ocupado) alCancelar()
+        if (e.key === 'Escape') escape()
       }}
     >
       <h2>{ui.copia.titulo}</h2>

@@ -66,6 +66,10 @@ export const ui: Ui = {
     privado:
       'I cannot store anything in this browser (private window?). You can work, but closing the tab loses everything: save a backup first.',
     cargando: 'Opening…',
+    falta: {
+      libro: 'That book is not saved in this browser. If you have its backup (.zip), bring it back with “Open backup”.',
+      lista: 'The chapter list you were reviewing is not saved in this browser. Choose the file again to import it.',
+    },
   },
 
   vistaPrevia: {
@@ -148,6 +152,7 @@ export const ui: Ui = {
     conflictoDetalle:
       'To avoid wiping those changes, saving stopped here. If what you have in this tab matters to you, save a backup (.zip) before reloading.',
     recargar: 'Reload the saved book',
+    salirSinGuardar: 'This book is not being saved in this browser. If you leave, anything you do not have in a backup (.zip) is lost. Leave?',
     corto: {
       guardado: 'Saved',
       guardando: 'Saving…',
@@ -918,6 +923,7 @@ export const ui: Ui = {
     verCapitulo: 'View',
     confirmar: (n: number) => (n === 1 ? 'Import 1 chapter' : `Import ${n} chapters`),
     descartar: 'This is not it, discard',
+    confirmarDescartar: 'Discard this import? What you corrected in the chapter list is lost.',
     importando: 'Importing…',
     lineas: (n: string) => `${n} lines`,
     ilustracion: 'Illustration',

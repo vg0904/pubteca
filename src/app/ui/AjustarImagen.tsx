@@ -62,6 +62,7 @@ import type { EntregaKindle, Imagen } from '../modelo'
 import { TIENDAS, type Tienda } from '../avisos'
 import type { Accion } from '../estado'
 import { useAvisar, useDespacho, useMedios, useTextos, type MotivoAjuste } from './contexto'
+import { useCuadro } from './cuadros'
 import { useDevolverFoco } from './enfocar'
 
 /** El lado mayor del marco, en pixeles de pantalla. */
@@ -201,6 +202,7 @@ export function AjustarImagen({
     const d = marco.current
     if (d && !d.open) d.showModal()
   }, [])
+  useCuadro(alCerrar)
 
   const encuadrar = (clave: ClaveAspecto, z: number): void => {
     setAspecto(clave)

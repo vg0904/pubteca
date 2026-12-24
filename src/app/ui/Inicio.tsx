@@ -6,6 +6,7 @@ import { avisarDeCopia } from '../inicio'
 import { ConfirmarCopia } from './AbrirCopia'
 import { esArrastreDeArchivos } from './archivos'
 import { useLengua, useTextos } from './contexto'
+import { useCuadro } from './cuadros'
 import { useDevolverFoco, useFocoAlEntrar } from './enfocar'
 import { IconoEpub, IconoImpreso, IconoWeb } from './Iconos'
 import { SelectorIdioma } from './SelectorIdioma'
@@ -18,14 +19,18 @@ export function PegarTexto({ alUsar, alCancelar }: { alUsar: (texto: string, htm
   const [texto, setTexto] = useState('')
   const html = useRef<{ texto: string; html: string } | null>(null)
   useDevolverFoco()
+  // Con texto dentro no: Escape no puede tirar un manuscrito pegado.
+  const escape = (): void => {
+    if (texto.trim() === '') alCancelar()
+  }
+  useCuadro(escape)
   return (
     <div
       className="pegar"
       role="dialog"
       aria-label={ui.importar.pegar}
       onKeyDown={(e) => {
-        // Con texto dentro no: Escape no puede tirar un manuscrito pegado.
-        if (e.key === 'Escape' && texto.trim() === '') alCancelar()
+        if (e.key === 'Escape') escape()
       }}
     >
       <p className="ayuda">{ui.importar.pegarAyuda}</p>
@@ -64,6 +69,7 @@ export function PegarTexto({ alUsar, alCancelar }: { alUsar: (texto: string, htm
 export function PantallaInicio({
   proyectos,
   sinAlmacen,
+  falta,
   ocupado,
   alNuevo,
   alImportar,
@@ -79,6 +85,8 @@ export function PantallaInicio({
   /** null mientras no se sepa si hay alguno. */
   proyectos: readonly ResumenProyecto[] | null
   sinAlmacen: string | null
+  /** Lo que decia la direccion y no esta en este navegador. */
+  falta: 'libro' | 'lista' | null
   ocupado: string | null
   alNuevo: () => void
   alImportar: () => void
@@ -189,6 +197,11 @@ export function PantallaInicio({
       </header>
 
       {sinAlmacen && <p className="alerta nivel-error">{sinAlmacen}</p>}
+      {falta && (
+        <p className="alerta nivel-aviso" role="alert">
+          {ui.inicio.falta[falta]}
+        </p>
+      )}
 
       <div className="inicio-cuerpo">
         {conLibros && (

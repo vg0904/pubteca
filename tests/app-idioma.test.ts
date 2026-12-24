@@ -19,6 +19,7 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', () => undefined)
   Element.prototype.scrollIntoView = () => undefined
   localStorage.setItem(CLAVE_GUARDADA, 'es')
+  history.replaceState(null, '', '/')
   const caja = document.createElement('div')
   document.body.replaceChildren(caja)
   raiz = createRoot(caja)

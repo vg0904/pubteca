@@ -15,7 +15,8 @@ Nada de aqui puede importarse desde `src/core/`. La flecha va siempre
   `revision.ts`, `imagen-ajuste.ts` (el encuadre y el tamano de una imagen),
   `entrega.ts` (que imagenes recibe cada tienda), `formato.ts` (la mecanica de
   los numeros, sin el idioma), `navegacion.ts` (los grupos del menu y a que
-  pantalla manda cada aviso), `descarga.ts`, `preparador.ts` y
+  pantalla manda cada aviso), `direccion.ts` (que pantalla dice cada direccion y
+  que hace «Atras»), `descarga.ts`, `preparador.ts` y
   `revision-descarga.ts` (la pantalla de descarga), mas lo de H4 (`modelo`, `serializar`,
   `exportar`, `html`). Si una decision de la interfaz se puede tomar aqui, se
   toma aqui.
@@ -83,6 +84,26 @@ sin ninguno, la presentacion. Hasta que el almacen contesta no se sabe cual toca
   nadie. Lo vigila `tests/navegacion.test.ts`.
 - Un aviso que se arregla en otra pantalla lleva su «Ir» (`ui/Problemas.tsx`), y a
   «Datos del libro» se llega con el cursor ya en el campo (`irADato`).
+
+## «Atras» y recargar
+
+La pantalla abierta va en la direccion, detras de `#`: `#libro/<id>/datos`,
+`#libro/<id>/capitulos/<id>`, `#importar/<id>`. Solo lleva ids de la app, nunca
+texto del autor, y no puede ir en la ruta: GitHub Pages daria 404 al recargar.
+
+- `direccion.ts` decide (si una pantalla es una parada mas u ocupa el sitio de la
+  de antes, que se salta, por que se pregunta antes de salir), `ui/historial.ts`
+  habla con el navegador y `ui/App.tsx` los junta. Los componentes no saben nada:
+  despachan acciones, y la direccion sigue al estado.
+- Una pantalla nueva necesita su nombre en `direccion.ts` (si falta, no compila).
+- Lo que se abra encima de una pantalla (un cuadro, un menu) llama a `useCuadro`
+  (`ui/cuadros.ts`). Si no, «Atras» cambia la pantalla de debajo con el abierto.
+- Lo que espere a algo y luego cambie de libro tiene que mirar si el autor sigue
+  ahi: con «Atras» se puede ir en cualquier momento (`turno`, `ahora` y
+  `noInterrumpir` en `App.tsx`).
+- La lista de una importacion a medias se guarda (`lista-guardada.ts`), en su
+  propia base. Avisar antes de recargar no basta: Safari no lo hace en el iPad. Si
+  cambia la forma de `Importacion`, hay que subir `FORMATO_LISTA`.
 
 ## El «Deshacer» de los avisos
 

@@ -23,6 +23,7 @@ import { CONFIG_WEB_POR_DEFECTO, normalizarWeb, type ConfigWeb } from '../core/w
 import { nombreSeguro } from '../core/texto'
 import { textosLibro } from '../core/textos-libro'
 import { etiquetaNumerada, idiomaDeCabeceras } from './etiquetas'
+import type { Sitio } from './direccion'
 import { reducirImportacion, type AccionImportacion, type Importacion } from './importacion'
 import { KINDLE_PROPIO_POR_DEFECTO, type KindlePropio } from './imagen-ajuste'
 import {
@@ -104,6 +105,8 @@ export interface Estado {
   readonly bloqueActivo: string | null
   readonly foco: Foco | null
   readonly importacion: Importacion | null
+  /** El id de esa importacion, para su direccion y para guardarla a medias. */
+  readonly lista: string | null
   readonly pasado: readonly Instantanea[]
   readonly futuro: readonly Instantanea[]
   /** El grupo de la ultima edicion, para juntar lo que se escribe seguido. */
@@ -126,6 +129,7 @@ export const ESTADO_INICIAL: Estado = {
   bloqueActivo: null,
   foco: null,
   importacion: null,
+  lista: null,
   pasado: [],
   futuro: [],
   ultimoGrupo: null,
@@ -136,7 +140,10 @@ export type Accion =
   // ciclo de vida
   /** `idioma` es el del LIBRO, que empieza siendo el de la interfaz. Se cambia en «Datos del libro». */
   | { readonly tipo: 'nuevoProyecto'; readonly id: string; readonly capitulo: string; readonly bloque: string; readonly idioma?: string }
-  | { readonly tipo: 'abrir'; readonly proyecto: Proyecto; readonly imagenes: readonly Imagen[] }
+  /** `sitio`: la pantalla en la que estaba, al recargar o volver con «Atras». Sin el, el primer capitulo. */
+  | { readonly tipo: 'abrir'; readonly proyecto: Proyecto; readonly imagenes: readonly Imagen[]; readonly sitio?: Sitio }
+  /** «Atras» y «Adelante» dentro del mismo libro. Sale tambien de la importacion que hubiera encima. */
+  | { readonly tipo: 'mostrar'; readonly sitio: Sitio }
   | { readonly tipo: 'cerrar' }
   | { readonly tipo: 'irA'; readonly seccion: Seccion }
   /** A «Datos del libro», con el cursor en ese campo. */
@@ -147,7 +154,7 @@ export type Accion =
   | { readonly tipo: 'abrirExtra'; readonly id: string }
   | { readonly tipo: 'activarBloque'; readonly bloque: string | null }
   // importar
-  | { readonly tipo: 'empezarImportacion'; readonly importacion: Importacion }
+  | { readonly tipo: 'empezarImportacion'; readonly lista: string; readonly importacion: Importacion }
   | { readonly tipo: 'importacion'; readonly accion: AccionImportacion }
   | { readonly tipo: 'cancelarImportacion' }
   | {
@@ -267,7 +274,8 @@ export type Accion =
       readonly ahora: number
     }
   | { readonly tipo: 'descargado'; readonly uid: string; readonly cuando: number }
-  | { readonly tipo: 'copiaGuardada'; readonly cuando: number }
+  /** `libro`: de cual es. Al terminar una copia larga puede haber otro abierto, y ese no la tiene. */
+  | { readonly tipo: 'copiaGuardada'; readonly libro: string; readonly cuando: number }
   // Devolver algo borrado SIN deshacer lo que se hizo despues. Es el «Deshacer»
   // de los avisos: el de la barra deshace lo ultimo, y entre borrar un capitulo
   // y pulsar el boton del aviso el autor ha podido escribir o borrar otro.
@@ -594,9 +602,25 @@ function abrirEn(e: Estado, proyecto: Proyecto, imagenes: ReadonlyMap<string, Im
     extraActivo: null,
     bloqueActivo: null,
     importacion: null,
+    lista: null,
     pasado: [],
     futuro: [],
     ultimoGrupo: null,
+  }
+}
+
+/** Lleva a una pantalla del libro. Si su capitulo ya no esta, se queda en el que hubiera. */
+function enSitio(e: Estado, { seccion, parte }: Sitio): Estado {
+  const p = e.proyecto
+  return {
+    ...e,
+    pantalla: 'libro',
+    importacion: null,
+    lista: null,
+    seccion,
+    capituloActivo: seccion === 'capitulos' && p?.capitulos.some((c) => c.id === parte) ? parte : e.capituloActivo,
+    extraActivo: seccion !== 'extras' ? e.extraActivo : p?.extras.some((x) => x.id === parte) ? parte : null,
+    bloqueActivo: null,
   }
 }
 
@@ -611,8 +635,12 @@ export function reducir(e: Estado, a: Accion): Estado {
       // del libro no se piden al empezar, tienen su pantalla y la barra los pide.
       return { ...nuevo, ...pedirFoco(e, objetivoTitulo(a.capitulo), 'inicio') }
     }
-    case 'abrir':
-      return abrirEn(e, a.proyecto, new Map(a.imagenes.map((i) => [i.id, i])))
+    case 'abrir': {
+      const abierto = abrirEn(e, a.proyecto, new Map(a.imagenes.map((i) => [i.id, i])))
+      return a.sitio ? enSitio(abierto, a.sitio) : abierto
+    }
+    case 'mostrar':
+      return p ? enSitio(e, a.sitio) : e
     case 'cerrar':
       return { ...ESTADO_INICIAL, seq: e.seq }
     case 'irA':
@@ -636,11 +664,11 @@ export function reducir(e: Estado, a: Accion): Estado {
     case 'empezarImportacion':
       // Al importar mas capitulos en un libro con sus datos puestos, no se pregunta
       // por ellos: lo que hay lo escribio el autor.
-      return { ...e, pantalla: 'importar', importacion: p && (p.datos.titulo.trim() || p.datos.autor.trim()) ? { ...a.importacion, datos: null } : a.importacion }
+      return { ...e, pantalla: 'importar', lista: a.lista, importacion: p && (p.datos.titulo.trim() || p.datos.autor.trim()) ? { ...a.importacion, datos: null } : a.importacion }
     case 'importacion':
       return e.importacion ? { ...e, importacion: reducirImportacion(e.importacion, a.accion) } : e
     case 'cancelarImportacion':
-      return { ...e, pantalla: p ? 'libro' : 'inicio', importacion: null }
+      return { ...e, pantalla: p ? 'libro' : 'inicio', importacion: null, lista: null }
     case 'incorporar': {
       const imagenes = new Map(e.imagenes)
       for (const i of a.imagenes) imagenes.set(i.id, i)
@@ -668,6 +696,7 @@ export function reducir(e: Estado, a: Accion): Estado {
         ...tras,
         pantalla: 'libro',
         importacion: null,
+        lista: null,
         imagenes,
         seccion: 'capitulos',
         capituloActivo: primero ?? e.capituloActivo,
@@ -1355,7 +1384,7 @@ export function reducir(e: Estado, a: Accion): Estado {
         proyecto: { ...p, descargado: { uid: a.uid, titulo: p.datos.titulo, autor: p.datos.autor, cuando: a.cuando } },
       }
     case 'copiaGuardada':
-      return { ...e, proyecto: { ...p, ultimaCopia: a.cuando } }
+      return a.libro === p.id ? { ...e, proyecto: { ...p, ultimaCopia: a.cuando } } : e
 
     // -- historia ---------------------------------------------------------------
     case 'deshacer':

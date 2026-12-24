@@ -128,7 +128,7 @@ describe('en la importacion', () => {
 
 describe('al confirmar', () => {
   const importar = (e: Estado, imp: Importacion): Estado => {
-    const con = reducir(e, { tipo: 'empezarImportacion', importacion: imp })
+    const con = reducir(e, { tipo: 'empezarImportacion', lista: 'l', importacion: imp })
     const r = resultadoImportacion(con.importacion as Importacion, id)
     return reducir(con, { tipo: 'incorporar', idProyecto: 'p', idioma: 'es', capitulos: r.capitulos, extras: r.extras, imagenes: [], ...(r.datos ? { datos: r.datos } : {}) })
   }
@@ -148,7 +148,7 @@ describe('al confirmar', () => {
 
   it('en un libro que ya los tiene, ni se pregunta ni se tocan', () => {
     const conAutor = nuevo({ tipo: 'dato', campo: 'autor', valor: 'Otra Autora', ahora: 0 })
-    expect(reducir(conAutor, { tipo: 'empezarImportacion', importacion: portadilla() }).importacion?.datos).toBeNull()
+    expect(reducir(conAutor, { tipo: 'empezarImportacion', lista: 'l', importacion: portadilla() }).importacion?.datos).toBeNull()
     expect(datos(importar(conAutor, portadilla()))).toBe(' / Otra Autora')
   })
 })

@@ -211,6 +211,8 @@ main:focus, .principal:focus-visible, .inicio:focus-visible, h1:focus, .confirma
    puede dejar la pagina en blanco. */
 .inicio.cargando > * { animation: inicio-espera 0.4s step-end; }
 @keyframes inicio-espera { from { visibility: hidden; } }
+/* Al recargar dentro de un libro. Casi siempre abre antes de que se lea. */
+.volviendo { padding: 3rem 1.2rem; text-align: center; color: var(--suave); animation: inicio-espera 0.4s step-end; }
 /* Quien ya tiene libros viene a por ellos: la marca se encoge y la lista sube. */
 .con-libros { padding-top: 1.6rem; }
 .con-libros .inicio-marca h1 { font-size: 1.45rem; gap: 0.6rem; }
