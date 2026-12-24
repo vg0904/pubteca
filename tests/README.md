@@ -52,6 +52,7 @@ proteger. Un test que nunca falla no protege nada.
 | `descarga.test.ts` | Los archivos que se descargan, sin pantalla: que parte del libro deja viejo cada uno (los EPUB, la portada, el interior y la cubierta), cuando se preparan solos y desde que peso no, y la revision unica con un libro generado de verdad (cada aviso una vez, y con su sitio) |
 | `preparador.test.ts` | Que lo preparado se conserve mientras el libro no cambie y nunca se de el de antes: un trabajo cada vez, lo que llega tarde, deshacer a mitad, un fallo |
 | `editor-dom.test.ts` | El puente `contenteditable` <-> tramos y el pegado desde Word y Google Docs |
+| `numero-escrito.test.ts` | Escribir en un campo de numero: borrar no repone el valor viejo delante de lo que se escribe, los decimales a medias, lo que se sale de rango, y seguir a deshacer |
 | `navegacion.test.ts` | Que el menu lleve a todas las pantallas, que un aviso que nombra otra pantalla lleve a ella, y que a «Datos del libro» se llegue (y se vuelva al deshacer) con el cursor en su campo |
 | `indice.test.ts` | El indice y la barra pintados sin navegador: los capitulos en su lista y las demas pantallas fuera de ella, el titulo como boton, y que la copia vieja se diga tambien en el menu «⋯» |
 | `almacen.test.ts` | IndexedDB, incluido que una pestaña atrasada no pise lo guardado por otra, y la version minima con la que se guarda cada libro |

@@ -313,6 +313,10 @@ toco se guarda igual que antes, y uno que si, como formato 3 (ver
 - `fuentes.ts` trae las cinco letras de `public/fuentes/cubierta/`.
 - `avisos.ts`, sus avisos con su nivel.
 
+Lo que se teclea en un campo de numero (el ancho del lomo, el encuadre, los
+margenes del impreso) lo lee `numero-escrito.ts` (puro): borrar no repone el
+valor viejo, y un decimal a medias no se pierde.
+
 El estilo puede estar sin elegir (`estilo: null`), y entonces lo decide
 `estiloDe` en el core, en un solo sitio: con dibujo, el Mínimo (el dibujo ya trae
 su titulo); sin el, el Clásico (el Mínimo dejaria una cubierta sin titulo). La

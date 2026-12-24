@@ -1378,8 +1378,14 @@ export const ui: Ui = {
       lomoEstrecho: { que: 'The spine has no text', haz: 'It is so narrow it would not read.' },
       isotipoOmitido: { que: (mm: string) => `Your imprint’s symbol does not fit on the spine (${mm} mm)`, haz: 'It takes 8 mm.' },
       sinIsotipo: { que: 'There is room on the spine for your imprint’s symbol', haz: 'If you have one, upload it in “Cover and plates”.' },
-      codigoSinIsbn: { que: 'The print book ISBN is missing', haz: 'Without it there is no barcode. Amazon adds its own in the space.' },
-      codigoKdp: { que: 'The barcode space is left clear', haz: 'Amazon puts its own there.' },
+      codigoSinIsbn: {
+        que: 'The print book ISBN is missing',
+        haz: { kdp: 'Without it there is no barcode. Amazon adds its own in the space.', otros: 'Without it, the barcode space comes out blank. IngramSpark and print shops ask for your own.' },
+      },
+      codigoKdp: {
+        que: 'The barcode space is left clear',
+        haz: { kdp: 'Amazon puts its own there.', otros: 'That is for Amazon, which adds its own. Here, choose “Make it from your ISBN”.' },
+      },
       codigoMovido: { que: 'You moved the barcode', haz: 'It is no longer where Amazon puts its own. If you upload it to KDP, check in its preview that nothing is covered.' },
       velo: { que: (pieza: string) => `${pieza} has a soft shadow behind it`, haz: 'So it reads over the artwork.' },
       contrasteBajo: { que: (pieza: string, contraste: string) => `${pieza} is hard to read (contrast ${contraste}:1)`, haz: 'Try another style, another part of the artwork or another text color.' },

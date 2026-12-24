@@ -1,6 +1,7 @@
 /** Los campos de «Libro impreso» y «Cubierta»: elegir entre pocos, un deslizador, un numero en milimetros. */
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode, type Ref } from 'react'
 import { RANGOS } from '../../core/impreso/config'
+import { numeroEscrito, textoAlCambiar, type Limites } from '../numero-escrito'
 
 /**
  * Elegir uno entre dos o tres, a la vista y con el dedo. Son radios de verdad:
@@ -92,74 +93,56 @@ export function Deslizador({ etiqueta, valor, texto, min, max, paso, alCambiar, 
   )
 }
 
-/** Un numero en milimetros. Lo vacio o lo que no es numero no se manda. */
-export function Milimetros({ etiqueta, valor, alCambiar, min = RANGOS.margen.min, max = RANGOS.margen.max }: { etiqueta: string; valor: number; alCambiar: (v: number) => void; min?: number; max?: number }) {
+/** El campo donde se escribe un numero. Lo que no vale no se manda, y al salir vuelve el valor de verdad. */
+export function EntradaNumero({ valor, alCambiar, min, max, paso, vacio, ...resto }: Limites & { valor: number; paso: number; alCambiar: (v: number) => void; id?: string; disabled?: boolean; ref?: Ref<HTMLInputElement> }) {
+  const limites: Limites = { min, max, ...(vacio !== undefined ? { vacio } : {}) }
   const [texto, setTexto] = useState(String(valor))
   const [de, setDe] = useState(valor)
-  // Si el valor cambia desde fuera (deshacer, otro estilo), el campo lo sigue.
   if (de !== valor) {
     setDe(valor)
-    setTexto(String(valor))
+    setTexto(textoAlCambiar(texto, valor, limites))
   }
+  return (
+    <input
+      {...resto}
+      type="number"
+      inputMode="decimal"
+      min={min}
+      max={max}
+      step={paso}
+      value={texto}
+      onChange={(e) => {
+        setTexto(e.target.value)
+        const v = numeroEscrito(e.target.value, limites)
+        if (v !== null) alCambiar(v)
+      }}
+      onBlur={() => setTexto(String(valor))}
+    />
+  )
+}
+
+/** Un numero en milimetros. Lo vacio o lo que no es numero no se manda. */
+export function Milimetros({ etiqueta, valor, alCambiar, min = RANGOS.margen.min, max = RANGOS.margen.max }: { etiqueta: string; valor: number; alCambiar: (v: number) => void; min?: number; max?: number }) {
   return (
     <label className="campo milimetros">
       <span>{etiqueta}</span>
       <span className="numero-con-unidad">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={min}
-          max={max}
-          step={0.5}
-          value={texto}
-          onChange={(e) => {
-            setTexto(e.target.value)
-            const v = Number(e.target.value.replace(',', '.'))
-            if (e.target.value.trim() !== '' && Number.isFinite(v) && v >= min && v <= max) alCambiar(v)
-          }}
-          onBlur={() => setTexto(String(valor))}
-        />
+        <EntradaNumero valor={valor} min={min} max={max} paso={0.5} alCambiar={alCambiar} />
         <span>mm</span>
       </span>
     </label>
   )
 }
 
-/**
- * Un valor con su deslizador y su numero escrito, para afinar: lo que se
- * escribe fuera de rango, o lo que no es numero, no se manda (y al salir del
- * campo vuelve el valor de verdad). Si el valor cambia desde fuera (deshacer,
- * arrastrar), el campo lo sigue.
- */
+/** Un valor con su deslizador y su numero escrito, para afinar. */
 export function NumeroConDeslizador({ etiqueta, valor, min, max, paso, unidad, desactivado = false, alCambiar }: { etiqueta: string; valor: number; min: number; max: number; paso: number; unidad: string; desactivado?: boolean; alCambiar: (v: number) => void }) {
-  const [texto, setTexto] = useState(String(valor))
-  const [de, setDe] = useState(valor)
-  if (de !== valor) {
-    setDe(valor)
-    setTexto(String(valor))
-  }
   const id = useId()
   return (
     <div className="campo-numero">
       <label htmlFor={id}>{etiqueta}</label>
       <input type="range" min={min} max={max} step={paso} value={valor} disabled={desactivado} aria-label={etiqueta} onChange={(e) => alCambiar(Number(e.target.value))} />
       <span className="numero-con-unidad">
-        <input
-          id={id}
-          type="number"
-          inputMode="decimal"
-          min={min}
-          max={max}
-          step={paso}
-          value={texto}
-          disabled={desactivado}
-          onChange={(e) => {
-            setTexto(e.target.value)
-            const v = Number(e.target.value.replace(',', '.'))
-            if (e.target.value.trim() !== '' && Number.isFinite(v) && v >= min && v <= max) alCambiar(v)
-          }}
-          onBlur={() => setTexto(String(valor))}
-        />
+        <EntradaNumero id={id} valor={valor} min={min} max={max} paso={paso} disabled={desactivado} alCambiar={alCambiar} />
         <span aria-hidden="true">{unidad}</span>
       </span>
     </div>

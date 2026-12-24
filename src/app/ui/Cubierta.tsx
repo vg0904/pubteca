@@ -12,7 +12,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { papelDe } from '../../core/impreso/config'
 import { componerCubierta, ESTILOS_ORDEN, type AvisoCubierta, type DatosCubierta, type FuentesCubierta, type RolCubierta } from '../../core/impreso/cubierta'
 import { colorDe, ESCALAS, estiloDe, LIMITE_TINTA, type Ajuste, type ColorCubierta, type ConfigCubierta, type PiezaContra, type Punto, type QuePieza, type Tono } from '../../core/impreso/cubierta-config'
-import { CORTES } from '../../core/impreso/formatos'
+import { CORTES, type Destino } from '../../core/impreso/formatos'
 import { conPpi } from '../../core/png'
 import { nombreSeguro } from '../../core/texto'
 import { descargar } from '../copia'
@@ -39,7 +39,7 @@ import { IR_DESDE_CUBIERTA } from '../navegacion'
 import type { Preparador } from '../preparador'
 import { useVentana } from './ancho'
 import { Archivo, ArchivoPreparado, DibujoHoja } from './Archivo'
-import { Casilla, NumeroConDeslizador, Opciones } from './Campos'
+import { Casilla, EntradaNumero, NumeroConDeslizador, Opciones } from './Campos'
 import { useDespacho, useMedios, useTextos } from './contexto'
 import { DatosDeImprenta } from './DatosDeImprenta'
 import { IconoListo } from './Iconos'
@@ -57,7 +57,7 @@ type Imagenes = ReadonlyMap<RolCubierta, ImageBitmap>
 const DOS_COLUMNAS = 1150
 
 /** Lo que dice cada aviso: que pasa y que hacer. */
-function textoDeAviso(a: AvisoCubierta, ui: Ui): { que: string; haz: string } {
+function textoDeAviso(a: AvisoCubierta, destino: Destino, ui: Ui): { que: string; haz: string } {
   const t = ui.cubierta.avisos
   const f = ui.formato.decimal
   switch (a.codigo) {
@@ -73,6 +73,10 @@ function textoDeAviso(a: AvisoCubierta, ui: Ui): { que: string; haz: string } {
       return { que: t.contrasteBajo.que(t.piezas[a.pieza], f(a.contraste)), haz: t.contrasteBajo.haz }
     case 'piezasSeTocan':
       return { que: t.piezasSeTocan.que(t.piezas[a.a], t.piezas[a.b]), haz: t.piezasSeTocan.haz }
+    // Solo Amazon pone su codigo en el hueco: en los demas sitios saldria en blanco.
+    case 'codigoSinIsbn':
+    case 'codigoKdp':
+      return { que: t[a.codigo].que, haz: t[a.codigo].haz[destino === 'kdp' ? 'kdp' : 'otros'] }
     case 'colorRgb':
       // No sale nunca aqui (ver avisosDeCubierta): el color se dice en su tema.
       return { que: ui.cubierta.pdf.nombres.rgb, haz: ui.cubierta.pdf.ayudas.rgb }
@@ -98,7 +102,8 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
   const preparado = useMemo(() => prepararImpreso(p, estado.imagenes, anio), [p, estado.imagenes, anio])
   const cola = useMemo(() => new ColaDeComposicion(), [])
   const [paginas, setPaginas] = useState<{ para: unknown; n: number } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  /** Con lo que lo dio: al cambiarlo (o al salir bien) deja de contar, y no tapa el «Listo». */
+  const [error, setError] = useState<{ para: unknown; texto: string } | null>(null)
   useEffect(() => {
     let vivo = true
     const espera = setTimeout(() => {
@@ -107,10 +112,12 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
           const caras = await bytesDeFamilia(preparado.config.fuente)
           const r = await cola.componer({ tipo: 'componer', id: idDePedido(), contenido: preparado.contenido, config: preparado.config, imagenes: preparado.imagenes, fuente: { id: preparado.config.fuente, caras } })
           if (!vivo || !r) return
-          if (r.tipo === 'componer') setPaginas({ para: preparado.contenido, n: r.impreso.paginas.length })
-          else if (r.tipo === 'error') setError(t.error(r.error))
+          if (r.tipo === 'componer') {
+            setPaginas({ para: preparado.contenido, n: r.impreso.paginas.length })
+            setError((e) => (e?.para === impreso.fuente ? e : null))
+          } else if (r.tipo === 'error') setError({ para: preparado, texto: t.error(r.error) })
         } catch {
-          if (vivo) setError(t.sinFuentes)
+          if (vivo) setError({ para: preparado, texto: t.sinFuentes })
         }
       })()
     }, 250)
@@ -118,15 +125,19 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
       vivo = false
       clearTimeout(espera)
     }
-  }, [preparado, cola, t])
+  }, [preparado, cola, t, impreso.fuente])
 
   // -- las letras, las imagenes y lo que se mide de los dibujos ---------------------
   const [fuentes, setFuentes] = useState<{ id: string; f: FuentesCubierta } | null>(null)
   useEffect(() => {
     let vivo = true
     fuentesDeCubierta(impreso.fuente).then(
-      (x) => vivo && setFuentes({ id: impreso.fuente, f: x }),
-      () => vivo && setError(t.sinFuentes),
+      (x) => {
+        if (!vivo) return
+        setFuentes({ id: impreso.fuente, f: x })
+        setError((e) => (e?.para === impreso.fuente ? null : e))
+      },
+      () => vivo && setError({ para: impreso.fuente, texto: t.sinFuentes }),
     )
     return () => {
       vivo = false
@@ -508,7 +519,7 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
           ESTILOS_ORDEN.map((e) => (
             <li key={e}>
               <button type="button" className={`estilo-portada${estilo === e ? ' elegido' : ''}`} disabled>
-                <span className="hueco" style={{ aspectRatio: '2 / 3' }} />
+                <span className="cubierta-espera" style={{ aspectRatio: '2 / 3' }} />
                 <span>{t.estilos.nombres[e]}</span>
               </button>
             </li>
@@ -540,14 +551,14 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
 
   const vista = !(compuesta && m && n !== null) ? (
     <section className="vista-cubierta">
-      <div className="vista-cabecera">
+      <div className="cubierta-cabecera">
         <h2>{t.vista.titulo}</h2>
       </div>
-      <span className="hueco" style={{ aspectRatio: '1.38' }} />
+      <span className="cubierta-espera" style={{ aspectRatio: '1.38' }} />
     </section>
   ) : (
     <section className="vista-cubierta">
-      <div className="vista-cabecera">
+      <div className="cubierta-cabecera">
         <h2>{t.vista.titulo}</h2>
         <label className="casilla">
           <input type="checkbox" checked={guias} onChange={(e) => setGuias(e.target.checked)} />
@@ -568,7 +579,7 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
         <label className="campo lomo-manual">
           <span>{t.vista.lomoManual}</span>
           <span className="numero-con-unidad">
-            <input ref={campoLomo} type="number" inputMode="decimal" min={0} max={120} step={0.1} value={c.lomoManual} onChange={(e) => cambiar({ lomoManual: Number(e.target.value.replace(',', '.')) || 0 })} />
+            <EntradaNumero ref={campoLomo} valor={c.lomoManual} min={0} max={120} paso={0.1} vacio={0} alCambiar={(lomoManual) => cambiar({ lomoManual })} />
             <span>mm</span>
           </span>
           <small>{t.vista.lomoManualAyuda}</small>
@@ -648,8 +659,8 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
   const resultado = (
     <div className="papel-resultado">
       <div className="estado-descarga" role="status">
-        {error ? (
-          <p className="alerta nivel-error">{error}</p>
+        {error && (error.para === preparado || error.para === impreso.fuente) ? (
+          <p className="alerta nivel-error">{error.texto}</p>
         ) : hechos.fase === 'fallo' ? (
           <p className="alerta nivel-error">
             <span>
@@ -711,7 +722,7 @@ export default function PantallaCubierta({ estado, archivos, portada }: { estado
           ) : (
             <ul className="revision">
               {avisos.map(({ aviso, nivel }, i) => {
-                const { que, haz } = textoDeAviso(aviso, ui)
+                const { que, haz } = textoDeAviso(aviso, impreso.destino, ui)
                 return (
                   <li key={i} className={`nivel-${nivel}`}>
                     <Nivel nivel={nivel} />

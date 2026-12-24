@@ -1425,8 +1425,14 @@ export const ui = {
       lomoEstrecho: { que: 'El lomo va sin texto', haz: 'Es tan estrecho que no se leería.' },
       isotipoOmitido: { que: (mm: string) => `El símbolo de tu sello no cabe en el lomo (${mm} mm)`, haz: 'Hacen falta 8 mm.' },
       sinIsotipo: { que: 'En el lomo cabe el símbolo de tu sello', haz: 'Si lo tienes, súbelo en «Portada y láminas».' },
-      codigoSinIsbn: { que: 'Falta el ISBN del libro impreso', haz: 'Sin él no hay código de barras. Amazon pone el suyo en el hueco.' },
-      codigoKdp: { que: 'El hueco del código de barras queda libre', haz: 'Amazon pone ahí el suyo.' },
+      codigoSinIsbn: {
+        que: 'Falta el ISBN del libro impreso',
+        haz: { kdp: 'Sin él no hay código de barras. Amazon pone el suyo en el hueco.', otros: 'Sin él, el hueco del código de barras sale en blanco. IngramSpark y las imprentas te piden el tuyo.' },
+      },
+      codigoKdp: {
+        que: 'El hueco del código de barras queda libre',
+        haz: { kdp: 'Amazon pone ahí el suyo.', otros: 'Eso sirve para Amazon, que pone el suyo. Aquí elige «Hacerlo con tu ISBN».' },
+      },
       codigoMovido: { que: 'Has movido el código de barras', haz: 'Ya no está donde Amazon pone el suyo. Si la subes a KDP, mira en su vista previa que no tape nada.' },
       velo: { que: (pieza: string) => `${pieza} lleva una sombra suave detrás`, haz: 'Para que se lea sobre el dibujo.' },
       contrasteBajo: { que: (pieza: string, contraste: string) => `${pieza} cuesta de leer (contraste ${contraste}:1)`, haz: 'Prueba otro estilo, otra parte del dibujo u otro color de letra.' },
