@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', () => undefined)
   Element.prototype.scrollIntoView = () => undefined
   localStorage.setItem(CLAVE_GUARDADA, 'es')
+  history.replaceState(null, '', '/')
 })
 afterEach(() => {
   raiz?.unmount()

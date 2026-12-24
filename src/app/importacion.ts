@@ -93,6 +93,8 @@ export interface Importacion {
   readonly dudasAbiertas: readonly number[]
   /** Si se ven las lineas del indice escrito a mano. */
   readonly indiceAbierto: boolean
+  /** Si el autor ya cambio algo de lo propuesto. Desplegar para mirar no cuenta. */
+  readonly corregida: boolean
 }
 
 /** La seccion con lo que hay antes del primer capitulo: la unica sin corte. */
@@ -313,7 +315,7 @@ function paraDedicatoria(imp: Importacion, bloques: readonly Bloque[]): readonly
  * capitulo o ninguno. Entonces la lista no dice nada y casi seguro faltan
  * cortes, asi que el texto sale a la vista.
  */
-function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo' | 'datos'>): Importacion {
+function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indiceAbierto' | 'viendo' | 'datos' | 'corregida'>): Importacion {
   const marcados = indicesMarcados(imp.cortes)
   return {
     ...imp,
@@ -322,10 +324,18 @@ function desplegada(imp: Omit<Importacion, 'abiertos' | 'dudasAbiertas' | 'indic
     abiertos: marcados.length <= 1 ? [ANTES, ...marcados] : [],
     dudasAbiertas: [],
     indiceAbierto: false,
+    corregida: false,
   }
 }
 
+const SOLO_MIRAR: ReadonlySet<AccionImportacion['tipo']> = new Set(['abrir', 'abrirDudas', 'abrirIndice'])
+
 export function reducirImportacion(imp: Importacion, a: AccionImportacion): Importacion {
+  const r = aplicar(imp, a)
+  return r === imp || r.corregida || SOLO_MIRAR.has(a.tipo) ? r : { ...r, corregida: true }
+}
+
+function aplicar(imp: Importacion, a: AccionImportacion): Importacion {
   switch (a.tipo) {
     case 'marcar': {
       const corte = corteEn(imp, a.indice)
@@ -339,7 +349,7 @@ export function reducirImportacion(imp: Importacion, a: AccionImportacion): Impo
     }
 
     case 'cortarAqui': {
-      if (corteEn(imp, a.indice)) return reducirImportacion(imp, { tipo: 'marcar', indice: a.indice, marcado: true })
+      if (corteEn(imp, a.indice)) return aplicar(imp, { tipo: 'marcar', indice: a.indice, marcado: true })
       // Un capitulo solo puede empezar en una linea de texto: su cabecera.
       if (!esTexto(imp.bloques[a.indice])) return imp
       const sugerida = cabeceraSugerida(imp.bloques, a.indice)

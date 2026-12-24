@@ -10,6 +10,7 @@ import { Preparador } from '../preparador'
 import { nombreDeCapitulo } from '../revision'
 import { Barra, type EstadoGuardado } from './Barra'
 import { useDespacho, useTextos } from './contexto'
+import { useCuadro } from './cuadros'
 import { useFocoAlEntrar, useFocoAlCambiar } from './enfocar'
 import { EditorCapitulo } from './EditorCapitulo'
 import { Indice } from './Indice'
@@ -34,12 +35,14 @@ const PantallaWeb = lazy(() => import('./Web'))
 export function PantallaLibro({
   estado,
   guardado,
+  alSalir,
   alGuardarCopia,
   copia,
   alImportar,
 }: {
   estado: Estado
   guardado: EstadoGuardado
+  alSalir: () => void
   alGuardarCopia: () => void
   copia: 'lista' | 'preparando' | null
   alImportar: () => void
@@ -95,6 +98,7 @@ export function PantallaLibro({
     setAbiertoEn(null)
     botonIndice.current?.focus()
   }
+  useCuadro(cerrarIndice, indiceAbierto)
 
   return (
     // Escape cierra el indice este donde este el foco: tambien en la barra, que
@@ -109,6 +113,7 @@ export function PantallaLibro({
         guardado={guardado}
         deshacer={puedeDeshacer(estado)}
         rehacer={puedeRehacer(estado)}
+        alSalir={alSalir}
         alGuardarCopia={alGuardarCopia}
         copia={copia}
         indiceAbierto={indiceAbierto}

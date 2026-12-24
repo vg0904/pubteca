@@ -5,6 +5,7 @@ import { fotograma, momentoPorDefecto, posterDeImagen } from '../medios/poster'
 import type { BloqueMedio } from '../modelo'
 import { elegirArchivos } from './archivos'
 import { useAvisar, useDespacho, useMedios, useTextos } from './contexto'
+import { useCuadro } from './cuadros'
 import { useDevolverFoco } from './enfocar'
 
 /**
@@ -37,6 +38,7 @@ export function ElegirPoster({ bloque, donde, alCerrar }: { bloque: Extract<Bloq
     const d = marco.current
     if (d && !d.open) d.showModal()
   }, [])
+  useCuadro(alCerrar)
 
   // El fotograma del momento elegido; se pide al soltar el deslizador, no en
   // cada pixel, que decodificar cuesta.

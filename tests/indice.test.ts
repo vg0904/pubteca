@@ -38,6 +38,7 @@ const barra = (e: Estado, mas: Partial<Parameters<typeof Barra>[0]> = {}): Docum
       guardado: 'guardado',
       deshacer: false,
       rehacer: false,
+      alSalir: nada,
       alGuardarCopia: nada,
       copia: null,
       indiceAbierto: false,
@@ -89,7 +90,7 @@ describe('la barra', () => {
   it('una copia que falta se dice tambien en el menu «⋯», que en el telefono es lo unico que se ve', () => {
     const nombre = (e: Estado): string | null | undefined => barra(e).querySelector('.barra-mas .menu-boton')?.getAttribute('aria-label')
     expect(nombre(libro(1))).toBe(`${es.barra.mas}. ${es.barra.copiaNunca}`)
-    expect(nombre(reducir(libro(1), { tipo: 'copiaGuardada', cuando: Date.now() }))).toBe(es.barra.mas)
+    expect(nombre(reducir(libro(1), { tipo: 'copiaGuardada', libro: libro(1).proyecto?.id ?? '', cuando: Date.now() }))).toBe(es.barra.mas)
   })
 
   it('que no se guarda se dice en los dos tamaños', () => {

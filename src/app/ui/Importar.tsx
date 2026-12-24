@@ -514,11 +514,13 @@ export function PantallaImportar({
   tieneDedicatoria,
   ocupado,
   alConfirmar,
+  alDescartar,
 }: {
   imp: Importacion
   tieneDedicatoria: boolean
   ocupado: boolean
   alConfirmar: () => void
+  alDescartar: () => void
 }) {
   const ui = useTextos()
   const despachar = useDespacho()
@@ -692,7 +694,7 @@ export function PantallaImportar({
         >
           {ocupado ? ui.importar.importando : ui.importar.confirmar(vista.capitulos.length)}
         </button>
-        <button type="button" className="boton-secundario" disabled={ocupado} onClick={() => despachar({ tipo: 'cancelarImportacion' })}>
+        <button type="button" className="boton-secundario" disabled={ocupado} onClick={alDescartar}>
           {ui.importar.descartar}
         </button>
       </div>

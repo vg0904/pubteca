@@ -253,10 +253,15 @@ describe('deshacer', () => {
     let e = libroCon(par('a'))
     e = escribir(e, 'a', [t('x')], 0)
     e = reducir(e, { tipo: 'descargado', uid: 'urn:uuid:1', cuando: 5 })
-    e = reducir(e, { tipo: 'copiaGuardada', cuando: 7 })
+    e = reducir(e, { tipo: 'copiaGuardada', libro: e.proyecto?.id ?? '', cuando: 7 })
     e = reducir(e, { tipo: 'deshacer' })
     expect(e.proyecto?.descargado?.uid).toBe('urn:uuid:1')
     expect(e.proyecto?.ultimaCopia).toBe(7)
+  })
+
+  it('la copia de OTRO libro, terminada despues de abrir este, no cuenta como suya', () => {
+    const e = libroCon(par('a'))
+    expect(reducir(e, { tipo: 'copiaGuardada', libro: 'otro', cuando: 7 }).proyecto?.ultimaCopia).toBeUndefined()
   })
 
   it('escribir lo mismo que ya habia no crea un paso', () => {

@@ -21,6 +21,7 @@ export function Barra({
   guardado,
   deshacer,
   rehacer,
+  alSalir,
   alGuardarCopia,
   copia,
   indiceAbierto,
@@ -31,6 +32,7 @@ export function Barra({
   guardado: EstadoGuardado
   deshacer: boolean
   rehacer: boolean
+  alSalir: () => void
   alGuardarCopia: () => void
   copia: 'lista' | 'preparando' | null
   /** El indice, en una pantalla estrecha: se abre con el primer boton de aqui. */
@@ -91,7 +93,7 @@ export function Barra({
       >
         {indiceAbierto ? <IconoCerrar /> : <IconoIndice />}
       </button>
-      <button type="button" className="marca" onClick={() => despachar({ tipo: 'cerrar' })} title={ui.barra.inicio}>
+      <button type="button" className="marca" onClick={alSalir} title={ui.barra.inicio}>
         <img className="logo-app" src={`${import.meta.env.BASE_URL}icono-192.png`} alt="" width={22} height={22} />
         <span className="marca-nombre">{ui.nombre}</span>
       </button>
@@ -136,7 +138,7 @@ export function Barra({
         opciones={[
           { etiqueta: textoCopia, detalle: cuando, avisa: vieja, desactivada: copia === 'preparando', accion: alGuardarCopia, className: 'solo-movil' },
           ...IDIOMAS.map((i) => ({ etiqueta: NOMBRES[i], grupo: ui.idiomaUi, marcada: i === idioma, accion: () => cambiar(i) })),
-          { etiqueta: ui.barra.inicio, accion: () => despachar({ tipo: 'cerrar' }), className: 'solo-movil' },
+          { etiqueta: ui.barra.inicio, accion: alSalir, className: 'solo-movil' },
         ]}
       />
     </header>

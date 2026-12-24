@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCuadro } from './cuadros'
 
 export interface Opcion {
   readonly etiqueta: string
@@ -86,6 +87,8 @@ export function Menu({
     setAbierto(false)
     if (devolverFoco) boton.current?.focus()
   }
+
+  useCuadro(() => cerrar(true), abierto)
 
   const teclas = (e: React.KeyboardEvent): void => {
     const items = pulsables(lista.current)

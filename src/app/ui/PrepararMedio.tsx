@@ -8,6 +8,7 @@ import { ErrorConversion, convertirEnSuHilo, type Tarea } from '../medios/hilo'
 import { analizar, medirNegro } from '../medios/inspeccionar'
 import type { Bloque, Proyecto } from '../modelo'
 import { useDespacho, useMedios, useTextos } from './contexto'
+import { useCuadro } from './cuadros'
 import { useDevolverFoco } from './enfocar'
 
 /**
@@ -89,6 +90,10 @@ export function PrepararMedio({
     tarea.current?.cancelar()
     alCerrar()
   }
+  const escape = (): void => {
+    if (fase.f !== 'guardando') cerrar()
+  }
+  useCuadro(escape)
 
   const confirmar = async (plan: PlanConvertible): Promise<void> => {
     if (!repo) return
@@ -143,7 +148,7 @@ export function PrepararMedio({
       aria-label={t.titulo(archivo.name)}
       onCancel={(e) => {
         e.preventDefault()
-        if (fase.f !== 'guardando') cerrar()
+        escape()
       }}
     >
       <header>

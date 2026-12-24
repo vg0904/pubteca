@@ -4,6 +4,7 @@ import type { Impreso, Pieza } from '../../core/impreso/plan'
 import type { PaginaCompuesta } from '../../core/impreso/tipos'
 import { pintarPagina, type ParaPintar } from '../impreso/lienzo'
 import { useTextos } from './contexto'
+import { useCuadro } from './cuadros'
 
 type Ui = ReturnType<typeof useTextos>
 
@@ -105,6 +106,8 @@ function VerPagina({ impreso, i, pintar, alCambiar, alCerrar }: { impreso: Impre
     const d = ref.current
     if (d && !d.open) d.showModal?.()
   }, [])
+  // Con close() y no con alCerrar: es el navegador quien devuelve el foco a la hoja.
+  useCuadro(() => ref.current?.close())
   const p = impreso.paginas[i] as PaginaCompuesta
   const { ancho, alto } = impreso.formato
   const px = Math.min(520, (typeof window === 'undefined' ? 520 : window.innerWidth) - 64, Math.round(((typeof window === 'undefined' ? 800 : window.innerHeight) - 170) * (ancho / alto)))

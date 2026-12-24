@@ -13,14 +13,26 @@ import {
 } from '../almacen'
 import { leerCopia, leerZip, libroDeCopia, type Copia } from '../abrir-copia'
 import { descargar, nombreDeCopia, segmentosDeCopia } from '../copia'
+import {
+  alCambiarDePantalla,
+  alLlegar,
+  direccionDe,
+  EN_EL_INICIO,
+  escribirDireccion,
+  leerDireccion,
+  loQueSePierde,
+  sitioDe,
+  type Sitio,
+} from '../direccion'
 import { ESTADO_INICIAL, reducir, trasAviso } from '../estado'
 import { exportar } from '../exportar'
 import { blobDeSegmentos, blobsDeHuecos, bytesDelProyecto, cargarFuentes } from '../generar'
 import { Guardador } from '../guardado'
 import { crearId } from '../ids'
-import { desdeDialecto, desdeParrafos, desdePropuesta, resultadoImportacion, type ImagenImportada } from '../importacion'
+import { desdeDialecto, desdeParrafos, desdePropuesta, resultadoImportacion, type ImagenImportada, type Importacion } from '../importacion'
 import { importarDocx } from '../importar/docx'
 import { ENTREGA_KINDLE_POR_DEFECTO, idsDeImagenes, idsDeMedios, type Imagen, type Proyecto } from '../modelo'
+import { abrirListas, borrarLista, guardarLista, leerLista, limpiarListas, type ListaGuardada, type Listas } from '../lista-guardada'
 import { lineasDeHtml, lineasDeTexto } from '../pegar'
 import { Repositorio } from '../repositorio'
 import { decodifica, inspeccionarArchivo } from '../subir'
@@ -31,6 +43,8 @@ import { AjustarImagen } from './AjustarImagen'
 import { ElegirPoster } from './ElegirPoster'
 import { PrepararMedio } from './PrepararMedio'
 import { limpiarOpfs } from '../medios/convertir'
+import { cerrarCuadro } from './cuadros'
+import { Historial } from './historial'
 import type { Accion, Donde } from '../estado'
 import type { BloqueMedio } from '../modelo'
 import { PantallaImportar } from './Importar'
@@ -59,7 +73,8 @@ export default function App() {
   const [repo, setRepo] = useState<Repositorio | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [importando, setImportando] = useState(false)
-  const [copia, setCopia] = useState<'preparando' | 'lista' | null>(null)
+  /** La copia que se prepara, y de que libro: se puede salir y abrir otro mientras tanto. */
+  const [copia, setCopia] = useState<{ readonly fase: 'preparando' | 'lista'; readonly libro: string } | null>(null)
   const copiaLista = useRef<{ datos: Blob; nombre: string } | null>(null)
   const [avisos, setAvisos] = useState<Aviso[]>([])
   const siguienteAviso = useRef(0)
@@ -147,6 +162,8 @@ export default function App() {
    * encima borraria esos cambios sin avisar; ver guardarProyecto.
    */
   const [conflicto, setConflicto] = useState<string | null>(null)
+  /** Donde se guarda la lista de una importacion a medias. undefined: aun no se sabe; null: no se puede. */
+  const [listas, setListas] = useState<Listas | null | undefined>(undefined)
   /** Nace con el almacen: ver el efecto que lo abre. */
   const [guardador, setGuardador] = useState<Guardador | null>(null)
 
@@ -156,8 +173,17 @@ export default function App() {
   // nuevo a mitad de un libro no lo sabe, toma lo de esta misma pestaña por un
   // cambio de otra y deja de guardar. Pasaba al cambiar de idioma.
   useEffect(() => {
+    // En desarrollo, React hace esto dos veces: lo que traiga la primera ya no
+    // cuenta, o quedarian dos Guardador, y el segundo no sabria nada del libro
+    // que se abre solo al recargar.
+    let vivo = true
+    abrirListas().then(
+      (l) => (vivo ? setListas(l) : l.close()),
+      () => vivo && setListas(null),
+    )
     abrirAlmacen()
       .then(async (d) => {
+        if (!vivo) return d.close()
         setDb(d)
         setGuardador(
           new Guardador({
@@ -178,8 +204,11 @@ export default function App() {
         setProyectos(await listarProyectos(d))
       })
       .catch((e: unknown) => {
-        setSinAlmacen({ detalle: e instanceof Error ? e.message : null })
+        if (vivo) setSinAlmacen({ detalle: e instanceof Error ? e.message : null })
       })
+    return () => {
+      vivo = false
+    }
   }, [avisar])
 
   /** Guarda ya todo lo pendiente; se puede esperar antes de leer de IndexedDB. */
@@ -210,6 +239,8 @@ export default function App() {
       : estado.proyecto === guardadoHasta
         ? 'guardado'
         : 'guardando'
+
+  const seGuarda = guardado === 'guardado' || guardado === 'guardando'
 
   // Al ocultar la pestana (cerrar el portatil, cambiar de app en el iPad) se
   // guarda sin esperar: puede que no haya un despues.
@@ -305,8 +336,31 @@ export default function App() {
     despachar({ tipo: 'nuevoProyecto', id, capitulo: crearId('cap'), bloque: crearId('b'), idioma })
   }, [db, cambiarRepo, guardador, idioma])
 
+  /** Que libro se esta abriendo: si el autor se va a otro sitio mientras se lee, ya no se abre. */
+  const turno = useRef(0)
+  const abriendo = useRef(false)
+  /** Al recargar dentro de un libro, hasta que se abre: el inicio no tiene que asomar. */
+  const [volviendo, setVolviendo] = useState(() => leerDireccion(location.hash).tipo !== 'inicio')
+  /** Lo que decia la direccion y no estaba. Se dice en el inicio, a la vista. */
+  const [falta, setFalta] = useState<'libro' | 'lista' | null>(null)
+  useEffect(() => (estado.pantalla === 'inicio' ? () => setFalta(null) : undefined), [estado.pantalla])
+
+  const noAbrir = useCallback(() => {
+    turno.current++
+    setVolviendo(false)
+    if (!abriendo.current) return
+    abriendo.current = false
+    setOcupado(null)
+  }, [])
+
+  /**
+   * `otro`: mientras se leia, el autor se fue a otro sitio. `encima` va en el
+   * mismo gesto que abrir: si no, el libro contaria como una pantalla de paso.
+   */
   const abrir = useCallback(
-    async (id: string) => {
+    async (id: string, sitio?: Sitio, encima?: Accion): Promise<'abierto' | 'noEsta' | 'error' | 'otro'> => {
+      const mio = ++turno.current
+      abriendo.current = true
       setOcupado(ui.inicio.cargando)
       try {
         // Lo que quede por guardar se guarda ANTES de leer: si el autor sale y
@@ -314,27 +368,52 @@ export default function App() {
         // que escribio se perderia al seguir editando.
         await guardarYa()
         const p = db ? await leerProyecto(db, id) : null
-        if (!p) return
+        if (mio !== turno.current) return 'otro'
+        if (!p) return 'noEsta'
         // Al abrir, y solo al abrir: el historial de deshacer esta vacio, asi
         // que nada puede devolver una imagen que el libro ya no usa.
         // Si falla, el libro se abre igual: es limpieza, no puede costar el libro.
         if (db) await limpiarImagenes(db, id, idsDeImagenes(p), Date.now()).catch(() => 0)
         if (db) await limpiarMedios(db, id, idsDeMedios(p), Date.now()).catch(() => 0)
         const { repo: r, imagenes } = await Repositorio.abrir(db, id)
+        if (mio !== turno.current) return 'otro'
         cambiarRepo(r)
         // Recien leido de IndexedDB: no hay nada que volver a guardar.
         guardador?.conocer(id, p.modificado)
         setGuardadoHasta(p)
         setConflicto(null)
-        despachar({ tipo: 'abrir', proyecto: p, imagenes })
+        despachar({ tipo: 'abrir', proyecto: p, imagenes, ...(sitio ? { sitio } : {}) })
+        if (encima) despachar(encima)
+        return 'abierto'
       } catch (e) {
+        if (mio !== turno.current) return 'otro'
         avisar(e instanceof Error ? e.message : String(e), { tipo: 'error' })
+        return 'error'
       } finally {
-        setOcupado(null)
+        if (mio === turno.current) {
+          abriendo.current = false
+          setOcupado(null)
+        }
       }
     },
     [db, avisar, cambiarRepo, guardarYa, guardador, ui],
   )
+
+  const continuar = useCallback(
+    async (id: string) => {
+      setFalta(null)
+      if ((await abrir(id)) !== 'noEsta') return
+      // Se borro desde otra pestaña: la lista de aqui es de antes.
+      setFalta('libro')
+      if (db) setProyectos(await listarProyectos(db))
+    },
+    [abrir, db],
+  )
+
+  /** El «Recargar» del aviso de otra pestaña. Si alli se borro, aqui se queda abierto: es lo unico que hay. */
+  const releer = async (): Promise<void> => {
+    if (estado.proyecto && (await abrir(estado.proyecto.id, sitioDe(estado))) === 'noEsta') avisar(ui.inicio.falta.libro, { tipo: 'error' })
+  }
 
   const borrar = useCallback(
     async (p: ResumenProyecto) => {
@@ -348,6 +427,8 @@ export default function App() {
   // -- abrir una copia (.zip) ---------------------------------------------------
   // Primero se lee y se enseña lo que trae; se abre al confirmar.
   const [copiaPendiente, setCopiaPendiente] = useState<Copia | null>(null)
+  /** Mientras se guardan las imagenes de algo que esta entrando: «Atras» espera, o quedarian sueltas. */
+  const noInterrumpir = useRef(false)
 
   const leerArchivoDeCopia = useCallback(
     async (f: File) => {
@@ -380,6 +461,7 @@ export default function App() {
   const abrirCopiaPendiente = useCallback(async () => {
     const c = copiaPendiente
     if (!c) return
+    noInterrumpir.current = true
     setOcupado(ui.inicio.cargando)
     try {
       // Un libro NUEVO, con su repositorio: los ids de la copia ya son nuevos.
@@ -417,6 +499,7 @@ export default function App() {
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e), { tipo: 'error' })
     } finally {
+      noInterrumpir.current = false
       setOcupado(null)
     }
   }, [copiaPendiente, db, guardador, cambiarRepo, avisar, ui])
@@ -424,9 +507,21 @@ export default function App() {
   // -- importar ---------------------------------------------------------------
   const tieneDedicatoria = Boolean(estado.proyecto?.extras.some((x) => x.tipo === 'dedicatoria'))
 
+  /** Lo que se ve AHORA, para lo que empezo antes de una espera. */
+  const ahora = useRef(estado)
+  useEffect(() => {
+    ahora.current = estado
+  })
+
   const empezarConArchivos = useCallback(
     async (archivos: readonly File[]) => {
       if (archivos.length === 0) return
+      const para = ahora.current.proyecto?.id
+      const empezar = (importacion: Importacion): void => {
+        // Si mientras se leia el documento el autor se fue a otro libro, o al
+        // inicio, los capitulos acabarian donde no los pidio.
+        if (ahora.current.proyecto?.id === para) despachar({ tipo: 'empezarImportacion', lista: crearId('lista'), importacion })
+      }
       // Una copia se abre sola, por su camino: no es un manuscrito que cortar.
       const zip = archivos.find((f) => /\.zip$/iu.test(f.name))
       if (zip) {
@@ -446,7 +541,7 @@ export default function App() {
           if (textos.length > 0 || imagenes.length > 0) avisar(ui.importar.docxYOtros)
           const f = docx[0] as File
           const propuesta = await importarDocx(await f.arrayBuffer(), { nombreArchivo: stem(f.name), nuevoId: crearId })
-          despachar({ tipo: 'empezarImportacion', importacion: desdePropuesta(propuesta, f.name, tieneDedicatoria) })
+          empezar(desdePropuesta(propuesta, f.name, tieneDedicatoria))
           return
         }
         if (textos.length === 0) {
@@ -461,7 +556,7 @@ export default function App() {
           if (lectura.ok) imgs.push({ id: crearId('img'), nombreOriginal: f.name, bytes, info: lectura.info })
           else avisar(`${f.name}: ${ui.imagen.rechazada[lectura.motivo]}`, { tipo: 'error' })
         }
-        despachar({ tipo: 'empezarImportacion', importacion: desdeDialecto(leidos, imgs, crearId) })
+        empezar(desdeDialecto(leidos, imgs, crearId))
       } catch (e) {
         avisar(ui.importar.error(archivos[0]?.name ?? '', e instanceof Error ? e.message : String(e)), { tipo: 'error' })
       } finally {
@@ -480,15 +575,57 @@ export default function App() {
       const lineas = html ? lineasDeHtml(html) : lineasDeTexto(texto)
       despachar({
         tipo: 'empezarImportacion',
+        lista: crearId('lista'),
         importacion: desdeParrafos(lineas.length > 0 ? lineas : lineasDeTexto(texto), ui.importar.textoPegado, crearId, tieneDedicatoria),
       })
     },
     [tieneDedicatoria, ui],
   )
 
+  // -- la lista de una importacion a medias --------------------------------------
+  /** Los libros y las listas que ya se busco y no estan, o que el autor descarto. */
+  const [perdidos] = useState(() => new Set<string>())
+  /** La lista de la que se salio con «Atras» sin haber tocado nada, por si «Adelante». */
+  const dejada = useRef<(ListaGuardada & { readonly lista: string }) | null>(null)
+  /**
+   * Las listas de las que ya se salio. React guarda lo ultimo un instante despues
+   * de pintarlo: sin esto, importar nada mas verla la borraria ANTES de ese
+   * guardado, y el manuscrito se quedaria en el almacen sin nadie que lo use.
+   */
+  const [cerradas] = useState(() => new Set<string>())
+  /** Lo ultimo de la lista que llego al almacen. */
+  const listaAlDia = useRef<Importacion | null>(null)
+
+  useEffect(() => {
+    const imp = estado.importacion
+    if (!imp || !estado.lista || !listas || cerradas.has(estado.lista)) return
+    // No sube al autor ningun error: si no cabe, la lista sigue en pantalla, y al
+    // salir el navegador pregunta (ver «salir de Pubteca»).
+    guardarLista(listas, estado.lista, imp, estado.proyecto && { libro: estado.proyecto.id, ...sitioDe(estado) }, Date.now()).then(
+      () => (listaAlDia.current = imp),
+      () => undefined,
+    )
+    // Solo al corregir algo: mientras se revisa la lista, el libro no cambia.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estado.importacion, estado.lista, listas])
+
+  const cerrarLista = useCallback(() => {
+    if (!estado.lista) return
+    cerradas.add(estado.lista)
+    if (listas) void borrarLista(listas, estado.lista).catch(() => undefined)
+  }, [estado.lista, listas, cerradas])
+
+  const descartarLista = useCallback(() => {
+    if (estado.importacion?.corregida && !window.confirm(ui.importar.confirmarDescartar)) return
+    cerrarLista()
+    if (estado.lista) perdidos.add(estado.lista)
+    despachar({ tipo: 'cancelarImportacion' })
+  }, [estado.importacion, estado.lista, cerrarLista, perdidos, ui])
+
   const confirmarImportacion = useCallback(async () => {
     const imp = estado.importacion
     if (!imp) return
+    noInterrumpir.current = true
     setImportando(true)
     try {
       const r = resultadoImportacion(imp, crearId)
@@ -507,27 +644,33 @@ export default function App() {
       }
       cambiarRepo(destino)
       despachar({ tipo: 'incorporar', idProyecto: idP, idioma, capitulos: r.capitulos, extras: r.extras, imagenes, ...(r.datos ? { datos: r.datos } : {}) })
+      cerrarLista()
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e), { tipo: 'error' })
     } finally {
+      noInterrumpir.current = false
       setImportando(false)
     }
-  }, [estado.importacion, estado.proyecto, repo, db, avisar, cambiarRepo, guardador, idioma])
+  }, [estado.importacion, estado.proyecto, repo, db, avisar, cambiarRepo, guardador, idioma, cerrarLista])
 
   // -- copia (.zip) -----------------------------------------------------------
+  /** La copia ya hecha se baja YA, dentro de este clic, aunque se haya salido del libro. */
+  const bajarCopia = useCallback(() => {
+    if (!copiaLista.current || !copia) return
+    descargar(copiaLista.current.datos, copiaLista.current.nombre, 'application/zip')
+    copiaLista.current = null
+    setCopia(null)
+    despachar({ tipo: 'copiaGuardada', libro: copia.libro, cuando: Date.now() })
+  }, [copia])
+
   const guardarCopia = useCallback(async () => {
     const p = estado.proyecto
     if (!p || !repo) return
-    // Si la copia ya estaba hecha y el autor pulsa para bajarla, se baja YA,
-    // dentro de este clic.
-    if (copia === 'lista' && copiaLista.current) {
-      descargar(copiaLista.current.datos, copiaLista.current.nombre, 'application/zip')
-      copiaLista.current = null
-      setCopia(null)
-      despachar({ tipo: 'copiaGuardada', cuando: Date.now() })
+    if (copia?.fase === 'lista' && copia.libro === p.id) {
+      bajarCopia()
       return
     }
-    setCopia('preparando')
+    setCopia({ fase: 'preparando', libro: p.id })
     const empezo = performance.now()
     try {
       const [bytes, fuentes] = await Promise.all([bytesDelProyecto(p, repo), cargarFuentes()])
@@ -544,18 +687,18 @@ export default function App() {
       if (performance.now() - empezo < ESPERA_COPIA) {
         descargar(zip, nombre, 'application/zip')
         setCopia(null)
-        despachar({ tipo: 'copiaGuardada', cuando: Date.now() })
+        despachar({ tipo: 'copiaGuardada', libro: p.id, cuando: Date.now() })
       } else {
         // Safari ya no deja descargar sin otro clic: se deja lista.
         copiaLista.current = { datos: zip, nombre }
-        setCopia('lista')
+        setCopia({ fase: 'lista', libro: p.id })
         avisar(ui.barra.copiaLista)
       }
     } catch (e) {
       setCopia(null)
       avisar(e instanceof Error ? e.message : String(e), { tipo: 'error' })
     }
-  }, [estado.proyecto, estado.imagenes, repo, copia, avisar, ui])
+  }, [estado.proyecto, estado.imagenes, repo, copia, bajarCopia, avisar, ui])
 
   // -- deshacer fuera de los campos de texto ------------------------------------
   useEffect(() => {
@@ -572,6 +715,188 @@ export default function App() {
     return () => document.removeEventListener('keydown', teclas)
   }, [estado.pantalla])
 
+  // -- «Atras», «Adelante» y recargar --------------------------------------------
+  // Que hacer en cada caso se decide en direccion.ts; con el navegador habla
+  // historial.ts. Aqui se junta con lo que hay que abrir, guardar o preguntar.
+  const [historial] = useState(() => new Historial())
+  useEffect(() => historial.arrancar(), [historial])
+
+  /** Lo que decia la direccion no esta: al inicio, que es quien lo cuenta. */
+  const irseSinEl = useCallback(
+    (que: 'libro' | 'lista' | null) => {
+      // La direccion, antes que la pantalla: si no, volver al inicio seria otra parada.
+      historial.ocupar(EN_EL_INICIO)
+      despachar({ tipo: 'cerrar' })
+      setFalta(que)
+    },
+    [historial],
+  )
+
+  const volverAlLibro = useCallback(
+    async (id: string, sitio: Sitio, encima?: Accion): Promise<boolean> => {
+      const r = await abrir(id, sitio, encima)
+      if (r === 'noEsta') perdidos.add(id)
+      // El error ya se dijo en su aviso.
+      if (r === 'noEsta' || r === 'error') irseSinEl(r === 'noEsta' ? 'libro' : null)
+      return r === 'abierto'
+    },
+    [abrir, irseSinEl, perdidos],
+  )
+
+  const volverALaLista = useCallback(
+    async (lista: string, libro: string | null) => {
+      const mio = ++turno.current
+      const g = dejada.current?.lista === lista ? dejada.current : listas ? await leerLista(listas, lista).catch(() => null) : null
+      if (mio !== turno.current) return
+      if (g) cerradas.delete(lista)
+      else perdidos.add(lista)
+      const revisar: Accion | undefined = g ? { tipo: 'empezarImportacion', lista, importacion: g.importacion } : undefined
+      const de = g ? g.de : libro === null ? null : { libro, seccion: 'capitulos' as const, parte: null }
+      if (de === null) {
+        if (!revisar) return irseSinEl('lista')
+        if (ahora.current.proyecto) despachar({ tipo: 'cerrar' })
+        return despachar(revisar)
+      }
+      // Los capitulos eran para un libro: primero el, y la lista encima.
+      if (ahora.current.proyecto?.id !== de.libro) {
+        if (!(await volverAlLibro(de.libro, de, revisar))) return
+      } else if (revisar) despachar(revisar)
+      else historial.ocupar(direccionDe(ahora.current))
+      if (!revisar) avisar(ui.inicio.falta.lista, { tipo: 'error' })
+    },
+    [listas, historial, volverAlLibro, irseSinEl, avisar, perdidos, cerradas, ui],
+  )
+
+  // Al abrir la app con la direccion de un libro: recargar, una pestaña que el
+  // iPad habia cerrado, un marcador. Una sola vez, cuando ya se puede leer.
+  const arrancado = useRef(false)
+  useEffect(() => {
+    if (arrancado.current || (!guardador && !sinAlmacen)) return
+    // La de AHORA, no la de entrada: puede haber pulsado «Atras» o haber empezado
+    // un libro antes de que el almacen conteste.
+    const d = historial.aqui
+    if (d.tipo === 'importar' && listas === undefined) return
+    arrancado.current = true
+    void (async () => {
+      if (escribirDireccion(d) !== escribirDireccion(direccionDe(estado))) {
+        if (d.tipo === 'libro') await volverAlLibro(d.libro, d)
+        else if (d.tipo === 'importar') await volverALaLista(d.lista, d.libro)
+      }
+      setVolviendo(false)
+    })()
+  }, [guardador, sinAlmacen, listas, historial, estado, volverAlLibro, volverALaLista])
+
+  // Despues de buscar la de esta pestaña, que podria ser una de las viejas.
+  useEffect(() => {
+    if (listas && !volviendo) void limpiarListas(listas, Date.now()).catch(() => 0)
+  }, [listas, volviendo])
+
+  // El autor fue a otra pantalla: una parada mas. Solo cuando cambia la
+  // direccion: mientras se abre otro libro con «Atras», la pantalla sigue siendo
+  // la del de antes, y escribir en el no lo devuelve a su sitio.
+  const donde = escribirDireccion(direccionDe(estado))
+  useEffect(() => {
+    if (volviendo) return
+    const que = alCambiarDePantalla(historial.aqui, estado)
+    if (que === 'nada') return
+    noAbrir()
+    if (que === 'enSuSitio') historial.ocupar(direccionDe(estado))
+    else {
+      historial.anadir(direccionDe(estado))
+      // Ya no hay «Adelante» que valga.
+      dejada.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [donde, volviendo])
+
+  const pregunta = { libro: ui.barra.salirSinGuardar, lista: ui.importar.confirmarDescartar }
+  const mover = (): void => {
+    const m = historial.movimiento()
+    if (!m) return
+    // El almacen aun no ha contestado: lo que toque lo abre el arranque.
+    if (!arrancado.current) {
+      m.aceptar()
+      if (m.destino.tipo === 'inicio') setVolviendo(false)
+      return
+    }
+    if (noInterrumpir.current || cerrarCuadro()) {
+      m.rechazar()
+      return
+    }
+    const pierde = loQueSePierde(estado, m.destino, seGuarda)
+    if (pierde && !window.confirm(pregunta[pierde])) {
+      m.rechazar()
+      return
+    }
+    m.aceptar()
+    noAbrir()
+    if (estado.lista && estado.importacion) {
+      const { lista, importacion, proyecto } = estado
+      cerrarLista()
+      if (importacion.corregida) perdidos.add(lista)
+      else dejada.current = { lista, importacion, de: proyecto && { libro: proyecto.id, ...sitioDe(estado) } }
+    }
+    const llegada = alLlegar(m.destino, m.antes, estado, perdidos)
+    switch (llegada.que) {
+      case 'nada':
+        break
+      case 'saltar':
+        historial.ocupar(direccionDe(estado))
+        historial.seguir(m.sentido)
+        break
+      case 'inicio':
+        despachar({ tipo: 'cerrar' })
+        break
+      case 'mostrar':
+        despachar({ tipo: 'mostrar', sitio: llegada.sitio })
+        break
+      case 'abrir':
+        void volverAlLibro(llegada.libro, llegada.sitio)
+        break
+      case 'importar':
+        void volverALaLista(llegada.lista, llegada.libro)
+        break
+    }
+  }
+
+  const salirDelLibro = (): void => {
+    if (loQueSePierde(estado, EN_EL_INICIO, seGuarda) && !window.confirm(pregunta.libro)) return
+    despachar({ tipo: 'cerrar' })
+  }
+
+  // -- salir de Pubteca ----------------------------------------------------------
+  // Recargar, cerrar la pestaña o ir a otra pagina. Solo se pregunta por lo que de
+  // verdad se perderia. Safari en el iPad y el iPhone no hace caso, y por eso todo
+  // lo que se puede guardar se guarda.
+  const antesDeSalir = (e: BeforeUnloadEvent): void => {
+    void guardarYa()
+    const pierde = loQueSePierde(estado, null, seGuarda)
+    if (pierde === null || (pierde === 'lista' && listaAlDia.current === estado.importacion)) return
+    e.preventDefault()
+    e.returnValue = ''
+  }
+
+  const alNavegador = useRef({ mover, antesDeSalir })
+  useEffect(() => {
+    alNavegador.current = { mover, antesDeSalir }
+  })
+  useEffect(() => {
+    const seMovio = (): void => alNavegador.current.mover()
+    const sale = (e: BeforeUnloadEvent): void => alNavegador.current.antesDeSalir(e)
+    window.addEventListener('popstate', seMovio)
+    window.addEventListener('beforeunload', sale)
+    return () => {
+      window.removeEventListener('popstate', seMovio)
+      window.removeEventListener('beforeunload', sale)
+    }
+  }, [])
+
+  // El inicio y la lista de importar, por arriba. Entre las pantallas de un libro
+  // lo hace ui/Libro.tsx, que ademas sabe si se viene a un sitio concreto.
+  useEffect(() => {
+    if (estado.pantalla !== 'libro') window.scrollTo({ top: 0 })
+  }, [estado.pantalla])
+
   // Un aviso con «Deshacer» solo se ve mientras deshaga algo: si el capitulo ya
   // volvio por otro camino (la barra, ⌘Z), «Borraste…» seria mentira.
   const vivos = avisos.filter((a) => !a.deshacer || trasAviso(estado, a.deshacer))
@@ -584,16 +909,22 @@ export default function App() {
       <AjustarCtx.Provider value={ajustar}>
       <MultimediaCtx.Provider value={multimedia}>
         <AvisosCtx.Provider value={avisar}>
-          {estado.pantalla === 'inicio' && (
+          {estado.pantalla === 'inicio' && volviendo && (
+            <main className="volviendo" role="status">
+              {ui.inicio.cargando}
+            </main>
+          )}
+          {estado.pantalla === 'inicio' && !volviendo && (
             <PantallaInicio
               proyectos={proyectos}
               sinAlmacen={sinAlmacen && (sinAlmacen.detalle || ui.inicio.privado)}
+              falta={falta}
               ocupado={ocupado}
               alNuevo={nuevo}
               alImportar={() => void elegirManuscrito()}
               alSoltar={(a) => void empezarConArchivos(a)}
               alPegar={empezarConTexto}
-              alAbrir={(id) => void abrir(id)}
+              alAbrir={(id) => void continuar(id)}
               alBorrar={(p) => void borrar(p)}
               alAbrirCopia={() => void elegirCopia()}
               copia={copiaPendiente}
@@ -607,6 +938,7 @@ export default function App() {
               tieneDedicatoria={tieneDedicatoria}
               ocupado={importando}
               alConfirmar={() => void confirmarImportacion()}
+              alDescartar={descartarLista}
             />
           )}
           {estado.pantalla === 'libro' && estado.proyecto && conflicto === estado.proyecto.id && (
@@ -614,17 +946,21 @@ export default function App() {
               <p>
                 <strong>{ui.barra.conflicto}</strong> {ui.barra.conflictoDetalle}
               </p>
-              <button type="button" onClick={() => estado.proyecto && void abrir(estado.proyecto.id)}>
+              <button type="button" onClick={() => void releer()}>
                 {ui.barra.recargar}
               </button>
             </div>
           )}
           {estado.pantalla === 'libro' && estado.proyecto && (
             <PantallaLibro
+              // «Atras» puede pasar de un libro a otro sin pisar el inicio, y los
+              // archivos preparados y lo desplegado son del primero.
+              key={estado.proyecto.id}
               estado={estado}
               guardado={guardado}
+              alSalir={salirDelLibro}
               alGuardarCopia={() => void guardarCopia()}
-              copia={copia}
+              copia={copia && copia.libro === estado.proyecto.id ? copia.fase : null}
               alImportar={() => void elegirManuscrito()}
             />
           )}
@@ -644,8 +980,8 @@ export default function App() {
                     {ui.deshacer}
                   </button>
                 )}
-                {copia === 'lista' && a.texto === ui.barra.copiaLista && (
-                  <button type="button" onClick={() => void guardarCopia()}>
+                {copia?.fase === 'lista' && a.texto === ui.barra.copiaLista && (
+                  <button type="button" onClick={bajarCopia}>
                     {ui.barra.descargarCopia}
                   </button>
                 )}

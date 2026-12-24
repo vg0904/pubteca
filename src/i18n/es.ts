@@ -75,6 +75,11 @@ export const ui = {
     privado:
       'No puedo guardar nada en este navegador (¿ventana privada?). Puedes trabajar, pero al cerrar la pestaña se pierde todo: guarda una copia antes.',
     cargando: 'Abriendo…',
+    /** No se sabe si se borro: la direccion tambien se puede abrir en otro aparato. */
+    falta: {
+      libro: 'Ese libro no está guardado en este navegador. Si tienes su copia (.zip), recupérala con «Abrir copia».',
+      lista: 'La lista de capítulos que estabas revisando no está guardada en este navegador. Elige otra vez el archivo para importarlo.',
+    },
   },
 
   vistaPrevia: {
@@ -157,6 +162,7 @@ export const ui = {
     conflictoDetalle:
       'Para no borrar esos cambios, aquí se dejó de guardar. Si lo que tienes en esta pestaña te importa, guarda una copia (.zip) antes de recargar.',
     recargar: 'Recargar el libro guardado',
+    salirSinGuardar: 'Este libro no se está guardando en este navegador. Si sales, se pierde lo que no tengas en una copia (.zip). ¿Salir?',
     /** En una barra estrecha: caben al lado del titulo del libro. */
     corto: {
       guardado: 'Guardado',
@@ -955,6 +961,7 @@ export const ui = {
     verCapitulo: 'Ver',
     confirmar: (n: number) => (n === 1 ? 'Importar 1 capítulo' : `Importar ${n} capítulos`),
     descartar: 'No es esto, descartar',
+    confirmarDescartar: '¿Descartar esta importación? Se pierde lo que has corregido en la lista de capítulos.',
     importando: 'Importando…',
     lineas: (n: string) => `${n} líneas`,
     ilustracion: 'Ilustración',
