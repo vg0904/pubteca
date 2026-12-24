@@ -17,7 +17,7 @@ import { ALTO_EBOOK, medidasDelEbook, pintarEbook } from '../src/app/cubierta/ep
 import { controlEan } from '../src/core/impreso/ean13'
 import { conPpi, pixelesPorMetro } from '../src/core/png'
 import { ui as es } from '../src/i18n/es'
-import { configCubiertaDe, datosDeCubierta } from '../src/app/cubierta/preparar'
+import { configCubiertaDe, cubiertaAlDia, datosDeCubierta } from '../src/app/cubierta/preparar'
 import { ESTADO_INICIAL, reducir, type Accion, type Estado } from '../src/app/estado'
 import { exportar } from '../src/app/exportar'
 import { versionNecesaria, type Imagen, type Proyecto } from '../src/app/modelo'
@@ -67,6 +67,20 @@ describe('del libro de la app a la cubierta', () => {
 
   it('un libro sin tocar la cubierta usa la de por defecto', () => {
     expect(configCubiertaDe(libroDeLaApp())).toBe(CONFIG_CUBIERTA_POR_DEFECTO)
+  })
+})
+
+describe('cuando la cubierta se puede escribir', () => {
+  it('solo con las paginas, la letra y los dibujos del libro de ahora: las tres cosas llegan cada una a su hora', () => {
+    const contenido = {}
+    const libro = { contenido, fuente: 'garamond', dibujos: 'a|b' }
+    const hay = { paginasDe: contenido, fuente: 'garamond', dibujos: 'a|b' }
+    expect(cubiertaAlDia(hay, libro)).toBe(true)
+    // El lomo seria el de antes; la sinopsis, de otra letra; la portada, sin dibujo.
+    expect(cubiertaAlDia({ ...hay, paginasDe: {} }, libro)).toBe(false)
+    expect(cubiertaAlDia({ ...hay, fuente: 'otra' }, libro)).toBe(false)
+    expect(cubiertaAlDia({ ...hay, dibujos: null }, libro)).toBe(false)
+    expect(cubiertaAlDia({ paginasDe: undefined, fuente: null, dibujos: null }, libro)).toBe(false)
   })
 })
 

@@ -8,12 +8,14 @@ import { zipDeCopia } from '../src/app/copia'
 import { ESTADO_INICIAL, reducir, type Accion, type Estado } from '../src/app/estado'
 import { exportar } from '../src/app/exportar'
 import { agruparAvisos } from '../src/app/impreso/avisos'
-import { aGris, pixelesDestino, tamanosImpresos } from '../src/app/impreso/grises'
+import { aGris, pixelesDelPdf, pixelesDestino, tamanosImpresos } from '../src/app/impreso/grises'
 import { ColaDeComposicion, idDePedido } from '../src/app/impreso/hilo'
+import { pdfDelInterior, type Compuesto } from '../src/app/impreso/interior'
 import { cacheDeTrazos, pintarPagina, type Pincel } from '../src/app/impreso/lienzo'
 import { MotorImpreso, type PedidoComponer, type RespuestaImpreso } from '../src/app/impreso/motor'
 import { configDe, extrasDelImpreso, prepararImpreso } from '../src/app/impreso/preparar'
 import { versionNecesaria, type Bloque, type Capitulo, type Imagen, type Proyecto } from '../src/app/modelo'
+import type { Repositorio } from '../src/app/repositorio'
 import { CONFIG_IMPRESO_POR_DEFECTO } from '../src/core/impreso/config'
 import { familia } from '../src/core/impreso/familias'
 import { componerImpreso } from '../src/core/impreso/plan'
@@ -221,6 +223,72 @@ describe('el motor del impreso (lo que corre en su hilo)', () => {
     expect(new TextDecoder('latin1').decode(pdf.pdf)).not.toContain('/Subtype /Image')
   })
 
+  describe('el PDF que se descarga', () => {
+    const dibujo = (id: string): Bloque => ({ id: `b-${id}`, tipo: 'ilustracion', imagenId: id, alt: id, decorativa: false })
+    const imagen = (id: string): Imagen => ({ id, nombreOriginal: `${id}.png`, tipo: 'png', bytes: 10, ancho: 1800, alto: 1200 })
+    const cap = p.capitulos[0] as Capitulo
+    const conDos: Proyecto = { ...p, capitulos: [{ ...cap, bloques: [...cap.bloques, dibujo('faro'), dibujo('barco')] }, ...p.capitulos.slice(1)] }
+    const repo = { blob: (id: string): Blob | undefined => new Blob([id]) }
+    /** Componer y escribir con el motor de verdad, como lo hace su hilo, y apuntar que dibujo se leyo. */
+    const banco = () => {
+      const m = new MotorImpreso()
+      const leidos: string[] = []
+      const compuestoDe = (e: Estado): Compuesto => {
+        const x = prepararImpreso(e.proyecto as Proyecto, e.imagenes, 2026)
+        const pedidoX: PedidoComponer = { ...pedido, id: idDePedido(), contenido: x.contenido, config: x.config, imagenes: x.imagenes }
+        const r = m.atender(pedidoX)
+        if (r.tipo !== 'componer') throw new Error(r.tipo === 'error' ? r.error : r.tipo)
+        return { pedido: pedidoX, impreso: r.impreso, idDeClave: x.idDeClave }
+      }
+      const escribir = (c: Compuesto, e: Estado, deDonde: Pick<Repositorio, 'blob'> = repo) =>
+        pdfDelInterior(c, e.proyecto as Proyecto, e.imagenes, deDonde, Date.UTC(2026, 10, 11), {
+          gris: async (b) => {
+            leidos.push(await b.text())
+            return { ancho: 2, alto: 1, pixeles: new Uint8Array([0, 255]) }
+          },
+          pedir: async (x) => m.atender(x),
+        })
+      return { compuestoDe, escribir, leidos }
+    }
+    const abierto = (): Estado => reducir(ESTADO_INICIAL, { tipo: 'abrir', proyecto: conDos, imagenes: [imagen('faro'), imagen('barco')] })
+
+    it('tras quitar un dibujo lleva el que queda, y no el quitado ni un recuadro', async () => {
+      const b = banco()
+      const antes = abierto()
+      await b.escribir(b.compuestoDe(antes), antes)
+      expect(b.leidos).toEqual(['faro', 'barco'])
+      b.leidos.length = 0
+      // «barco» pasa a llamarse como se llamaba «faro»: las claves van por posicion.
+      const despues = reducir(antes, { tipo: 'borrarBloque', donde: { tipo: 'capitulo', id: cap.id }, bloque: 'b-faro' })
+      const r = await b.escribir(b.compuestoDe(despues), despues)
+      expect(b.leidos).toEqual(['barco'])
+      expect(r.sinImagen).toEqual([])
+      expect((new TextDecoder('latin1').decode(await r.blob.arrayBuffer()).match(/\/Subtype \/Image/gu) ?? []).length).toBe(1)
+    })
+
+    it('es un PDF, con las paginas que se ven', async () => {
+      const b = banco()
+      const c = b.compuestoDe(abierto())
+      const r = await b.escribir(c, abierto())
+      expect(r.blob.type).toBe('application/pdf')
+      expect(await r.blob.slice(0, 5).text()).toBe('%PDF-')
+      expect(r.paginas).toBe(c.impreso.paginas.length)
+    })
+
+    it('una imagen que no se puede leer se dice con el nombre que le puso el autor', async () => {
+      const b = banco()
+      const r = await b.escribir(b.compuestoDe(abierto()), abierto(), { blob: (id) => (id === 'faro' ? undefined : new Blob([id])) })
+      expect(r.sinImagen).toEqual(['faro.png'])
+      expect(b.leidos).toEqual(['barco'])
+    })
+
+    it('si el motor falla, falla: nunca se da un archivo vacio', async () => {
+      const b = banco()
+      const c = b.compuestoDe(abierto())
+      await expect(pdfDelInterior(c, conDos, new Map(), repo, 0, { gris: async () => ({ ancho: 1, alto: 1, pixeles: new Uint8Array(1) }), pedir: async () => ({ tipo: 'error', id: 1, error: 'sin letra' }) })).rejects.toThrow('sin letra')
+    })
+  })
+
   it('un error vuelve como error, con su id, y no rompe el hilo', () => {
     const m = new MotorImpreso()
     const roto = { ...pedido, id: 7, fuente: { id: 'rota', caras: { ...pedido.fuente.caras, regular: new ArrayBuffer(8) } } }
@@ -358,6 +426,14 @@ describe('las imagenes, en gris y a 300 ppi', () => {
     // 4,5 in de ancho a 300 ppi son 1350 pixeles.
     expect(pixelesDestino({ ancho: 1800, alto: 1200 }, { ancho: 4.5 * 72, alto: 3 * 72 })).toEqual({ ancho: 1350, alto: 900 })
     expect(pixelesDestino({ ancho: 600, alto: 400 }, { ancho: 4.5 * 72, alto: 3 * 72 })).toEqual({ ancho: 600, alto: 400 })
+  })
+
+  it('lo que suman en el PDF sale de su tamaño impreso, no de lo que pesa el archivo', () => {
+    const pagina = (id: string): PaginaCompuesta => ({ numero: 1, folio: null, tipo: 'ilustracion', seccion: 0, renglones: [], ops: [{ op: 'imagen', id, x: 0, y: 0, ancho: 4.5 * 72, alto: 3 * 72 }] })
+    const medidas = { a: { ancho: 18_000, alto: 12_000 }, b: { ancho: 600, alto: 400 } }
+    // La misma en dos paginas va una vez en el PDF.
+    expect(pixelesDelPdf([pagina('a'), pagina('a'), pagina('b'), pagina('sin-medidas')], medidas)).toBe(1350 * 900 + 600 * 400)
+    expect(pixelesDelPdf([], medidas)).toBe(0)
   })
 
   it('una imagen que sale en dos sitios se prepara para el mas grande', () => {

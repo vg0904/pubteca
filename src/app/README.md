@@ -95,15 +95,17 @@ aviso cuyas acciones ya no cambian nada (`trasAviso`) deja de verse.
   puede llevar ademas su propio ajuste (`kindlePorImagen`), que manda sobre el de
   todas y vale aunque ese este apagado.
 
-## Descargar EPUB
+## Los archivos que se descargan
 
-Los archivos se preparan solos al entrar, y el boton solo los baja. Tiene que ser
-asi: Safari descarta una descarga que llega tarde tras el clic.
+En «Descargar EPUB», «Libro impreso» y «Cubierta» los archivos se preparan solos y
+el boton solo los baja. Tiene que ser asi: Safari descarta una descarga que llega
+tarde tras el clic.
 
 - `preparador.ts` guarda lo preparado con su HUELLA (las partes del libro de las
   que sale), hace un trabajo cada vez y suelta la memoria en cuanto el libro
-  cambia. Hay dos, uno para los EPUB y otro para la portada en JPG, y viven en
-  `ui/Libro.tsx`: por eso siguen listos al ir a otra pantalla y volver.
+  cambia. Hay cuatro (los EPUB, la portada en JPG, el interior y la cubierta) y
+  viven en `ui/Libro.tsx`: por eso siguen listos al ir a otra pantalla y volver.
+  La pantalla los usa con `ui/preparado.ts` y los pinta con `ui/Archivo.tsx`.
 - `descarga.ts` decide la huella de cada archivo. Una parte nueva del `Proyecto`
   que cambie el EPUB tiene que estar ahi, o se bajaria uno viejo: lo pregunta el
   tipo de la tabla de `tests/descarga.test.ts`. Tambien decide si se preparan
@@ -111,8 +113,15 @@ asi: Safari descarta una descarga que llega tarde tras el clic.
   dos EPUB se quedan en memoria mientras sigue escribiendo.
 - `revision-descarga.ts` junta lo que ve la app con lo que dice el motor en una
   sola lista, sin repetir: lo que hay que arreglar y lo que conviene mirar.
-- A KDP se suben dos archivos: el EPUB y la portada en JPG, que es la misma de
-  «Cubierta» (`portadaDelEbook`) y no va dentro del EPUB.
+- A KDP se suben dos archivos: el EPUB y la portada en JPG, que no va dentro del
+  EPUB. Es la que tambien se baja desde «Cubierta»: se hace una vez para las dos.
+- «Libro impreso» y «Cubierta» recomponen a cada paso de un deslizador, asi que
+  sus archivos esperan a que el autor pare (`esperaDelInterior`,
+  `esperaDeCubierta`), mas cuanto mas cuestan. El PDF del interior se escribe solo
+  hasta 100 MB de pixeles; por encima, a peticion.
+- La cubierta se compone por partes que llegan cada una a su hora. No se escribe
+  hasta que las paginas, la letra y los dibujos son los del libro de ahora
+  (`cubiertaAlDia`): si no, saldria un PDF sin dibujo o con el lomo de antes.
 
 ## Añadir audio o video
 
@@ -195,6 +204,9 @@ apunta a los capitulos y extras con sus ids nuevos.
   de su archivo.
 - `motor.ts` + `impreso.worker.ts`: componer y escribir el PDF, en su hilo.
   El PDF sale de la ULTIMA composicion, la que el autor esta viendo.
+- `interior.ts`: el PDF que se descarga. Prepara los pixeles en la pagina y se lo
+  pide al hilo, con el `idDeClave` de ESA composicion (las claves van por posicion
+  y cambian de imagen al borrar una).
 - `hilo.ts`: la cola. Mientras se compone, de lo que llega solo espera el
   ultimo (arrastrar un deslizador no encola veinte libros). Sin Worker, el
   motor corre en la pagina.
@@ -243,6 +255,7 @@ toco se guarda igual que antes, y uno que si, como formato 3 (ver
 - `capa.ts`: lo que se pinta encima de la vista y no se imprime, en su propio
   lienzo (pasar el raton no repinta la cubierta): los contornos de lo que se
   mueve, el marco con su nombre y sus asas, y las guias.
+- `archivos.ts`: el PDF y el PNG de la cubierta, de la misma cubierta compuesta.
 - `epub.ts`: la portada del ebook (la de la cubierta con su texto, por su
   corte, a 2560 px de alto, en JPEG). Se descarga para KDP y, si el autor lo
   pide, `generar.ts` la compone al generar y la pone en el EPUB de Apple Books

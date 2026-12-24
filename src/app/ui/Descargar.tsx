@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { TARIFA_POR_MB } from '../../core/reporte'
 import { descargar } from '../copia'
 import { huellaDeEpubs, huellaDePortada, nombreDePortada, pesoDeImagenes, sePreparaSolo } from '../descarga'
@@ -6,12 +6,14 @@ import { imagenesDeKindle, pesoDeMedios } from '../entrega'
 import type { Estado } from '../estado'
 import { blobDelLibro, generarLibros, portadaParaKindle, type Generado, type PortadaParaKindle } from '../generar'
 import type { Proyecto } from '../modelo'
-import type { Huella, Preparado, Preparador } from '../preparador'
+import type { Preparador } from '../preparador'
 import { revisionDeDescarga } from '../revision-descarga'
+import { Archivo, BotonBajar, DibujoHoja } from './Archivo'
 import { useAvisar, useDespacho, useMedios, useTextos } from './contexto'
 import { IconoListo } from './Iconos'
 import { ImagenesKindle } from './ImagenesKindle'
 import { Plegable } from './Plegable'
+import { useAnio, usePreparado, usePrepararSolo } from './preparado'
 import { BotonIr } from './Problemas'
 import { Monton } from './RevisionDescarga'
 import { VistaPrevia } from './VistaPrevia'
@@ -21,38 +23,6 @@ import { VistaPrevia } from './VistaPrevia'
  * todo) antes de volver a preparar.
  */
 const ESPERA = 300
-
-/** Lo que hay preparado de este libro. Vive en Libro.tsx, para no perderse al cambiar de pantalla. */
-function usePreparado<T>(preparador: Preparador<T>, huella: Huella): Preparado<T> {
-  useSyncExternalStore(preparador.suscribir, preparador.leer)
-  return preparador.de(huella)
-}
-
-/** Un archivo de una tienda: que es, lo que pesa y su boton. */
-function Archivo({ dibujo, titulo, detalle, accion }: { dibujo: ReactNode; titulo: string; detalle: ReactNode; accion: ReactNode }) {
-  return (
-    <div className="archivo">
-      <span className="archivo-dibujo">{dibujo}</span>
-      <div className="archivo-texto">
-        <h3>{titulo}</h3>
-        <p className="ayuda">{detalle}</p>
-      </div>
-      {accion}
-    </div>
-  )
-}
-
-/** «Descargar», con el nombre completo para quien no ve la tarjeta. */
-function BotonBajar({ nombre, listo, alPulsar }: { nombre: string; listo: boolean; alPulsar: () => void }) {
-  const ui = useTextos()
-  return (
-    <button type="button" className="boton-principal" aria-label={nombre} disabled={!listo} onClick={alPulsar}>
-      {ui.descargar.tiendas.descargar}
-    </button>
-  )
-}
-
-const DibujoEpub = () => <span className="dibujo-epub" aria-hidden="true" />
 
 export function PantallaDescargar({ estado, epubs, portada }: { estado: Estado; epubs: Preparador<Generado>; portada: Preparador<PortadaParaKindle> }) {
   const ui = useTextos()
@@ -64,7 +34,8 @@ export function PantallaDescargar({ estado, epubs, portada }: { estado: Estado; 
   const imagenes = estado.imagenes
   const revision = useRef<HTMLHeadingElement>(null)
 
-  const huella = useMemo(() => huellaDeEpubs(p), [p])
+  const anio = useAnio()
+  const huella = useMemo(() => huellaDeEpubs(p, anio), [p, anio])
   const huellaPortada = useMemo(() => huellaDePortada(p), [p])
   const libros = usePreparado(epubs, huella)
   const jpg = usePreparado(portada, huellaPortada)
@@ -90,16 +61,8 @@ export function PantallaDescargar({ estado, epubs, portada }: { estado: Estado; 
   // se reintenta solo, o se repetiria sin fin.
   const faltanEpubs = solo && !impide && libros.fase === 'nada'
   const faltaPortada = conDibujo && !impide && jpg.fase === 'nada'
-  useEffect(() => {
-    if (!faltanEpubs) return undefined
-    const espera = setTimeout(prepararEpubs, ESPERA)
-    return () => clearTimeout(espera)
-  }, [faltanEpubs, prepararEpubs])
-  useEffect(() => {
-    if (!faltaPortada) return undefined
-    const espera = setTimeout(prepararPortada, ESPERA)
-    return () => clearTimeout(espera)
-  }, [faltaPortada, prepararPortada])
+  usePrepararSolo(faltanEpubs ? ESPERA : null, prepararEpubs)
+  usePrepararSolo(faltaPortada ? ESPERA : null, prepararPortada)
 
   const preparando = libros.fase === 'preparando' || faltanEpubs
   const motor = generado?.motor
@@ -206,7 +169,7 @@ export function PantallaDescargar({ estado, epubs, portada }: { estado: Estado; 
           <h2>{t.tiendas.kindle}</h2>
           <p className="ayuda">{t.tiendas.kindleDetalle}</p>
           <Archivo
-            dibujo={<DibujoEpub />}
+            dibujo={<DibujoHoja />}
             titulo={t.tiendas.libro}
             detalle={
               kindle
@@ -216,7 +179,7 @@ export function PantallaDescargar({ estado, epubs, portada }: { estado: Estado; 
             accion={<BotonBajar nombre={t.tiendas.descargarKindle} listo={kindle !== undefined} alPulsar={() => bajar(kindle)} />}
           />
           <Archivo
-            dibujo={jpg.fase === 'listo' ? <img src={jpg.valor.url} alt="" /> : <DibujoEpub />}
+            dibujo={jpg.fase === 'listo' ? <img src={jpg.valor.url} alt="" /> : <DibujoHoja />}
             titulo={t.tiendas.portada}
             detalle={
               !conDibujo
@@ -262,7 +225,7 @@ export function PantallaDescargar({ estado, epubs, portada }: { estado: Estado; 
           <h2>{t.tiendas.apple}</h2>
           <p className="ayuda">{t.tiendas.appleDetalle}</p>
           <Archivo
-            dibujo={<DibujoEpub />}
+            dibujo={<DibujoHoja />}
             titulo={t.tiendas.libro}
             detalle={[apple ? tamano(apple.tamano) : aun(medios.estimado), ...(impide ? [] : [deLaPortada]), ...(conMedios ? [t.tiendas.medios(medios.videos, medios.audios)] : [])].filter(Boolean).join(' · ')}
             accion={<BotonBajar nombre={t.tiendas.descargarApple} listo={apple !== undefined} alPulsar={() => bajar(apple)} />}
