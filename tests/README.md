@@ -48,6 +48,8 @@ proteger. Un test que nunca falla no protege nada.
 | `importar-lista.test.ts` | La lista de capitulos con el texto plegado: que un capitulo sin detectar se vea faltar (dudas y buscador) y que se pueda cortar en las mismas lineas que con el documento entero a la vista |
 | `importar-docx-navegador.test.ts` | El `.docx` por el camino de mammoth que usa el NAVEGADOR (otra clave de opciones y sin `Buffer`): los demas tests van por el de Node |
 | `avisos.test.ts` | Los avisos agrupados (30 ilustraciones -> 4 renglones) y la revision antes de generar |
+| `descarga.test.ts` | La pantalla de descarga sin pantalla: que parte del libro deja viejo cada archivo, desde que peso no se prepara solo, y la revision unica con un libro generado de verdad (cada aviso una vez, y con su sitio) |
+| `preparador.test.ts` | Que lo preparado se conserve mientras el libro no cambie y nunca se de el de antes: un trabajo cada vez, lo que llega tarde, deshacer a mitad, un fallo |
 | `editor-dom.test.ts` | El puente `contenteditable` <-> tramos y el pegado desde Word y Google Docs |
 | `navegacion.test.ts` | Que el menu lleve a todas las pantallas, que un aviso que nombra otra pantalla lleve a ella, y que a «Datos del libro» se llegue (y se vuelva al deshacer) con el cursor en su campo |
 | `indice.test.ts` | El indice y la barra pintados sin navegador: los capitulos en su lista y las demas pantallas fuera de ella, el titulo como boton, y que la copia vieja se diga tambien en el menu «⋯» |

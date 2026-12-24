@@ -10,12 +10,10 @@ import {
   bloquea,
   cambioDeIdentidad,
   etiquetaReconocida,
-  imagenesDelLote,
   nombreDeCapitulo,
   nombreDeExtra,
   nombresLegibles,
   pendientesDeImagenes,
-  pendientesDeKindle,
   revisar,
   rolesDeImagenes,
 } from '../src/app/revision'
@@ -304,13 +302,6 @@ describe('lo que les queda a las imagenes antes de descargar', () => {
     expect(r.find((x) => x.clave === 'p3')?.imagenes).toEqual(['img-1', 'img-3'])
   })
 
-  it('cada renglon sabe a que tiendas les importa', () => {
-    const { p, imagenes } = conBanderas([{ alfa: true }, { p3: true }])
-    const r = pendientesDeImagenes(p, imagenes)
-    expect(r.find((x) => x.clave === 'transparencia')?.tiendas).toEqual(['kindle'])
-    expect(r.find((x) => x.clave === 'p3')?.tiendas).toEqual(['apple', 'kindle'])
-  })
-
   it('la que ya tiene su ajuste de Kindle no se queja de Kindle, pero si de Apple Books', () => {
     const { p, imagenes } = conBanderas([{ alfa: true }, { alfa: true }, { p3: true }])
     const propio = { calidad: 80, grises: false, ladoLargo: 0 }
@@ -336,30 +327,6 @@ describe('lo que les queda a las imagenes antes de descargar', () => {
     expect(ARREGLABLES_EN_LOTE).not.toContain('horizontal')
     // Ni aplana la transparencia: el fondo de un dibujo no tiene por que ser blanco.
     expect(ARREGLABLES_EN_LOTE).not.toContain('transparencia')
-  })
-
-  it('lo que solo le pasa a Kindle es lo que contesta la casilla de comprimir', () => {
-    const { p, imagenes } = conBanderas([{ alfa: true, bytes: 3_000_000 }, { p3: true }])
-    const soloKindle = pendientesDeKindle(pendientesDeImagenes(p, imagenes))
-    // La transparencia (el JPEG no la guarda) y el peso (la tarifa es por MB).
-    expect(soloKindle.map((x) => x.clave).sort()).toEqual(['peso', 'transparencia'])
-    // El P3 NO: comprimir para Kindle no arregla el color del EPUB de Apple.
-    expect(soloKindle.map((x) => x.clave)).not.toContain('p3')
-  })
-
-  it('el lote solo lista las imagenes que de verdad va a tocar, sin repetir', () => {
-    // La 1 y la 3 estan en P3 Y pesan de mas: dos renglones, una sola imagen
-    // cada una en la lista del lote. La 0 solo tiene transparencia, que el
-    // lote no toca.
-    const { p, imagenes } = conBanderas([
-      { alfa: true },
-      { p3: true, bytes: 3_000_000 },
-      { alfa: true },
-      { p3: true, bytes: 3_000_000 },
-    ])
-    const r = pendientesDeImagenes(p, imagenes)
-    expect(r.filter((x) => x.enLote).map((x) => x.clave).sort()).toEqual(['p3', 'peso'])
-    expect(imagenesDelLote(r)).toEqual(['img-1', 'img-3'])
   })
 
   it('el ajuste del lote no recorta y baja del tope de Apple Books', () => {

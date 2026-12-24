@@ -73,7 +73,7 @@ function Ranura({
               notaKindle={
                 pideJpg && imagen.tipo === 'png' ? (
                   <>
-                    {ui.portada.kindlePideJpg} <BotonIr ir={{ seccion: 'cubierta' }} />
+                    {ui.portada.kindlePideJpg} <BotonIr ir={{ seccion: 'descargar' }} />
                   </>
                 ) : undefined
               }

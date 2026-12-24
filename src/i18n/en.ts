@@ -53,6 +53,9 @@ export const ui: Ui = {
 
   vistaPrevia: {
     titulo: 'Preview',
+    resumen: 'The real EPUBs, page by page.',
+    abrir: 'Open',
+    cerrar: 'Close',
     ayuda:
       'This is the real EPUB, the same one you download, page by page. Every reading app paints it its own way: the reader chooses the type size and the margins.',
     tienda: 'Store',
@@ -452,7 +455,7 @@ export const ui: Ui = {
     contraportada: 'Back cover',
     contraportadaAyuda: 'It goes at the end of the book, as the last page.',
     incluirContraportada: 'Include the back cover in the book',
-    kindlePideJpg: 'KDP does not take PNG: download it as a JPG at the bottom of “Cover”.',
+    kindlePideJpg: 'KDP does not take PNG: “Download EPUB” has it as a JPG.',
     logo: 'The half-title page',
     logoAyuda:
       'The half-title is the title page, before the first chapter. Kindle uses no image here: there the title goes as text, which adapts on its own.',
@@ -543,76 +546,106 @@ export const ui: Ui = {
   descargar: {
     titulo: 'Download the EPUBs',
     cambiarDatos: 'Change the book details',
-    revision: 'Before generating',
-    todoBien: 'Nothing is missing from the text or the book details.',
-    generar: 'Prepare both EPUBs',
-    regenerar: 'Prepare them again',
-    generando: 'Preparing the EPUBs…',
-    bloqueado: 'Fix whatever is marked “Blocks generating” and try again.',
     kindle: 'EPUB for Kindle (KDP)',
     apple: 'EPUB for Apple Books',
-    tarifa: (dolares: string) => `delivery fee ≈ ${dolares} per sale`,
-    tarifaAyuda: 'Amazon charges delivery per MB on the 70 % royalty (US).',
-    listos: 'Ready. Download each one for its store:',
-    desactualizado: 'You changed the book after preparing them. Prepare them again to download the latest.',
-    sinFuentes:
-      'I could not load the book’s typeface (offline?). The Apple Books EPUB will use the system Baskerville.',
-    portadaConTexto: 'The Apple Books EPUB carries the cover with its text, as in “Cover”.',
-    portadaConTextoFallo: 'I could not compose the cover with its text (offline for the typefaces?): the Apple Books EPUB carries the plain artwork.',
-    resultado: 'What the check says',
-    resultadoResumen: (mensajes: number, grupos: number) =>
-      mensajes === grupos ? '' : `${mensajes} notices, grouped into ${grupos}.`,
-    verDetalle: 'See the original messages',
     afectadas: (n: number) => (n === 1 ? '1 affected' : `${n} affected`),
     reporte: 'Download the report (.txt)',
 
-    // Lo que les queda a las imagenes, antes de preparar los EPUB. RECUERDA,
-    // NO BLOQUEA: el libro se descarga igual. Ver ui/Descargar.tsx.
-    antes: {
-      titulo: 'Before you download',
-      ayuda:
-        'This is what your images still need. The warnings are on each image\u2019s card too; here you see them all together, before you upload the book.',
-      cuales: (n: number, lista: string) => (n === 1 ? lista : `${n}: ${lista}`),
-      conComprimir: 'Fixed by \u201cCompress them as JPEG for Kindle\u201d, just above.',
-      arreglar: (n: number) => (n === 1 ? 'Fix it (1 image)' : `Fix all of them (${n})`),
-      soloComprimir: 'Compress them as JPEG for Kindle',
-      comprimirPuesto: 'Done: the Kindle images will be compressed when the EPUBs are prepared.',
-      arreglando: 'Fixing\u2026',
-      hecho: (n: number) => (n === 1 ? '1 image fixed.' : `${n} images fixed.`),
-      nadaQueHacer: 'There was nothing to fix without cropping the drawing.',
-      noBloquea:
-        'You can download anyway: none of this stops you publishing. Heavy images make delivery dearer on Amazon, and small ones look blurry on big screens. What has to be fixed by cropping is left alone here: that is decided on each drawing.',
+    estado: {
+      preparando: 'Preparing the files…',
+      preparandoDetalle: 'No need to wait here: you can carry on with the book.',
+      listos: 'Ready to download',
+      limpio: '. The check found nothing.',
+      porMirar: (mirar: number) => (mirar === 1 ? '. There is 1 thing worth a look.' : `. There are ${mirar} things worth a look.`),
+      porArreglar: (arreglar: number, mirar: number) =>
+        `, but there ${arreglar === 1 ? 'is 1 thing' : `are ${arreglar} things`} to fix${mirar > 0 ? ` and ${mirar} worth a look` : ''}.`,
+      verRevision: 'See the check',
+      grande: (peso: string) => `This book carries ${peso} of images.`,
+      grandeDetalle: 'Preparing it takes a lot of memory, so it does not start until you say so.',
+      preparar: 'Prepare the files',
+      impedido: 'It cannot be downloaded yet.',
+      impedidoDetalle: 'Fix whatever says “Blocks downloading”.',
+      fallo: 'The files could not be prepared.',
+      reintentar: 'Try again',
     },
-    medios: {
-      titulo: 'Audio and video',
-      detalle: (videos: number, audios: number, tamano: string) =>
-        `${[videos === 1 ? '1 video' : videos > 1 ? `${videos} videos` : '', audios === 1 ? '1 audio clip' : audios > 1 ? `${audios} audio clips` : ''].filter(Boolean).join(' and ')} · ${tamano}`,
-      soloApple: 'Only in the Apple Books EPUB: Kindle does not take audio or video.',
-      estimado: (tamano: string) => `The Apple Books EPUB will weigh about ${tamano}.`,
-      limites: 'Apple recommends staying under 500 MB and does not accept more than 2 GB.',
+
+    tiendas: {
+      kindle: 'For Kindle',
+      kindleDetalle: 'Two files: KDP asks for them separately.',
+      apple: 'For Apple Books',
+      appleDetalle: 'A single file.',
+      libro: 'The book (EPUB)',
+      portada: 'The cover (JPG)',
+      descargar: 'Download',
+      descargarKindle: 'Download the EPUB for Kindle',
+      descargarPortada: 'Download the cover for Kindle',
+      descargarApple: 'Download the EPUB for Apple Books',
+      preparando: 'Preparing…',
+      sinPreparar: 'Not prepared',
+      aproximado: (tamano: string) => `About ${tamano}`,
+      entrega: (dolares: string) => `delivery ≈ ${dolares}`,
+      entregaAyuda: 'Amazon takes the delivery fee from each sale, per MB, on the 70 % royalty (US).',
+      medidas: (ancho: number, alto: number) => `${ancho} × ${alto}`,
+      aparte: 'The cover does not go inside the Kindle EPUB.',
+      cambiarPortada: 'Change it in “Cover”',
+      sinDibujo: 'No artwork yet',
+      portadaFallo: 'It could not be composed. Offline?',
+      conPortada: 'cover included',
+      conPortadaYTexto: 'with the cover from “Cover”',
+      sinPortada: 'no cover',
+      medios: (videos: number, audios: number) =>
+        [videos === 1 ? '1 video' : videos > 1 ? `${videos} videos` : '', audios === 1 ? '1 audio clip' : audios > 1 ? `${audios} audio clips` : ''].filter(Boolean).join(' and '),
+      sinMedios: 'Audio and video do not go to Kindle: only in the Apple Books EPUB.',
     },
+
+    revision: {
+      titulo: 'Check',
+      arreglar: 'Needs fixing',
+      mirar: 'Worth a look',
+      nadaImpide: 'None of this stops you downloading.',
+      soloEn: (tienda: string) => `${tienda} only`,
+      ver: (n: number) => `See where (${n})`,
+      ocultar: 'Hide',
+      varios: {
+        capituloSinTitulo: (n: number) => `${n} chapters have no title and no label: the book would take their first paragraph as the title.`,
+        paginaSinTitulo: (n: number) => `${n} extra pages have no title: the book would take their first paragraph as the title.`,
+      },
+      lote: {
+        titulo: (n: number) => (n === 1 ? 'Pubteca can fix 1 image without cropping it' : `Pubteca can fix ${n} images without cropping them`),
+        tambienKindle: 'They will also go to Kindle as JPEG.',
+        arreglarUna: 'Fix it',
+        arreglarVarias: 'Fix them',
+        comprimir: 'Compress for Kindle',
+        arreglando: 'Fixing…',
+        hecho: (n: number) => (n === 1 ? '1 image fixed.' : `${n} images fixed.`),
+        comprimidas: 'They will go to Kindle as JPEG.',
+        nada: 'This browser could not fix any image.',
+      },
+      identidad: 'You already downloaded it with a different title or author',
+      sinFuentes: 'The book’s typeface could not be loaded (offline?): the Apple Books EPUB will use the system Baskerville.',
+      portadaSinTexto: 'The text could not be put on the cover (offline for the typefaces?): the Apple Books EPUB carries the plain artwork.',
+    },
+
     imagenes: {
-      titulo: 'Images in each store',
-      ayuda:
-        'Apple Books does not charge for file size (it takes up to 2 GB), so your images go there exactly as you uploaded them. Amazon charges delivery per MB, so you can send Kindle a lighter version. Your originals are untouched.',
-      apple: 'Apple Books: your images, untouched',
-      appleDetalle: (n: number, peso: string) => (n === 1 ? `1 image · ${peso}` : `${n} images · ${peso}`),
-      kindle: 'Kindle (KDP)',
-      kindleDetalle: (n: number, peso: string) => (n === 1 ? `1 image · ${peso}` : `${n} images · ${peso}`),
+      sinComprimir: 'Images for Kindle: not compressed',
+      comprimidas: (calidad: number) => `Images for Kindle: JPEG, quality ${calidad}`,
+      propias: (n: number) => (n === 1 ? 'Images for Kindle: 1 with its own setting' : `Images for Kindle: ${n} with their own setting`),
+      porMb: 'Amazon charges delivery per MB.',
+      bajarian: (antes: string, ahora: string) => `As JPEG they would weigh about ${ahora} instead of ${antes}.`,
+      ahorro: (antes: string, ahora: string) => `${antes} → ${ahora}`,
+      cambiar: 'Change',
+      cerrar: 'Close',
+      ayuda: 'This only changes what Kindle receives: Apple Books gets them exactly as you uploaded them, and your originals are untouched.',
       comprimir: 'Compress them as JPEG for Kindle',
       calidad: 'Quality',
       calidadAyuda: 'Between 70 and 85 you can barely tell while reading, and the file drops a lot.',
       grises: 'Turn them black and white',
       grisesAyuda:
         'Nearly every Kindle is grey e-ink: this way they weigh considerably less and look the same on those devices.',
-      estimado: (peso: string) => `The images will come to ≈ ${peso}`,
-      ahorro: (antes: string, ahora: string) => `${antes} → ${ahora}`,
-      comprimidas: (antes: string, ahora: string) =>
-        `Kindle’s images were compressed: ${antes} → ${ahora}. Apple Books’ go untouched.`,
       sinAhorro:
         'With these images, compressing saves nothing: PNG already stores them better than JPEG. The ones that do not improve are sent as they are.',
       calculando: 'Working it out…',
-      noSePudo: 'I could not work out the size here. Prepare the EPUBs and you will see the real one.',
+      noSePudo: 'I could not work out the size here. You will see it next to the EPUB when it is ready.',
       transparencia:
         'JPEG does not keep transparency: anything transparent will come out white. Kindle does that anyway.',
       soloKindle: 'The cover and the logo do not go into the Kindle EPUB, so they are not compressed.',
@@ -629,7 +662,7 @@ export const ui: Ui = {
   },
 
   niveles: {
-    bloquea: { icono: '⛔', palabra: 'Blocks generating' },
+    bloquea: { icono: '⛔', palabra: 'Blocks downloading' },
     error: { icono: '✗', palabra: 'Error' },
     aviso: { icono: '!', palabra: 'Notice' },
     nota: { icono: 'i', palabra: 'Note' },
@@ -650,8 +683,16 @@ export const ui: Ui = {
 
   // Every group states the CONSEQUENCE for the reader, not the jargon.
   grupos: {
-    noEsImagen: { titulo: 'Images that cannot be opened', consejo: 'They do not reach the book. Export them as PNG or JPG.' },
-    faltaImagen: { titulo: 'Illustrations with no image', consejo: 'They do not reach the book. Choose the image on its card.' },
+    noEsImagen: {
+      titulo: 'Images that cannot be opened',
+      consejo: 'They do not reach the book. Export them as PNG or JPG.',
+      uno: { titulo: 'An image that cannot be opened', consejo: 'It does not reach the book. Export it as PNG or JPG.' },
+    },
+    faltaImagen: {
+      titulo: 'Illustrations with no image',
+      consejo: 'They do not reach the book. Choose the image on its card.',
+      uno: { titulo: 'An illustration has no image: it will not reach the book' },
+    },
     recursoAusente: {
       titulo: 'One image used twice in different roles',
       consejo: 'Use a different image for the logo and for the illustrations.',
@@ -659,39 +700,72 @@ export const ui: Ui = {
     transparencia: {
       titulo: 'With transparent areas: Kindle paints them white',
       consejo: 'Flatten them onto their background when you export.',
+      uno: { titulo: 'With transparent areas: Kindle paints them white', consejo: 'Flatten it onto its background when you export.' },
     },
-    cmyk: { titulo: 'In CMYK: on screen the colours come out dull or wrong', consejo: 'Convert them to sRGB.' },
+    cmyk: {
+      titulo: 'In CMYK: on screen the colours come out dull or wrong',
+      consejo: 'Convert them to sRGB.',
+      uno: { titulo: 'In CMYK: on screen the colours come out dull or wrong', consejo: 'Convert it to sRGB.' },
+    },
     p3: {
       titulo: 'In Display P3: the colours change from one reading app to another',
       consejo: 'Export them in sRGB (Procreate and the iPad use P3 by default).',
+      uno: { titulo: 'In Display P3: the colours change from one reading app to another', consejo: 'Export it in sRGB (Procreate and the iPad use P3 by default).' },
     },
-    pixeles: { titulo: 'Too large for Apple Books (over 5.6 million pixels)', consejo: 'Scale them down.' },
+    pixeles: {
+      titulo: 'Too large for Apple Books (over 5.6 million pixels)',
+      consejo: 'Scale them down.',
+      uno: { titulo: 'Too large for Apple Books (over 5.6 million pixels)', consejo: 'Scale it down.' },
+    },
     portadaLadoCorto: { titulo: 'Cover small for Apple Books', consejo: 'Apple asks for at least 1400 px on the short side.' },
     portadaBaja: { titulo: 'Cover a little short for high-resolution screens', consejo: 'KDP recommends 2500 px tall or more.' },
-    resolucion: { titulo: 'They will look blurry on large screens', consejo: 'Ideally 1600 × 2400 px (landscape, 2400 × 1600).' },
-    horizontal: { titulo: 'Landscape: on upright screens they will show smaller', consejo: '' },
+    resolucion: {
+      titulo: 'They will look blurry on large screens',
+      consejo: 'Ideally 1600 × 2400 px (landscape, 2400 × 1600).',
+      uno: { titulo: 'It will look blurry on large screens', consejo: 'Ideally 1600 × 2400 px (landscape, 2400 × 1600).' },
+    },
+    horizontal: {
+      titulo: 'Landscape: on upright screens they will show smaller',
+      consejo: '',
+      uno: { titulo: 'Landscape: on upright screens it will show smaller' },
+    },
     proporcion: { titulo: 'With empty bands on some screens', consejo: 'The ideal shape is 2:3 (1600 × 2400, for instance).' },
     peso: {
       titulo: 'Heavy: they push up Kindle’s delivery fee',
       consejo: 'Compress them: Amazon charges delivery per MB.',
+      uno: { titulo: 'Heavy: it pushes up Kindle’s delivery fee', consejo: 'Compress it: Amazon charges delivery per MB.' },
     },
     logoOpaco: { titulo: 'Logo with no transparent background: in dark mode it shows as a box', consejo: 'Upload it as a transparent PNG.' },
     sinLogoBlanco: { titulo: 'No white logo: in dark mode the logo will barely show', consejo: 'Upload the logo in black on transparent and it is generated for you.' },
     sinPortada: { titulo: 'No cover: the Apple Books EPUB comes out with no inside cover', consejo: 'Upload it in “Cover and plates”.' },
-    capituloVacio: { titulo: 'Empty chapters that do not appear in the book', consejo: '' },
+    capituloVacio: {
+      titulo: 'Empty chapters that do not appear in the book',
+      consejo: '',
+      uno: { titulo: 'A chapter is empty: it will not appear in the book' },
+    },
     sinDescripcion: {
       titulo: 'Illustrations with no description: screen readers will only say “Illustration”',
       consejo: 'Write what is in each one, or mark them as decorative.',
+      uno: { titulo: 'An illustration with no description: screen readers will only say “Illustration”', consejo: 'Write what is in it, or mark it as decorative.' },
     },
     soloApple: {
       titulo: 'Audio and video only go in the Apple Books EPUB',
       consejo: 'KDP does not accept books with audio or video: the Kindle EPUB comes out without them, and the text stays the same.',
     },
-    faltaMedio: { titulo: 'Audio or video that is not in this browser', consejo: 'It does not reach the book. Remove it and add it again.' },
-    sinPoster: { titulo: 'Videos with no poster: Apple Books will not take them', consejo: 'Choose the poster on each video card.' },
+    faltaMedio: {
+      titulo: 'Audio or video that is not in this browser',
+      consejo: 'It does not reach the book. Remove it and add it again.',
+      uno: { titulo: 'An audio or video file is not in this browser: it will not reach the book', consejo: 'Remove it and add it again.' },
+    },
+    sinPoster: {
+      titulo: 'Videos with no poster: Apple Books will not take them',
+      consejo: 'Choose the poster on each video card.',
+      uno: { titulo: 'A video has no poster: Apple Books will not take it', consejo: 'Choose it on its card.' },
+    },
     medioSinDescripcion: {
       titulo: 'Audio and video with no description: a screen reader will not know what it is',
       consejo: 'Write what can be seen and heard in each one, or mark them as atmosphere.',
+      uno: { titulo: 'Audio or video with no description: a screen reader will not know what it is', consejo: 'Write what can be seen and heard, or mark it as atmosphere.' },
     },
     otro: { titulo: '', consejo: '' },
   },

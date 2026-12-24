@@ -60,7 +60,6 @@ export function VistaPrevia({
 
   return (
     <section className="vista-epub" aria-label={ui.vistaPrevia.titulo}>
-      <h2>{ui.vistaPrevia.titulo}</h2>
       <p className="ayuda">{ui.vistaPrevia.ayuda}</p>
       <div className="vista-controles">
         <label>
