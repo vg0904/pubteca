@@ -124,3 +124,44 @@ export function Milimetros({ etiqueta, valor, alCambiar, min = RANGOS.margen.min
     </label>
   )
 }
+
+/**
+ * Un valor con su deslizador y su numero escrito, para afinar: lo que se
+ * escribe fuera de rango, o lo que no es numero, no se manda (y al salir del
+ * campo vuelve el valor de verdad). Si el valor cambia desde fuera (deshacer,
+ * arrastrar), el campo lo sigue.
+ */
+export function NumeroConDeslizador({ etiqueta, valor, min, max, paso, unidad, desactivado = false, alCambiar }: { etiqueta: string; valor: number; min: number; max: number; paso: number; unidad: string; desactivado?: boolean; alCambiar: (v: number) => void }) {
+  const [texto, setTexto] = useState(String(valor))
+  const [de, setDe] = useState(valor)
+  if (de !== valor) {
+    setDe(valor)
+    setTexto(String(valor))
+  }
+  const id = useId()
+  return (
+    <div className="campo-numero">
+      <label htmlFor={id}>{etiqueta}</label>
+      <input type="range" min={min} max={max} step={paso} value={valor} disabled={desactivado} aria-label={etiqueta} onChange={(e) => alCambiar(Number(e.target.value))} />
+      <span className="numero-con-unidad">
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step={paso}
+          value={texto}
+          disabled={desactivado}
+          onChange={(e) => {
+            setTexto(e.target.value)
+            const v = Number(e.target.value.replace(',', '.'))
+            if (e.target.value.trim() !== '' && Number.isFinite(v) && v >= min && v <= max) alCambiar(v)
+          }}
+          onBlur={() => setTexto(String(valor))}
+        />
+        <span aria-hidden="true">{unidad}</span>
+      </span>
+    </div>
+  )
+}

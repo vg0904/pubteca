@@ -260,7 +260,8 @@ describe('la configuracion de la cubierta', () => {
   it('lo que no se entiende toma su valor por defecto', () => {
     expect(normalizarCubierta(null)).toEqual(CONFIG_CUBIERTA_POR_DEFECTO)
     const c = normalizarCubierta({ estilo: 'barroco', lomoManual: -3, encuadre: { x: 7 }, fondo: 'rojo', tintas: { autor: 'clara', titulo: 'fucsia' }, codigo: 'kdp' })
-    expect(c.estilo).toBe('minimo')
+    // Un estilo que no existe es no haber elegido: sale el que toque (ver `estiloDe`).
+    expect(c.estilo).toBeNull()
     expect(c.lomoManual).toBe(0)
     expect(c.encuadre).toEqual({ x: 1, y: 0.5 })
     expect(c.fondo).toBe('')
