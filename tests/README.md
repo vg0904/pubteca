@@ -49,6 +49,8 @@ proteger. Un test que nunca falla no protege nada.
 | `importar-docx-navegador.test.ts` | El `.docx` por el camino de mammoth que usa el NAVEGADOR (otra clave de opciones y sin `Buffer`): los demas tests van por el de Node |
 | `avisos.test.ts` | Los avisos agrupados (30 ilustraciones -> 4 renglones) y la revision antes de generar |
 | `editor-dom.test.ts` | El puente `contenteditable` <-> tramos y el pegado desde Word y Google Docs |
+| `navegacion.test.ts` | Que el menu lleve a todas las pantallas, que un aviso que nombra otra pantalla lleve a ella, y que a «Datos del libro» se llegue (y se vuelva al deshacer) con el cursor en su campo |
+| `indice.test.ts` | El indice y la barra pintados sin navegador: los capitulos en su lista y las demas pantallas fuera de ella, el titulo como boton, y que la copia vieja se diga tambien en el menu «⋯» |
 | `almacen.test.ts` | IndexedDB, incluido que una pestaña atrasada no pise lo guardado por otra, y la version minima con la que se guarda cada libro |
 | `medios.test.ts` | Audio y video en el EPUB de Apple Books y su ausencia en el de Kindle, sobre `fixtures/libro-medios` (lo mismo que CI pasa por EPUBCheck): `media-type`, poster, CSS, indice en orden de lectura, accesibilidad, que un capitulo con audio vaya en un solo archivo (y en Kindle no), y que un libro sin medios no cambie ni un byte |
 | `medios-app.test.ts` | Los bloques `video` y `audio` del modelo: al dialecto y de vuelta, a la carpeta `medios/` del motor y a la copia `.zip` |

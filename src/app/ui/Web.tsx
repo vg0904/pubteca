@@ -20,6 +20,7 @@ import { bloquea, revisar } from '../revision'
 import { generarWeb, type WebGenerada } from '../web/generar'
 import { capitulosPublicados, configWeb, estadoDeEnlace, partesElegibles, problemasDeLaWeb } from '../web/preparar'
 import { useAvisar, useDespacho, useLengua, useMedios, useTextos } from './contexto'
+import { Problemas } from './Problemas'
 
 /** Lo que cambia el .zip: con cualquiera de esto distinto, el preparado ya no es el libro. */
 function huella(p: Proyecto): readonly unknown[] {
@@ -76,8 +77,9 @@ export default function PantallaWeb({ estado }: { estado: Estado }) {
 
   const partes = useMemo(() => partesElegibles(p), [p])
   const { publicados, total } = capitulosPublicados(p)
-  const problemas = useMemo(() => problemasDeLaWeb(p, revisar(p, estado.imagenes, repo?.medios() ?? new Map())), [p, estado.imagenes, repo])
+  const problemas = useMemo(() => problemasDeLaWeb(p, revisar(p, estado.imagenes, repo?.medios() ?? new Map(), ui.nombres)), [p, estado.imagenes, repo, ui])
   const noSePuede = bloquea(problemas)
+  const impiden = problemas.filter((x) => x.nivel === 'bloquea')
   const viejo = generado !== null && !mismaHuella(generado.huella, huella(p))
 
   const cambiar = (cambios: Partial<ConfigWeb>): void => cambiarWeb(despachar, cambios)
@@ -225,12 +227,10 @@ export default function PantallaWeb({ estado }: { estado: Estado }) {
           {ocupado ? t.preparando : generado ? t.otraVez : t.preparar}
         </button>
         {noSePuede && (
-          <p className="ayuda">
-            {t.bloqueado}{' '}
-            <button type="button" className="enlace" onClick={() => despachar({ tipo: 'irA', seccion: 'descargar' })}>
-              {t.irADescargar}
-            </button>
-          </p>
+          <>
+            <p className="ayuda">{t.bloqueado}</p>
+            <Problemas problemas={impiden} />
+          </>
         )}
         {ocupado && <div className="progreso" role="progressbar" aria-label={t.preparando} />}
       </section>

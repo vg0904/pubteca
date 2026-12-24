@@ -1,10 +1,30 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 export interface Opcion {
   readonly etiqueta: string
   readonly accion: () => void
   readonly desactivada?: boolean
   readonly peligro?: boolean
+  /** Una segunda linea, mas pequeña. */
+  readonly detalle?: string
+  /** Pide atencion: la copia que lleva mas de una semana sin hacerse. */
+  readonly avisa?: boolean
+  /** Una de varias que se excluyen («Español», «English»): si es la elegida. */
+  readonly marcada?: boolean
+  /** Un titulo encima de las que lo comparten y van seguidas. */
+  readonly grupo?: string
+  readonly className?: string
+}
+
+/** Las que se ven: el CSS puede quitar alguna segun el ancho, y a esa no se le puede dar el foco. */
+const pulsables = (lista: HTMLElement | null): HTMLButtonElement[] =>
+  Array.from(lista?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []).filter((b) => b.getClientRects().length > 0)
+
+/** Donde cae un menu suelto: pegado a su boton, y encima de el si debajo no cabe. */
+function sitioDe(boton: DOMRect, lista: DOMRect, alto: number): CSSProperties {
+  const cabeDebajo = boton.bottom + lista.height <= alto
+  const top = cabeDebajo ? boton.bottom : Math.max(0, boton.top - lista.height)
+  return { position: 'fixed', top, left: Math.max(4, boton.right - lista.width), right: 'auto', margin: 0 }
 }
 
 /**
@@ -14,34 +34,53 @@ export interface Opcion {
  * Es la otra mitad de cada arrastrar y soltar: en un iPad sin raton, o con el
  * teclado, arrastrar no existe, y toda accion de arrastre tiene que poder
  * hacerse desde un menu.
+ *
+ * `suelto`: para un menu dentro de una lista que se desplaza. Se coloca sobre la
+ * ventana, porque dentro de la lista el de los ultimos renglones se cortaba.
  */
 export function Menu({
   etiqueta,
   opciones,
   icono = '⋯',
   className = '',
+  desactivado = false,
+  suelto = false,
 }: {
   etiqueta: string
   opciones: readonly (Opcion | null | false)[]
   icono?: ReactNode
   className?: string
+  desactivado?: boolean
+  suelto?: boolean
 }) {
   const [abierto, setAbierto] = useState(false)
+  const [sitio, setSitio] = useState<CSSProperties | null>(null)
   const boton = useRef<HTMLButtonElement>(null)
   const lista = useRef<HTMLUListElement>(null)
   const id = useId()
   const visibles = opciones.filter((o): o is Opcion => Boolean(o))
 
+  useLayoutEffect(() => {
+    if (!abierto || !suelto || !boton.current || !lista.current) return
+    setSitio(sitioDe(boton.current.getBoundingClientRect(), lista.current.getBoundingClientRect(), window.innerHeight))
+  }, [abierto, suelto])
+
   useEffect(() => {
     if (!abierto) return
-    lista.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    pulsables(lista.current)[0]?.focus({ preventScroll: suelto })
     const fuera = (e: PointerEvent): void => {
       const t = e.target as Node
       if (!lista.current?.contains(t) && !boton.current?.contains(t)) setAbierto(false)
     }
+    // Suelto no se mueve con su lista: si se desplaza, se cierra.
+    const desplazada = (): void => setAbierto(false)
     document.addEventListener('pointerdown', fuera)
-    return () => document.removeEventListener('pointerdown', fuera)
-  }, [abierto])
+    if (suelto) window.addEventListener('scroll', desplazada, true)
+    return () => {
+      document.removeEventListener('pointerdown', fuera)
+      window.removeEventListener('scroll', desplazada, true)
+    }
+  }, [abierto, suelto])
 
   const cerrar = (devolverFoco: boolean): void => {
     setAbierto(false)
@@ -49,7 +88,7 @@ export function Menu({
   }
 
   const teclas = (e: React.KeyboardEvent): void => {
-    const items = Array.from(lista.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+    const items = pulsables(lista.current)
     const i = items.indexOf(document.activeElement as HTMLButtonElement)
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -83,27 +122,39 @@ export function Menu({
         aria-controls={abierto ? id : undefined}
         aria-label={etiqueta}
         title={etiqueta}
+        disabled={desactivado}
         onClick={() => setAbierto((a) => !a)}
       >
         {icono}
       </button>
       {abierto && (
-        <ul ref={lista} id={id} role="menu" className="menu-lista" onKeyDown={teclas}>
-          {visibles.map((o) => (
-            <li role="none" key={o.etiqueta}>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={o.desactivada}
-                className={o.peligro ? 'peligro' : undefined}
-                onClick={() => {
-                  cerrar(true)
-                  o.accion()
-                }}
-              >
-                {o.etiqueta}
-              </button>
-            </li>
+        <ul ref={lista} id={id} role="menu" className="menu-lista" style={suelto && sitio ? sitio : undefined} onKeyDown={teclas}>
+          {visibles.map((o, i) => (
+            <Fragment key={o.etiqueta}>
+              {o.grupo && o.grupo !== visibles[i - 1]?.grupo && (
+                <li role="none" className="menu-grupo" aria-hidden="true">
+                  {o.grupo}
+                </li>
+              )}
+              <li role="none" className={o.className}>
+                <button
+                  type="button"
+                  role={o.marcada === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={o.marcada}
+                  aria-label={o.grupo ? `${o.grupo}: ${o.etiqueta}` : undefined}
+                  disabled={o.desactivada}
+                  className={o.peligro ? 'peligro' : o.avisa ? 'avisa' : undefined}
+                  onClick={() => {
+                    cerrar(true)
+                    o.accion()
+                  }}
+                >
+                  {o.etiqueta}
+                  {o.detalle && <small>{o.detalle}</small>}
+                  {o.marcada && <span aria-hidden="true">✓</span>}
+                </button>
+              </li>
+            </Fragment>
           ))}
         </ul>
       )}

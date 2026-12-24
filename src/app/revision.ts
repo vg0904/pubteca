@@ -14,6 +14,7 @@ import { agrupar, tiendasDe, type Grupo, type Nivel, type Tienda } from './aviso
 import { arreglableEnLote, seArreglaEnKindle } from './imagen-ajuste'
 import { partirCabecera } from './importar/dialecto'
 import { capituloConTexto } from './estado'
+import type { Destino } from './navegacion'
 import { idsParaKindle, pesoDeMedios } from './entrega'
 import { ui as es } from '../i18n/es'
 import type { Ui } from '../i18n'
@@ -40,7 +41,7 @@ export interface Problema {
   /** `bloquea` impide generar; `error` y `aviso` no. */
   readonly nivel: 'bloquea' | 'error' | 'aviso'
   /** Donde ir para arreglarlo. */
-  readonly ir?: { readonly capitulo: string } | { readonly extra: string } | { readonly seccion: 'portada' }
+  readonly ir?: Destino
   /** A que se refiere, con el nombre que ve el autor. */
   readonly que: string
 }
@@ -102,8 +103,8 @@ export function revisar(
   n: Nombres = es.nombres,
 ): Problema[] {
   const r: Problema[] = []
-  if (p.datos.titulo.trim() === '') r.push({ clave: 'sinTitulo', nivel: 'bloquea', que: n.libro })
-  if (!p.capitulos.some(capituloConTexto)) r.push({ clave: 'sinTexto', nivel: 'bloquea', que: n.libro })
+  if (p.datos.titulo.trim() === '') r.push({ clave: 'sinTitulo', nivel: 'bloquea', ir: { dato: 'titulo' }, que: n.libro })
+  if (!p.capitulos.some(capituloConTexto)) r.push({ clave: 'sinTexto', nivel: 'bloquea', ir: { seccion: 'capitulos' }, que: n.libro })
 
   for (const [i, c] of p.capitulos.entries()) {
     if (!capituloConTexto(c)) {

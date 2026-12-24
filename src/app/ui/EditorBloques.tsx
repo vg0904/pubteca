@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { entrarEn, vecino } from '../editor-dom'
 import { objetivoVerso, type Donde, type Foco } from '../estado'
 import { crearId } from '../ids'
@@ -379,7 +379,7 @@ function LineaAviso({ grupo, imagen, rol }: { grupo: Grupo; imagen: Imagen; rol:
  * Cada tienda sale siempre, tenga avisos o no: una tienda sin avisos dice
  * «lista», que es informacion, no silencio. El reparto, en `avisos.ts`.
  */
-export function AvisosDeImagen({ imagen, rol, notaKindle }: { imagen: Imagen; rol: RolAvisos; notaKindle?: string | undefined }) {
+export function AvisosDeImagen({ imagen, rol, notaKindle }: { imagen: Imagen; rol: RolAvisos; notaKindle?: ReactNode }) {
   const ui = useTextos()
   const { comprimeKindle } = useMedios()
   const grupos = avisosDeImagen(imagen, rol, rol === 'ilustracion' && comprimeKindle(imagen.id))
@@ -841,6 +841,7 @@ export function BarraFormato({
   const [estado, setEstado] = useState({ cursiva: false, negrita: false })
   const indice = bloques.findIndex((b) => b.id === activo)
   const bloque = bloques[indice]
+  const insertar = useInsertar(donde, indice + 1)
 
   // El estado de los botones sigue a la seleccion, como en un procesador de texto.
   useEffect(() => {
@@ -934,6 +935,15 @@ export function BarraFormato({
         <span aria-hidden="true">{ui.editor.letraNegrita}</span>
         <span className="sr">{ui.editor.negrita}</span>
       </button>
+      {/* En un telefono no hay margen para el «+» de cada hueco: caia encima del
+          final de las lineas. Aqui inserta debajo del bloque en el que se esta. */}
+      <Menu
+        className="insertar-debajo"
+        etiqueta={ui.editor.insertarDebajo}
+        icono="+"
+        desactivado={!bloque}
+        opciones={opcionesDeInsertar(ui.editor.insertables, permitidos, insertar)}
+      />
       <span className="separador" />
       <button
         type="button"

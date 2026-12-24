@@ -5,6 +5,7 @@ import { useAjustar, useAvisar, useDespacho, useMedios, useTextos } from './cont
 import { AvisosDeImagen } from './EditorBloques'
 import { elegirArchivos, esArrastreDeArchivos, imagenesDe } from './archivos'
 import { Menu } from './Menu'
+import { BotonIr } from './Problemas'
 
 /** Una ranura para una imagen: elegir, soltar, cambiar y quitar. */
 function Ranura({
@@ -69,7 +70,13 @@ function Ranura({
             <AvisosDeImagen
               imagen={imagen}
               rol={rolAvisos}
-              notaKindle={pideJpg && imagen.tipo === 'png' ? ui.portada.kindlePideJpg : undefined}
+              notaKindle={
+                pideJpg && imagen.tipo === 'png' ? (
+                  <>
+                    {ui.portada.kindlePideJpg} <BotonIr ir={{ seccion: 'cubierta' }} />
+                  </>
+                ) : undefined
+              }
             />
           )}
           <div className="botones">

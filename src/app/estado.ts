@@ -47,7 +47,12 @@ import { canonicos, igualesTramos, limpiarTexto, longitud, partir, plano, prefij
 import type { PosVerso } from './versos'
 
 export type Pantalla = 'inicio' | 'importar' | 'libro'
-export type Seccion = 'capitulos' | 'portada' | 'extras' | 'descargar' | 'web' | 'impreso' | 'cubierta'
+export type Seccion = 'capitulos' | 'extras' | 'datos' | 'portada' | 'impreso' | 'cubierta' | 'descargar' | 'web'
+
+/** Lo que se escribe en «Datos del libro» y es texto. */
+export type CampoDeDatos = {
+  [K in keyof DatosLibro]: string extends DatosLibro[K] ? K : never
+}[keyof DatosLibro]
 
 /** El contenedor de una lista de bloques: un capitulo o un extra. */
 export type Donde =
@@ -60,7 +65,8 @@ export type Posicion = number | 'inicio' | 'fin'
  * A donde va el cursor despues de una accion.
  *
  * `objetivo` es el id de un bloque, `titulo:<id del contenedor>` para el
- * titulo, o `verso:<id del bloque>:<estrofa>:<verso>` para un verso.
+ * titulo, `verso:<id del bloque>:<estrofa>:<verso>` para un verso, o
+ * `dato:<campo>` para un campo de «Datos del libro».
  */
 export interface Foco {
   readonly objetivo: string
@@ -72,6 +78,7 @@ export interface Foco {
 export const objetivoTitulo = (id: string): string => `titulo:${id}`
 export const objetivoVerso = (bloque: string, p: { estrofa: number; verso: number }): string =>
   `verso:${bloque}:${p.estrofa}:${p.verso}`
+export const objetivoDato = (campo: keyof DatosLibro): string => `dato:${campo}`
 
 interface Instantanea {
   readonly proyecto: Proyecto
@@ -125,11 +132,13 @@ export const ESTADO_INICIAL: Estado = {
 
 export type Accion =
   // ciclo de vida
-  /** `idioma` es el del LIBRO, que empieza siendo el de la interfaz. Se cambia en «Descargar EPUB». */
+  /** `idioma` es el del LIBRO, que empieza siendo el de la interfaz. Se cambia en «Datos del libro». */
   | { readonly tipo: 'nuevoProyecto'; readonly id: string; readonly capitulo: string; readonly bloque: string; readonly idioma?: string }
   | { readonly tipo: 'abrir'; readonly proyecto: Proyecto; readonly imagenes: readonly Imagen[] }
   | { readonly tipo: 'cerrar' }
   | { readonly tipo: 'irA'; readonly seccion: Seccion }
+  /** A «Datos del libro», con el cursor en ese campo. */
+  | { readonly tipo: 'irADato'; readonly campo: CampoDeDatos }
   | { readonly tipo: 'abrirCapitulo'; readonly id: string }
   | { readonly tipo: 'abrirExtra'; readonly id: string }
   | { readonly tipo: 'activarBloque'; readonly bloque: string | null }
@@ -345,6 +354,10 @@ function textoDeObjetivo(p: Proyecto, objetivo: string): string | null {
     const id = objetivo.slice('titulo:'.length)
     const c = p.capitulos.find((x) => x.id === id) ?? p.extras.find((x) => x.id === id)
     return c ? textoDeTramos(c.titulo) : null
+  }
+  if (objetivo.startsWith('dato:')) {
+    const v = p.datos[objetivo.slice('dato:'.length) as keyof DatosLibro]
+    return typeof v === 'string' ? v : null
   }
   const b = buscarBloque(p, objetivo)?.bloque
   if (!b) return null
@@ -589,7 +602,7 @@ export function reducir(e: Estado, a: Accion): Estado {
     case 'nuevoProyecto': {
       const nuevo = abrirEn(e, proyectoVacio(a.id, a.capitulo, a.bloque, a.idioma), new Map())
       // Entrada directa a un capitulo vacio con el cursor puesto: los datos
-      // del libro se piden al descargar, no al empezar.
+      // del libro no se piden al empezar, tienen su pantalla y la barra los pide.
       return { ...nuevo, ...pedirFoco(e, objetivoTitulo(a.capitulo), 'inicio') }
     }
     case 'abrir':
@@ -598,6 +611,8 @@ export function reducir(e: Estado, a: Accion): Estado {
       return { ...ESTADO_INICIAL, seq: e.seq }
     case 'irA':
       return { ...e, seccion: a.seccion, bloqueActivo: null }
+    case 'irADato':
+      return p ? { ...e, seccion: 'datos', bloqueActivo: null, ...pedirFoco(e, objetivoDato(a.campo), 'fin') } : e
     case 'abrirCapitulo':
       return p?.capitulos.some((c) => c.id === a.id)
         ? { ...e, seccion: 'capitulos', capituloActivo: a.id, bloqueActivo: null }
@@ -1320,7 +1335,7 @@ export function reducir(e: Estado, a: Accion): Estado {
       if (a.campo === 'idioma' && typeof valor === 'string' && p.datos.derechos === textosLibro(p.datos.idioma).derechosPorDefecto) {
         datos = { ...datos, derechos: textosLibro(valor).derechosPorDefecto }
       }
-      return cambiar(e, { ...p, datos }, { grupo: `dato:${a.campo}`, ahora: a.ahora })
+      return cambiar(e, { ...p, datos }, { grupo: `dato:${a.campo}`, objetivo: objetivoDato(a.campo), ahora: a.ahora })
     }
     case 'descargado':
       return {

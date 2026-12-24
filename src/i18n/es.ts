@@ -5,6 +5,8 @@
 import type { ClaveAvisoCopia, ErrorCopia } from '../app/abrir-copia'
 import type { ClaveGrupo } from '../app/avisos'
 import type { ClaveProblema } from '../app/revision'
+import type { Seccion } from '../app/estado'
+import type { GrupoDelMenu } from '../app/navegacion'
 import { decimal, dolares, duracion, frecuencia, numero, tamano, type Separadores } from '../app/formato'
 
 const SEPARADORES: Separadores = { miles: '.', decimal: ',' }
@@ -101,9 +103,9 @@ export const ui = {
       imagenIlegible: (d: string) => `${d} no es PNG ni JPG, o está dañada: no se abrió.`,
       imagenSinUsar: (d: string) => `${d} no la usa ningún capítulo, así que se quedó fuera (el generador tampoco la usaba).`,
       capituloVacio: (d: string) => `${d} está vacío: no se abrió.`,
-      idioma: (d: string) => `El libro no sabe escribir en «${d}»: se puso en español. Cámbialo en «Descargar EPUB».`,
+      idioma: (d: string) => `El libro no sabe escribir en «${d}»: se puso en español. Cámbialo en «Datos del libro».`,
       fecha: (d: string) => `«${d}» no es una fecha (año-mes-día): la fecha de publicación se quitó.`,
-      sinLibroTxt: () => 'No traía libro.txt: el título, el autor y los demás datos se piden al descargar.',
+      sinLibroTxt: () => 'No traía libro.txt: el título, el autor y los demás datos se ponen en «Datos del libro».',
       descartados: (d: string) => `${d} ${d === '1' ? 'parte' : 'partes'} de la copia no se entendieron y se quedaron fuera.`,
       dedicatoriaDeMas: (d: string) =>
         `${d}: un libro lleva una sola dedicatoria. Esta pasó a ser una página del principio, con su texto entero.`,
@@ -131,6 +133,17 @@ export const ui = {
     conflictoDetalle:
       'Para no borrar esos cambios, aquí se dejó de guardar. Si lo que tienes en esta pestaña te importa, guarda una copia (.zip) antes de recargar.',
     recargar: 'Recargar el libro guardado',
+    /** En una barra estrecha: caben al lado del titulo del libro. */
+    corto: {
+      guardado: 'Guardado',
+      guardando: 'Guardando…',
+      error: 'No se pudo guardar',
+      sinAlmacen: 'No se guarda aquí',
+      conflicto: 'Sin guardar',
+    },
+    ponTitulo: 'Ponle título a tu libro',
+    cambiarDatos: 'Cambiar los datos del libro',
+    mas: 'Copia e idioma',
     copia: 'Guardar copia (.zip)',
     copiaNunca: 'Sin copia todavía',
     copiaHace: (cuando: string) => `Copia: ${cuando}`,
@@ -172,18 +185,30 @@ export const ui = {
 
   secciones: {
     capitulos: 'Capítulos',
-    portada: 'Portada y láminas',
     extras: 'Páginas extra',
-    descargar: 'Descargar EPUB',
-    indice: 'Índice del libro',
-    web: 'Libro para la web',
+    datos: 'Datos del libro',
+    portada: 'Portada y láminas',
     impreso: 'Libro impreso',
     cubierta: 'Cubierta',
+    descargar: 'Descargar EPUB',
+    web: 'Libro para la web',
+  } satisfies Record<Seccion, string>,
+
+  indice: {
+    abrir: 'Índice del libro',
+    cerrar: 'Cerrar el índice',
+    grupos: { escribir: 'Escribir', disenar: 'Diseñar', publicar: 'Publicar' } satisfies Record<GrupoDelMenu, string>,
+  },
+
+  /** El boton de un aviso que se arregla en otra pantalla. */
+  ir: {
+    boton: 'Ir',
+    a: (sitio: string) => `Ir a «${sitio}»`,
   },
 
   capitulos: {
     nuevo: 'Capítulo nuevo',
-    importarMas: 'Importar más capítulos…',
+    importarMas: 'Importar más…',
     vacio: 'Este libro todavía no tiene capítulos.',
     menu: (nombre: string) => `Opciones de «${nombre}»`,
     subir: 'Subir',
@@ -232,6 +257,7 @@ export const ui = {
     },
     // insertar
     insertar: 'Insertar aquí',
+    insertarDebajo: 'Insertar debajo',
     insertarAlFinal: 'Añadir:',
     soltarImagen: 'Suelta aquí la imagen',
     insertables: {
@@ -498,10 +524,10 @@ export const ui = {
     epigrafeAyuda: 'Una cita que abre el libro. Va sola en su página.',
   },
 
-  descargar: {
-    titulo: 'Descargar los EPUB',
-    datos: 'Datos del libro',
-    datosAyuda: 'Lo que las tiendas y los lectores ven del libro. Solo el título es obligatorio.',
+  datos: {
+    titulo: 'Datos del libro',
+    ayuda: 'Salen en los EPUB, el libro impreso, la cubierta y el libro para la web. Solo el título es obligatorio.',
+    paraTiendas: 'Para las tiendas y los créditos',
     /** Los idiomas del LIBRO que se ofrecen: los que tienen textos en core/textos-libro.ts. */
     idiomas: {
       es: 'Español',
@@ -523,15 +549,20 @@ export const ui = {
       isbnAyuda: 'Opcional. Si lo pones, es la identidad del libro para las tiendas.',
       fechaPublicacion: 'Fecha de publicación',
       descripcion: 'Descripción',
+      descripcionAyuda: 'También es la sinopsis de la contraportada.',
       derechos: 'Línea de derechos',
       derechosAyuda: '{año} y {autor} se rellenan solos.',
       idioma: 'Idioma del libro',
     },
     identidad: (titulo: string, autor: string) =>
       `Ya descargaste este libro como «${titulo}»${autor ? ` de ${autor}` : ''}. Si ya lo publicaste, cambiar el título o el autor lo convierte en OTRO libro para las tiendas (sin ISBN, su identificador sale de esos dos datos). Si aún no lo has publicado, no pasa nada.`,
+  },
+
+  descargar: {
+    titulo: 'Descargar los EPUB',
+    cambiarDatos: 'Cambiar los datos del libro',
     revision: 'Antes de generar',
     todoBien: 'Al texto y a los datos del libro no les falta nada.',
-    ir: 'Ir',
     generar: 'Preparar los dos EPUB',
     regenerar: 'Volver a prepararlos',
     generando: 'Preparando los EPUB…',
@@ -630,7 +661,7 @@ export const ui = {
   },
 
   problemas: {
-    sinTitulo: 'El libro no tiene título. Escríbelo arriba.',
+    sinTitulo: 'El libro no tiene título.',
     sinTexto: 'El libro no tiene ningún capítulo con texto.',
     capituloSinTitulo: 'Un capítulo no tiene título ni etiqueta: el libro tomaría su primer párrafo como título.',
     paginaSinTitulo: 'Una página extra no tiene título: el libro tomaría su primer párrafo como título.',
@@ -1011,8 +1042,8 @@ export const ui = {
       laminasOmitidas: (n: number) => `${n === 1 ? 'Una lámina a color se queda' : `${n} láminas a color se quedan`} fuera del impreso.`,
       isbnNoValido: (isbn: string, motivo: string) => `El ISBN del impreso (${isbn}) no vale. ${motivo}`,
       sinIsbn: 'Sin ISBN del impreso: KDP te da uno gratis; IngramSpark y una imprenta te piden el tuyo.',
-      sinTitulo: 'El libro no tiene título (se pone en «Descargar EPUB»): la anteportada y la portada salen en blanco.',
-      sinAutor: 'El libro no tiene autor (se pone en «Descargar EPUB»): la portada y los derechos van sin nombre.',
+      sinTitulo: 'El libro no tiene título: la anteportada y la portada salen en blanco.',
+      sinAutor: 'El libro no tiene autor: la portada y los derechos van sin nombre.',
       blancasSeguidas: (cuantas: number, desde: number) => `${cuantas} páginas en blanco seguidas desde la ${desde}: KDP no admite más de 4 (10 al final).`,
     },
   },
@@ -1063,7 +1094,7 @@ export const ui = {
       conAutor: 'El autor en la portada',
       conAutorAyuda: 'Quítalo si el dibujo ya lo trae. En el lomo sigue.',
       sinopsis: 'La sinopsis en la contraportada',
-      sinopsisAyuda: 'La descripción del libro (la de «Descargar EPUB»), con la letra del interior.',
+      sinopsisAyuda: 'La descripción del libro (la de «Datos del libro»), con la letra del interior.',
       codigo: 'Código de barras',
       generar: 'Generarlo con el ISBN del impreso',
       kdp: 'Dejar la caja libre: KDP pone el suyo',
@@ -1230,8 +1261,7 @@ export const ui = {
     preparar: 'Preparar el libro web',
     preparando: 'Preparando…',
     otraVez: 'Volver a preparar',
-    bloqueado: 'Antes hay que arreglar lo que marca «Descargar EPUB».',
-    irADescargar: 'Ir a «Descargar EPUB»',
+    bloqueado: 'Antes hay que arreglar esto:',
     listo: 'El libro web está listo.',
     desactualizado: 'Has cambiado el libro desde que se preparó. Vuelve a prepararlo para descargar la versión actual.',
     descargar: 'Descargar el libro web (.zip)',
