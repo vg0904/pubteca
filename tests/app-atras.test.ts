@@ -178,6 +178,26 @@ describe('dentro de un libro', () => {
     expect(preguntas).toEqual([])
   })
 
+  it('pulsar «Atras» nada mas aparecer el libro vuelve al inicio: la direccion cambia a la vez que la pantalla', async () => {
+    await guardarFaro()
+    abrirApp()
+    // Se ve unos milisegundos: mirar cada poco, como hace `seVe`, no siempre lo pilla.
+    const aparecio = new Promise<string>((r) => {
+      const ojo = new MutationObserver(() => {
+        if (!document.querySelector('.barra')) return
+        ojo.disconnect()
+        r(location.hash)
+        atras()
+      })
+      ojo.observe(document.body, { subtree: true, childList: true })
+    })
+    await conTexto('.tus-libros button', es.inicio.continuar)
+    expect(await aparecio).toBe('#libro/faro/capitulos/faro-1')
+    await seVe('inicio')
+    adelante()
+    await seVe('Capítulo 1')
+  })
+
   it('recargar deja en el mismo libro y la misma pantalla, sin pasar por el inicio', async () => {
     await abrirElFaro()
     await irAlCapitulo(3)

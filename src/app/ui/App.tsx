@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   abrirAlmacen,
   borrarProyecto,
@@ -509,7 +509,7 @@ export default function App() {
 
   /** Lo que se ve AHORA, para lo que empezo antes de una espera. */
   const ahora = useRef(estado)
-  useEffect(() => {
+  useLayoutEffect(() => {
     ahora.current = estado
   })
 
@@ -718,8 +718,12 @@ export default function App() {
   // -- «Atras», «Adelante» y recargar --------------------------------------------
   // Que hacer en cada caso se decide en direccion.ts; con el navegador habla
   // historial.ts. Aqui se junta con lo que hay que abrir, guardar o preguntar.
+  //
+  // La direccion cambia A LA VEZ que la pantalla, y por eso va en
+  // `useLayoutEffect`: un «Atras» que llegara entre las dos saldria de la
+  // pantalla de antes, no de la que se esta viendo.
   const [historial] = useState(() => new Historial())
-  useEffect(() => historial.arrancar(), [historial])
+  useLayoutEffect(() => historial.arrancar(), [historial])
 
   /** Lo que decia la direccion no esta: al inicio, que es quien lo cuenta. */
   const irseSinEl = useCallback(
@@ -795,7 +799,7 @@ export default function App() {
   // direccion: mientras se abre otro libro con «Atras», la pantalla sigue siendo
   // la del de antes, y escribir en el no lo devuelve a su sitio.
   const donde = escribirDireccion(direccionDe(estado))
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (volviendo) return
     const que = alCambiarDePantalla(historial.aqui, estado)
     if (que === 'nada') return
@@ -877,7 +881,7 @@ export default function App() {
   }
 
   const alNavegador = useRef({ mover, antesDeSalir })
-  useEffect(() => {
+  useLayoutEffect(() => {
     alNavegador.current = { mover, antesDeSalir }
   })
   useEffect(() => {
