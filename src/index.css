@@ -151,7 +151,7 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   color: var(--suave);
 }
 /* Llevan el foco al cambiar de pantalla, pero no son algo que se pulse. */
-main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline: none; }
+main:focus, .principal:focus-visible, .inicio:focus-visible, h1:focus, .confirmar-copia:focus { outline: none; }
 /* Atajos del teclado: fuera de la vista hasta que el tabulador llega a ellos. */
 .saltar:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .saltar:focus { position: relative; z-index: 40; align-self: flex-start; margin: 0.4rem; background: var(--papel); border-color: var(--azul); }
@@ -186,16 +186,37 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
 /* Inicio                                                               */
 /* ------------------------------------------------------------------ */
 
-.inicio { max-width: 46rem; margin: 0 auto; padding: 3.5rem 16px 4rem; }
-.inicio header h1 { font-size: 2.6rem; margin: 0; display: flex; align-items: center; gap: 0.7rem; }
+.inicio { max-width: 46rem; margin: 0 auto; padding: 2.5rem 16px 2rem; }
+.inicio button { min-height: 2.75rem; }
+.inicio-marca { display: flex; align-items: center; gap: 0.8rem; }
+.inicio-marca h1 { flex: 1; font-size: 2.6rem; line-height: 1.15; margin: 0; display: flex; align-items: center; gap: 0.7rem; }
 /* El logo va al lado del nombre: alt vacio, porque el nombre ya esta escrito. */
 .logo-app { display: block; flex: none; }
 .inicio .logo-app { width: 3.4rem; height: 3.4rem; }
-.inicio .lema { margin: 0.2rem 0 1rem; font-family: var(--libro); font-style: italic; font-size: 1.2rem; color: var(--suave); }
-.inicio-acciones { display: grid; grid-template-columns: 1fr 1.4fr; gap: 1rem; margin: 2rem 0 1.2rem; }
-.abrir-copia { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: -0.2rem 0 1.4rem; }
-.abrir-copia .ayuda { flex: 1 1 18rem; }
-.confirmar-copia { border: 1px solid var(--borde); border-radius: 10px; padding: 1rem 1.2rem; margin: 0 0 1.6rem; background: var(--papel); }
+.inicio .lema { margin: 0.6rem 0; font-family: var(--libro); font-style: italic; font-size: 1.2rem; color: var(--suave); }
+.lema + p { margin: 0; font-size: 1rem; }
+.inicio-sale { list-style: none; margin: 1.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; }
+.inicio-sale li { display: flex; gap: 0.7rem; }
+.inicio-sale .icono { color: var(--acento); }
+.inicio-sale h2 { font: inherit; font-weight: 600; margin: 0; }
+.inicio-sale p { margin: 0; }
+.inicio-empezar > h2 { font-size: 1.3rem; margin: 2.2rem 0 0; }
+.inicio-acciones { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1rem; margin: 1.8rem 0 1rem; }
+.inicio-empezar > h2:not(.sr) + .inicio-acciones { margin-top: 0.8rem; }
+.abrir-copia { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+.abrir-copia .ayuda { flex: 1 1 16rem; margin: 0; }
+.inicio-notas { border-top: 1px solid var(--borde); margin-top: 1.8rem; padding-top: 1.1rem; }
+.inicio-notas p { margin: 0 0 0.5rem; }
+/* Si tarda en saberse que inicio toca, sale el de la primera vez: esperar no
+   puede dejar la pagina en blanco. */
+.inicio.cargando > * { animation: inicio-espera 0.4s step-end; }
+@keyframes inicio-espera { from { visibility: hidden; } }
+/* Quien ya tiene libros viene a por ellos: la marca se encoge y la lista sube. */
+.con-libros { padding-top: 1.6rem; }
+.con-libros .inicio-marca h1 { font-size: 1.45rem; gap: 0.6rem; }
+.con-libros .logo-app { width: 2.1rem; height: 2.1rem; }
+.con-libros .tarjeta-accion:not(.nuevo) .botones > :first-child { font-weight: 600; }
+.confirmar-copia { border: 1px solid var(--borde); border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0 0; background: var(--papel); }
 .confirmar-copia h2 { margin: 0 0 0.4rem; font-size: 1.2rem; }
 .confirmar-copia .copia-libro { font-family: var(--libro); font-size: 1.15rem; margin: 0 0 0.2rem; }
 .confirmar-copia ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
@@ -211,13 +232,11 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
   background: var(--papel);
   box-shadow: var(--sombra);
 }
-.tarjeta-accion strong { font-family: var(--libro); font-weight: 400; font-size: 1.25rem; }
-.tarjeta-accion span { color: var(--suave); }
-.tarjeta-accion.principal:hover { border-color: var(--acento); }
-.tarjeta-accion.soltar.encima { border: 2px dashed var(--acento); }
-.tarjeta-accion .botones { display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
-.privacidad { border-left: 3px solid var(--ambar); padding-left: 0.9rem; color: var(--suave); }
-.honestidad { color: var(--suave); font-size: 0.92em; }
+.tarjeta-accion h3 { font-size: 1.25rem; margin: 0; }
+.tarjeta-accion p { margin: 0; color: var(--suave); }
+.tarjeta-accion.encima { border: 2px dashed var(--acento); }
+.tarjeta-accion .botones { display: flex; gap: 0.5rem; margin: 0.4rem 0 0.2rem; flex-wrap: wrap; }
+.tus-libros h2 { font-size: 1.5rem; margin: 1.8rem 0 0.2rem; }
 .tus-libros ul { list-style: none; padding: 0; margin: 0; }
 .tus-libros li {
   display: flex;
@@ -226,14 +245,34 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
   padding: 0.8rem 0;
   border-bottom: 1px solid var(--borde);
 }
-.tus-libros li > div { flex: 1; display: flex; flex-direction: column; }
-.tus-libros strong { font-family: var(--libro); font-weight: 400; font-size: 1.1rem; }
+.tus-libros li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.tus-libros h3 { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; }
+.tus-libros li p { margin: 0; }
+.tus-libros li .de-copia { margin-top: 0.3rem; padding: 0.1rem 0.55rem; border-radius: 6px; background: var(--azul-fondo); color: var(--azul); font-size: 0.92em; }
 .pegar { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem; background: var(--papel); margin: 1rem 0; }
 .pegar .botones { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
 
 @media (max-width: 640px) {
-  .inicio-acciones { grid-template-columns: 1fr; }
+  .inicio { padding-top: 1rem; }
+  .inicio-marca h1 { font-size: 2rem; }
+  .inicio .logo-app { width: 2.75rem; height: 2.75rem; }
+  .con-libros .logo-app { width: 2.1rem; height: 2.1rem; }
+  .inicio-sale { grid-template-columns: 1fr; gap: 0.7rem; margin-top: 1.2rem; }
+  .inicio-acciones { grid-template-columns: 1fr; margin-top: 1.3rem; }
+  .tus-libros h2, .inicio-empezar > h2 { font-size: 1.3rem; margin-top: 1.3rem; }
   .tus-libros li { flex-wrap: wrap; }
+  .tus-libros li > div { flex-basis: 100%; }
+}
+/* La lista y las notas a la izquierda; a la derecha, como empezar otro. La
+   ultima fila se queda con lo que sobre, para que no separe las de arriba. */
+@media (min-width: 60rem) {
+  .con-libros { max-width: 66rem; }
+  .con-libros .inicio-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto auto auto 1fr; column-gap: 3.5rem; }
+  .con-libros .inicio-cuerpo > * { grid-column: 1; }
+  .con-libros .inicio-empezar { grid-column: 2; grid-row: 1 / span 4; }
+  .con-libros .inicio-empezar > h2 { margin-top: 2rem; }
+  .con-libros .inicio-acciones { grid-template-columns: 1fr; }
+  .con-libros .inicio-notas { border-top: 0; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -282,8 +321,6 @@ main:focus, .principal:focus-visible, h1:focus, .confirmar-copia:focus { outline
   background-color: transparent;
 }
 .selector-idioma select:hover { color: var(--texto); border-color: var(--acento); }
-.idioma-inicio { position: absolute; top: 1rem; right: 16px; }
-.inicio { position: relative; }
 .boton-icono { padding: 0.4rem 0.5rem; }
 .copia { display: flex; align-items: center; gap: 0.5rem; }
 .deshacer-rehacer { display: inline-flex; gap: 0.3rem; }

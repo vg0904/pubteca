@@ -11,7 +11,7 @@ import {
   type Almacen,
   type ResumenProyecto,
 } from '../almacen'
-import { leerCopia, leerZip, type Copia } from '../abrir-copia'
+import { leerCopia, leerZip, libroDeCopia, type Copia } from '../abrir-copia'
 import { descargar, nombreDeCopia, segmentosDeCopia } from '../copia'
 import { ESTADO_INICIAL, reducir, trasAviso } from '../estado'
 import { exportar } from '../exportar'
@@ -54,7 +54,8 @@ export default function App() {
   const [db, setDb] = useState<Almacen | null>(null)
   /** Por que no se puede guardar. Sin detalle, lo dice la interfaz en su idioma. */
   const [sinAlmacen, setSinAlmacen] = useState<{ detalle: string | null } | null>(null)
-  const [proyectos, setProyectos] = useState<ResumenProyecto[]>([])
+  /** null: aun no se sabe si hay libros, y el inicio es otro segun los haya o no. */
+  const [proyectos, setProyectos] = useState<ResumenProyecto[] | null>(null)
   const [repo, setRepo] = useState<Repositorio | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [importando, setImportando] = useState(false)
@@ -193,7 +194,11 @@ export default function App() {
   // Al volver al inicio se refresca la lista, DESPUES de guardar lo pendiente:
   // si no, el libro del que se acaba de salir saldria con su fecha vieja.
   useEffect(() => {
-    if (estado.pantalla === 'inicio' && db) void guardarYa().then(() => listarProyectos(db)).then(setProyectos)
+    if (estado.pantalla !== 'inicio' || !db) return
+    void guardarYa().then(() => listarProyectos(db)).then(setProyectos)
+    // Al salir del inicio, «no hay libros» deja de ser verdad: quien vuelve de
+    // crear el primero veria un instante la presentacion en vez de su libro.
+    return () => setProyectos((v) => (v?.length ? v : null))
   }, [estado.pantalla, db, guardarYa])
 
   const guardado: EstadoGuardado = sinAlmacen
@@ -333,7 +338,7 @@ export default function App() {
 
   const borrar = useCallback(
     async (p: ResumenProyecto) => {
-      if (!db || !window.confirm(ui.inicio.confirmarBorrar(p.titulo || ui.inicio.sinTitulo))) return
+      if (!db || !window.confirm(ui.inicio.confirmarBorrar(p.titulo || ui.inicio.sinTitulo, ui.formato.diaYHora(p.modificado, Date.now())))) return
       await borrarProyecto(db, p.id)
       setProyectos(await listarProyectos(db))
     },
@@ -408,7 +413,7 @@ export default function App() {
       guardador?.conocer(c.proyecto.id, null)
       cambiarRepo(destino)
       setCopiaPendiente(null)
-      despachar({ tipo: 'abrir', proyecto: c.proyecto, imagenes })
+      despachar({ tipo: 'abrir', proyecto: libroDeCopia(c), imagenes })
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e), { tipo: 'error' })
     } finally {

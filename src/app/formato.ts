@@ -50,6 +50,18 @@ export function diasEntre(antes: number, ahora: number): number {
   return Math.max(0, Math.round((ub - ua) / 86_400_000))
 }
 
+/** «17 de diciembre», y con el año si no es el de ahora. */
+export function fecha(ms: number, ahora: number, idioma: string): string {
+  const d = new Date(ms)
+  const esteAno = d.getFullYear() === new Date(ahora).getFullYear()
+  return d.toLocaleDateString(idioma, { day: 'numeric', month: 'long', ...(esteAno ? {} : { year: 'numeric' }) })
+}
+
+/** «19:40» o «7:40 PM», segun el idioma. */
+export function hora(ms: number, idioma: string): string {
+  return new Date(ms).toLocaleTimeString(idioma, { hour: 'numeric', minute: '2-digit' })
+}
+
 /** Segundos -> «0:12», «12:05», «1:02:03». */
 export function duracion(segundos: number): string {
   const t = Math.max(0, Math.round(segundos))

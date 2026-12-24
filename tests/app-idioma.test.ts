@@ -52,7 +52,7 @@ describe('cambiar el idioma con un libro abierto', () => {
     // Antes, cambiar de idioma creaba otro Guardador, que no sabia que habia
     // guardado: el primer cambio daba «abierto en otra pestaña» y nada de lo
     // que se escribia desde entonces llegaba al almacen.
-    ;(await buscar<HTMLButtonElement>('.tarjeta-accion.principal:not(:disabled)')).click()
+    ;(await buscar<HTMLButtonElement>('.tarjeta-accion.nuevo button:not(:disabled)')).click()
     await vi.waitFor(async () => expect(await capitulosGuardados()).toBe(1), espera)
 
     const idioma = await buscar<HTMLSelectElement>('.barra select')

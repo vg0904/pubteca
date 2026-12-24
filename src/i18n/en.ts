@@ -7,15 +7,17 @@
 // The `Ui` type comes from the Spanish file, so a missing key, a renamed one
 // or a function with a different signature fails `npm run typecheck`.
 import type { Ui } from './es'
-import { decimal, dolares, duracion, frecuencia, numero, tamano, type Separadores } from '../app/formato'
+import { decimal, diasEntre, dolares, duracion, fecha, frecuencia, hora, numero, tamano, type Separadores } from '../app/formato'
 
 const SEPARADORES: Separadores = { miles: ',', decimal: '.' }
+
+const haceDias = (dias: number): string => (dias === 0 ? 'today' : dias === 1 ? 'yesterday' : `${dias} days ago`)
 
 export const ui: Ui = {
   nombre: 'Pubteca',
   lema: 'Your book, ready for the stores.',
   descripcion:
-    'Turn your manuscript into two publish-ready EPUBs: one for Kindle (KDP) and one for Apple Books. Free, nothing to install.',
+    'Turn your manuscript into everything you need to publish it. Free, nothing to install.',
   privacidad: 'Your book stays in this browser. It is never uploaded to any server.',
 
   idiomaUi: 'Pubteca language',
@@ -28,12 +30,25 @@ export const ui: Ui = {
     duracion: (segundos: number) => duracion(segundos),
     frecuencia: (hz: number) => frecuencia(hz, SEPARADORES),
     decimal: (n: number, cifras = 1) => decimal(n, SEPARADORES, cifras),
-    haceDias: (dias: number) => (dias === 0 ? 'today' : dias === 1 ? 'yesterday' : `${dias} days ago`),
+    haceDias,
+    diaYHora: (ms: number, ahora: number) => {
+      const dias = diasEntre(ms, ahora)
+      return `${dias < 2 ? haceDias(dias) : fecha(ms, ahora, 'en')}, ${hora(ms, 'en')}`
+    },
   },
 
   inicio: {
+    sale: {
+      epub: 'E-book',
+      epubDetalle: 'Two EPUBs: one for Kindle (KDP) and one for Apple Books.',
+      impresoDetalle: 'The interior PDF and the full cover, for KDP, IngramSpark or your own printer.',
+      webDetalle: 'To read in any browser, the whole book or just a sample.',
+    },
+    empezar: 'Start a book',
+    empezarOtro: 'Start another book',
     nuevo: 'New book',
     nuevoDetalle: 'Start with one blank chapter.',
+    nuevoBoton: 'Start writing',
     importar: 'Import a manuscript',
     importarDetalle: 'A Word .docx, or your chapters as .md or .txt. Nothing is applied until you confirm it.',
     continuar: 'Continue',
@@ -41,9 +56,10 @@ export const ui: Ui = {
     sinTitulo: 'Untitled book',
     modificado: (cuando: string) => `Edited ${cuando}`,
     capitulos: (n: number) => (n === 1 ? '1 chapter' : `${n} chapters`),
+    deCopia: (fecha: string | null) => (fecha === null ? 'Opened from a backup' : `Opened from the backup of ${fecha}`),
     borrar: 'Delete',
-    confirmarBorrar: (titulo: string) =>
-      `Delete “${titulo}” from this browser? Its images go too. Without a backup (.zip) there is no way to get it back.`,
+    confirmarBorrar: (titulo: string, modificado: string) =>
+      `Delete “${titulo}” (edited ${modificado}) from this browser? Its images go too. Without a backup (.zip) there is no way to get it back.`,
     honestidad:
       'Heads up: Safari and other browsers can clear what a page stores if you go weeks without opening it. The real backup is the .zip you keep yourself: “Save backup” is always at the top, and “Open backup” brings it back.',
     privado:
@@ -70,7 +86,7 @@ export const ui: Ui = {
   copia: {
     abrir: 'Open backup (.zip)',
     abrirDetalle:
-      'A backup you saved with Pubteca, or a book folder from the generator zipped up. It opens as a new book: nothing gets overwritten.',
+      'The backup you saved with Pubteca. It opens as a new book: nothing gets overwritten.',
     leyendo: 'Reading the backup…',
     titulo: 'What the backup holds',
     hecha: (fecha: string) => `Backup made on ${fecha}.`,

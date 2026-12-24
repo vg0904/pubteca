@@ -72,6 +72,7 @@ describe('de que sale cada archivo', () => {
     cubierta: { epubs: false, portada: true, interior: false, cubierta: true },
     web: { epubs: false, portada: false, interior: false, cubierta: false },
     ultimaCopia: { epubs: false, portada: false, interior: false, cubierta: false },
+    deCopia: { epubs: false, portada: false, interior: false, cubierta: false },
     descargado: { epubs: false, portada: false, interior: false, cubierta: false },
   }
 
