@@ -47,6 +47,8 @@ export const ui: Ui = {
     },
     empezar: 'Start a book',
     empezarOtro: 'Start another book',
+    yaCorregido: 'Bring your text already edited and proofread.',
+    yaCorregidoDetalle: 'Pubteca turns it into a book, but it does not correct the writing.',
     nuevo: 'New book',
     nuevoDetalle: 'Start with one blank chapter.',
     nuevoBoton: 'Start writing',
