@@ -359,7 +359,7 @@ export default function PantallaImpreso({ estado, interior }: { estado: Estado; 
             </span>
           </p>
         )}
-        {prueba.fallo && <p className="alerta nivel-error">{ui.cubierta.color.sinPerfil}</p>}
+        {prueba.fallo && <p className="alerta nivel-error">{ui.cubierta.estado.sinPerfil}</p>}
       </div>
 
       {!sinCapitulos && (

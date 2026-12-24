@@ -96,7 +96,7 @@ describe('las opciones de la cubierta y el sello en el modelo', () => {
   })
 
   it('un cambio que no cambia nada no crea nada; el encuadre arrastrado es un solo paso de deshacer', () => {
-    expect(cubierta(e0, { estilo: 'minimo' })).toBe(e0)
+    expect(cubierta(e0, { sinopsis: true })).toBe(e0)
     let e = cubierta(e0, { encuadre: { x: 0.4, y: 0.5 } }, 1000)
     e = cubierta(e, { encuadre: { x: 0.3, y: 0.5 } }, 1100)
     expect(e.pasado.length - e0.pasado.length).toBe(1)

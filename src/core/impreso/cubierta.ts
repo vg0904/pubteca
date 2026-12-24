@@ -29,7 +29,7 @@
  * de WCAG (4,5:1, o 3:1 para texto grande). Si ninguna llega, un velo bajo la
  * pieza, cocido en la imagen del fondo.
  */
-import { CONFIG_CUBIERTA_POR_DEFECTO, ESTILOS_ORDEN, normalizarCubierta, type Ajuste, type ConfigCubierta, type EstiloId, type PiezaContra, type Punto, type QuePieza, type Tono } from './cubierta-config'
+import { CONFIG_CUBIERTA_POR_DEFECTO, ESTILOS_ORDEN, estiloDe, normalizarCubierta, type Ajuste, type ConfigCubierta, type EstiloId, type PiezaContra, type Punto, type QuePieza, type Tono } from './cubierta-config'
 import { componerCodigo } from './codigo'
 import { cifrasDeIsbn, isbnLegible } from './ean13'
 import { PT_POR_MM, type Destino, type Papel, type Tinta } from './formatos'
@@ -425,14 +425,15 @@ class Cubierta {
   private codigoMovible = false
 
   private readonly d: DatosCubierta
-  private readonly c: ConfigCubierta
+  /** Con el estilo ya decidido: aqui y en ningun otro sitio (la pantalla, el JPG de Kindle y el EPUB salen de lo mismo). */
+  private readonly c: ConfigCubierta & { readonly estilo: EstiloId }
   private readonly f: FuentesCubierta
   /** El alto de la franja del estilo que la lleva: el que pide el estilo, o mas si su texto no cabe. */
   private altoFranja: number
 
   constructor(d: DatosCubierta, c: ConfigCubierta, f: FuentesCubierta, altoFranja = 0) {
     this.d = d
-    this.c = c
+    this.c = { ...c, estilo: estiloDe(c, d.imagenes.portada !== undefined) }
     this.f = f
     this.altoFranja = altoFranja
     this.m = medidasCubierta(d.corte, d.paginas, d.papel, c.lomoManual * MM, d.tinta)

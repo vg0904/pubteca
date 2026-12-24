@@ -84,7 +84,8 @@ no carga nada.
   nunca de lo seguro de KDP, y la cubierta dice lo que de verdad se aplico
   (`movidas`, `ajustesContra`). El codigo escalado lo escala entero `codigo.ts`. Sus opciones viven
   en `cubierta-config.ts`, ligero, para que el almacen y la copia no carguen
-  el compositor.
+  el compositor. El estilo sin elegir (`estilo: null`) lo decide ahi `estiloDe`:
+  el Mínimo si hay dibujo y el Clásico si no.
 - `ean13.ts`: el codigo de barras de un ISBN, modulo a modulo (las tablas de
   la norma), y lo que le pasa a un ISBN que no vale (`revisarIsbn`: la forma,
   el prefijo 978/979 de los libros o el digito de control, con el que tocaria).

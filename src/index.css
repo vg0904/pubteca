@@ -1261,24 +1261,9 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .por-tienda .alerta { margin: 0.2rem 0; }
 
 /* ---------------------------------------------------------------------------
-   Libro impreso: las opciones a la izquierda; a la derecha, la medida en vivo,
-   los avisos, el PDF y el plan de paginas en pares. Las paginas son papel:
-   blancas tambien en modo oscuro, y en gris, como sale un interior en B/N.
+   Las paginas del libro impreso, en pares. Son papel: blancas tambien en modo
+   oscuro, y en gris, como sale un interior en blanco y negro.
    --------------------------------------------------------------------------- */
-.pantalla-impreso { max-width: 76rem; }
-.impreso-cabecera { max-width: 46rem; }
-.impreso-cuerpo { display: grid; grid-template-columns: minmax(17rem, 25rem) minmax(0, 1fr); gap: 1.6rem; align-items: start; margin-top: 1rem; }
-@media (max-width: 860px) { .impreso-cuerpo { grid-template-columns: minmax(0, 1fr); } }
-.impreso-opciones { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-.opciones-impreso { border: 1px solid var(--borde); border-radius: 10px; padding: 0.7rem 0.9rem 0.8rem; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
-.opciones-impreso > legend { font-weight: 700; padding: 0 0.3rem; }
-.opciones-impreso .opciones-impreso { border: 0; padding: 0; }
-.opciones-impreso .opciones-impreso > legend { font-weight: 600; font-size: 0.85rem; padding: 0 0 0.2rem; }
-.opciones-impreso h3 { font-size: 0.95rem; margin: 0.5rem 0 0; }
-.opciones-impreso .ayuda { margin: 0; }
-.opciones-impreso select, .opciones-impreso input[type='range'] { width: 100%; }
-.opciones-impreso output { font-weight: 400; color: var(--suave); }
-.fila-opciones { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: baseline; }
 .extras-impreso { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .extras-impreso li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.4rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--borde); }
 .extras-impreso li.fuera strong { color: var(--suave); text-decoration: line-through; }
@@ -1286,13 +1271,6 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .extras-impreso .mover { display: flex; gap: 0.2rem; }
 @media (max-width: 420px) { .extras-impreso li { grid-template-columns: minmax(0, 1fr) auto; } .extras-impreso select { grid-column: 1; } }
 
-.impreso-resultado { min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
-.medida-en-vivo { position: sticky; top: calc(var(--alto-barra) + 0.2rem); z-index: 5; background: var(--papel); border: 1px solid var(--borde); border-radius: 10px; padding: 0.6rem 0.9rem; box-shadow: var(--sombra); }
-.medida-en-vivo p { margin: 0; }
-.medida-cifras { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; align-items: baseline; }
-.medida-cifras .fuera-de-rango { color: var(--ambar); }
-.componiendo { color: var(--suave); font-style: italic; }
-.avisos-impreso h2, .pdf-impreso h2, .plan-de-paginas h2 { font-size: 1.15rem; margin: 0 0 0.3rem; }
 
 .pliegos { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem 1.4rem; }
 .pliego { display: flex; gap: 0; }
@@ -1426,47 +1404,78 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 /* ---------------------------------------------------------------------------
    Cubierta: los estilos sobre el dibujo del autor, y la cubierta entera.
    --------------------------------------------------------------------------- */
-.pantalla-cubierta { max-width: 76rem; }
-.pantalla-cubierta > section { margin-top: 1.2rem; }
-.estilos-portada { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.8rem; }
-.estilo-portada { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.6rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--papel); color: inherit; font: inherit; text-align: center; cursor: pointer; }
-.estilo-portada:hover, .estilo-portada:focus-visible { border-color: var(--borde-fuerte); }
-.estilo-portada.elegido { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento); }
-.estilo-portada .ayuda { font-size: 0.78rem; }
+.pantalla-cubierta .papel-columnas { grid-template-columns: minmax(0, 1fr) 23.5rem; align-items: stretch; }
+/* Mientras se baja por «Más opciones», la cubierta sigue a la vista: se ve lo que cambia. */
+.pantalla-cubierta .papel-columnas .vista-cubierta { position: sticky; top: calc(var(--alto-barra) + 0.5rem); }
+.pantalla-cubierta .papel-columnas > div:last-child > .para-pantallas { margin-top: 0.9rem; }
+.pantalla-cubierta section:not(.tienda) > .ayuda { margin: 0.3rem 0 0; }
+.pantalla-cubierta .avisos-impreso .revision { margin-top: 0.3rem; }
+.estilos-portada { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.7rem; }
+.estilo-portada { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.4rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--papel); font-size: 0.92rem; line-height: 1.3; text-align: center; }
+.estilo-portada .lienzo-cubierta { width: 100% !important; box-shadow: none; border-radius: 2px; }
+.estilo-portada:hover:not(:disabled, .elegido) { border-color: var(--borde-fuerte); }
+.estilo-portada.elegido { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); font-weight: 600; }
 .lienzo-cubierta { display: block; max-width: 100%; height: auto !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(60, 40, 20, 0.15); }
-.cubierta-entera { overflow-x: auto; margin: 0.6rem 0; padding-bottom: 0.3rem; }
-/* La vista llena su columna (crece y encoge con la ventana); al lado, el encuadre y las piezas. */
-.cubierta-entera .lienzo-cubierta { max-width: 100%; }
-.vista-con-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); gap: 1.2rem; align-items: start; }
-@media (max-width: 1150px) { .vista-con-panel { grid-template-columns: minmax(0, 1fr); } }
-.panel-vista > fieldset { margin: 0 0 1rem; }
-.encuadre-dibujo { margin: 0.6rem 0 0.4rem; }
-.campo-numero { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin: 0.35rem 0; }
+
+.cubierta-espera { display: block; width: 100%; border-radius: 2px; background: var(--borde); }
+.vista-cubierta { margin-top: 1.3rem; }
+.cubierta-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: 0.5rem; }
+.cubierta-cabecera h2 { font-size: 1.2rem; margin: 0; }
+.cubierta-cabecera .casilla { padding: 0.3rem 0; }
+.sin-dibujo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.8rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--papel); padding: 0.6rem 0.9rem; cursor: pointer; }
+.sin-dibujo > span > * { display: block; }
+.sin-dibujo strong { font-weight: 600; }
+.pantalla-cubierta input[type='color'] { flex: none; width: 3.6rem; height: 2.75rem; padding: 0.2rem; border: 1px solid var(--borde-fuerte); border-radius: 7px; background: var(--papel); cursor: pointer; }
+.lomo-manual { margin-top: 0.8rem; }
+.lomo-manual input { min-height: 2.75rem; }
+
+/* Las piezas: unas pastillas para elegirlas (y llegar a ellas con el teclado) y, con una elegida, sus mandos. */
+.mover-piezas { margin-top: 0.9rem; }
+.mover-piezas .ayuda { margin: 0.5rem 0 0; }
+.fichas { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; }
+.fichas > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.fichas .ayuda { margin: 0; }
+.fichas label { position: relative; cursor: pointer; }
+.fichas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.fichas label > span { display: grid; place-items: center; min-height: 2.5rem; padding: 0.2rem 0.85rem; border: 1px solid var(--borde-fuerte); border-radius: 999px; background: var(--papel); font-size: 0.93rem; }
+.fichas input:checked + span { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); font-weight: 600; }
+.fichas input:focus-visible + span { outline: 2px solid var(--azul); outline-offset: 2px; }
+.fichas label:hover input + span { border-color: var(--acento); }
+.pieza-elegida { margin-top: 0.7rem; border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); padding: 0.75rem 0.9rem; }
+.pieza-elegida .fila-botones > button { min-height: 2.75rem; }
+.alinear { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.alinear button { width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center; }
+.icono-alinear line { stroke: var(--acento); stroke-width: 1.6; }
+.icono-alinear rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+.campo-numero { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0; }
 .campo-numero input[type='range'] { width: 100%; }
 .numero-con-unidad { display: inline-flex; align-items: center; gap: 0.25rem; }
-.numero-con-unidad input { width: 4.6rem; }
-.mover-piezas .lado { flex-basis: 100%; font-size: 0.9em; }
+.numero-con-unidad input { width: 4.6rem; border: 1px solid var(--borde-fuerte); border-radius: 7px; background: var(--papel); padding: 0.3rem 0.5rem; }
+.tema-cuerpo .campo-en-linea { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.5rem; }
+.tema-cuerpo .campo-en-linea > span:first-child { font-weight: 400; }
+.tema-cuerpo .campo-en-linea select { width: 12.5rem; }
+.tema-cuerpo .fila-botones { margin-top: 0.5rem; }
+
+.para-pantallas > .casilla-con-ayuda { border-top: 1px solid var(--borde); padding: 0.7rem 0; }
+
 /* Las piezas se arrastran. Con el dedo, mientras no hay pieza elegida, el lienzo se desplaza y
    se amplia como siempre; con una elegida, el dedo la mueve a ella. */
 .lienzo-movible { touch-action: manipulation; }
 .lienzo-movible.con-pieza { touch-action: none; }
 .lienzo-movible:focus-visible { outline: 2px solid var(--acento, #b5651d); outline-offset: 3px; }
-.mover-piezas { margin-top: 0.8rem; }
-.mover-piezas .fila-opciones { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; }
-.flechas { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
-.flechas button { min-width: 2.75rem; min-height: 2.75rem; }
-.campo-en-linea { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.6rem; }
-.campo-en-linea select { width: auto; }
-.seccion-impreso { margin-top: 2rem; }
-.pantalla-cubierta .medida-en-vivo { position: static; margin-top: 0.6rem; }
-
-/* La vista movible: encima, la capa que ayuda a colocar (contornos, marco, asas, guias); no recibe el raton. */
+/* Encima, la capa que ayuda a colocar (contornos, marco, asas, guias); no recibe el raton. */
 .lienzo-con-capa { position: relative; max-width: 100%; }
 .capa-de-ayuda { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.alinear { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; margin-top: 0.7rem; }
-.alinear > .ayuda { grid-column: 1 / -1; margin: 0; }
-.alinear button { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; min-height: 2.9rem; padding: 0.3rem 0.2rem; font-size: 0.8rem; }
-.icono-alinear line { stroke: var(--acento); stroke-width: 1.6; }
-.icono-alinear rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
-/* Con el panel al lado: la vista se queda a la vista mientras se baja por el panel. */
-@media (min-width: 1151px) { .vista-con-panel > :first-child { position: sticky; top: 3.6rem; } }
+
+@media (max-width: 1150px) {
+  .pantalla-cubierta > .papel-resultado { margin-top: 1.3rem; }
+  .pantalla-cubierta > .para-pantallas { margin-top: 0.9rem; }
+}
+@media (max-width: 560px) {
+  .estilos-portada { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .fichas > div > .ayuda { flex-basis: 100%; }
+}
+
+/* En «Portada y láminas»: lo que solo usa la cubierta impresa. */
+.seccion-impreso { margin-top: 2rem; }

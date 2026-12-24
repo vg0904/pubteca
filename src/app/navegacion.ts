@@ -63,6 +63,7 @@ export const IR_DESDE_IMPRESO: Partial<Record<CodigoImpreso, Destino>> = {
 
 /** Los de «Cubierta». El ISBN del impreso se pone en «Libro impreso», y la sinopsis es la descripcion del libro. */
 export const IR_DESDE_CUBIERTA: Partial<Record<AvisoCubierta['codigo'], Destino>> = {
+  resolucionArte: { seccion: 'portada' },
   sinPortada: { seccion: 'portada' },
   sinIsotipo: { seccion: 'portada' },
   codigoSinIsbn: { isbn: true },

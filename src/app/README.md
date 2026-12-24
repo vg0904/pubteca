@@ -270,11 +270,16 @@ toco se guarda igual que antes, y uno que si, como formato 3 (ver
 - `mover.ts` (puro): mover a mano las piezas de la portada y de la
   contraportada: que pieza hay bajo el puntero, cuanto se mueve al arrastrar
   (desde lo que de verdad estaba movido), un paso con las flechas y el tamaño
-  de las de la contraportada. Al lado de la vista, estas piezas (con los
-  botones de alinear) y el encuadre de los dos dibujos con su numero escrito.
-  La vista de `ui/Cubierta.tsx` arrastra con raton o lapiz, con el dedo
-  despues de tocar la pieza, y con el teclado; con el panel al lado, la vista
-  se queda fija mientras se baja por el.
+  de las de la contraportada. Debajo de la vista hay una pastilla por pieza y,
+  con una elegida, sus mandos (alinear, tamaño, a su sitio). La vista
+  (`ui/VistaCubierta.tsx`) arrastra con raton o lapiz, con el dedo despues de
+  tocar la pieza, y con las flechas: solo con el foco en el dibujo, que lo
+  recibe al tocar una pieza o con Intro en su pastilla. En dos columnas, la
+  vista se queda fija mientras se baja por «Más opciones».
+- `temas.ts`: los temas de «Más opciones» de la cubierta, como `impreso/temas.ts`.
+- `muestra.ts`: el dibujo de ejemplo de los seis estilos cuando el libro no tiene
+  el suyo. Son la portada de verdad compuesta con otro dibujo, y solo salen en los
+  botones: nunca en la cubierta entera ni en un archivo.
 - `iman.ts` (puro): colocar sin que quede a ojo. Al arrastrar, la pieza se
   pega (a menos de 8 px de pantalla) al centro de su cara, al margen de los
   estilos (1/10 A, y la linea base por abajo), a los bordes y centros de las
@@ -307,6 +312,16 @@ toco se guarda igual que antes, y uno que si, como formato 3 (ver
   autor que le pasa a su ISBN.
 - `fuentes.ts` trae las cinco letras de `public/fuentes/cubierta/`.
 - `avisos.ts`, sus avisos con su nivel.
+
+Lo que se teclea en un campo de numero (el ancho del lomo, el encuadre, los
+margenes del impreso) lo lee `numero-escrito.ts` (puro): borrar no repone el
+valor viejo, y un decimal a medias no se pierde.
+
+El estilo puede estar sin elegir (`estilo: null`), y entonces lo decide
+`estiloDe` en el core, en un solo sitio: con dibujo, el Mínimo (el dibujo ya trae
+su titulo); sin el, el Clásico (el Mínimo dejaria una cubierta sin titulo). La
+pantalla, el JPG de Kindle y el EPUB salen de la misma composicion, asi que no
+pueden decir estilos distintos.
 
 El logo del sello y su isotipo son papeles nuevos de la portada (`sello`,
 `isotipo`, con su version clara hecha al subirlos). Solo los usa la cubierta:
