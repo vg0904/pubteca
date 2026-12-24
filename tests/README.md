@@ -52,6 +52,7 @@ proteger. Un test que nunca falla no protege nada.
 | `navegacion.test.ts` | Que el menu lleve a todas las pantallas, que un aviso que nombra otra pantalla lleve a ella, y que a «Datos del libro» se llegue (y se vuelva al deshacer) con el cursor en su campo |
 | `indice.test.ts` | El indice y la barra pintados sin navegador: los capitulos en su lista y las demas pantallas fuera de ella, el titulo como boton, y que la copia vieja se diga tambien en el menu «⋯» |
 | `almacen.test.ts` | IndexedDB, incluido que una pestaña atrasada no pise lo guardado por otra, y la version minima con la que se guarda cada libro |
+| `app-idioma.test.ts` | La app entera montada en jsdom: cambiar el idioma con un libro abierto no deja de guardar lo que se hace despues |
 | `medios.test.ts` | Audio y video en el EPUB de Apple Books y su ausencia en el de Kindle, sobre `fixtures/libro-medios` (lo mismo que CI pasa por EPUBCheck): `media-type`, poster, CSS, indice en orden de lectura, accesibilidad, que un capitulo con audio vaya en un solo archivo (y en Kindle no), y que un libro sin medios no cambie ni un byte |
 | `medios-app.test.ts` | Los bloques `video` y `audio` del modelo: al dialecto y de vuelta, a la carpeta `medios/` del motor y a la copia `.zip` |
 | `segmentos.test.ts` | El CRC-32, el zip en segmentos con un hueco por medio (rellenado, lo da por bueno `unzip -t`, que comprueba cada CRC) y que el EPUB armado con los medios como ficha es EXACTAMENTE el mismo que con sus bytes |
