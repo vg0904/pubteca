@@ -78,6 +78,8 @@ export interface Foco {
 export const objetivoTitulo = (id: string): string => `titulo:${id}`
 export const objetivoVerso = (bloque: string, p: { estrofa: number; verso: number }): string =>
   `verso:${bloque}:${p.estrofa}:${p.verso}`
+/** El ISBN del impreso no es de «Datos del libro»: cada formato lleva el suyo. */
+export const OBJETIVO_ISBN = 'isbn-impreso'
 export const objetivoDato = (campo: keyof DatosLibro): string => `dato:${campo}`
 
 interface Instantanea {
@@ -139,6 +141,8 @@ export type Accion =
   | { readonly tipo: 'irA'; readonly seccion: Seccion }
   /** A «Datos del libro», con el cursor en ese campo. */
   | { readonly tipo: 'irADato'; readonly campo: CampoDeDatos }
+  /** A «Libro impreso», con el cursor en su ISBN. */
+  | { readonly tipo: 'irAIsbn' }
   | { readonly tipo: 'abrirCapitulo'; readonly id: string }
   | { readonly tipo: 'abrirExtra'; readonly id: string }
   | { readonly tipo: 'activarBloque'; readonly bloque: string | null }
@@ -615,6 +619,8 @@ export function reducir(e: Estado, a: Accion): Estado {
       return { ...e, seccion: a.seccion, bloqueActivo: null }
     case 'irADato':
       return p ? { ...e, seccion: 'datos', bloqueActivo: null, ...pedirFoco(e, objetivoDato(a.campo), 'fin') } : e
+    case 'irAIsbn':
+      return p ? { ...e, seccion: 'impreso', bloqueActivo: null, ...pedirFoco(e, OBJETIVO_ISBN, 'fin') } : e
     case 'abrirCapitulo':
       return p?.capitulos.some((c) => c.id === a.id)
         ? { ...e, seccion: 'capitulos', capituloActivo: a.id, bloqueActivo: null }

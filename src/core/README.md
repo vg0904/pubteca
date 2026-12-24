@@ -62,6 +62,9 @@ no carga nada.
   por numero de paginas, cuantas paginas, la ultima en blanco) y `config.ts`
   (las opciones del impreso con su valor por defecto; `normalizarConfig` es la
   unica puerta, para el almacen, la copia y el compositor).
+- `estilos.ts`: los estilos de libro (letra, margenes y aire de pagina ya
+  combinados) y contra que se compara lo que cambia el autor (`baseDe`). El
+  «Clásico» es la configuracion de siempre: no puede cambiar.
 - `contenido.ts` lee lo que se imprime del MISMO proyecto del motor que da los
   EPUB, con las reglas de `libro.ts`.
 - `plan.ts` decide que paginas lleva el libro y en que orden (anteportada,

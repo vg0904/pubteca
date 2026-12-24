@@ -11,6 +11,7 @@
 import { revisarIsbn } from './ean13'
 import { CORTE_POR_DEFECTO, CORTES, DESTINOS, soloPapelBlanco, TINTAS, type Destino, type Papel, type Tinta } from './formatos'
 import { FAMILIA_POR_DEFECTO, FAMILIAS, familia } from './familias'
+import { ESTILO_POR_DEFECTO, ESTILOS_DE_LIBRO, esEstiloDeLibro, type EstiloPropio, type Maquetacion } from './estilos'
 
 /** Los margenes que elige el autor, en milimetros. El interior es el del lomo (medianil). */
 export interface Margenes {
@@ -72,8 +73,15 @@ export interface ConfigImpreso {
   readonly laminas: 'grises' | 'omitir'
   /** El ISBN del impreso: cada formato lleva el suyo, distinto del del EPUB. */
   readonly isbn: string
+  /**
+   * El estilo de libro del que parte la maquetacion: uno de `ESTILOS_DE_LIBRO` o
+   * el id de `propio`. No manda sobre lo de arriba: dice contra que comparar.
+   */
+  readonly estilo: string
   /** El orden propio de las paginas extra. Sin el, el del EPUB. */
   readonly extras?: readonly ExtraImpreso[]
+  /** El estilo que guardo el autor, entero: en otro navegador el libro no lo encontraria en su lista. */
+  readonly propio?: EstiloPropio
 }
 
 export const CONFIG_IMPRESO_POR_DEFECTO: ConfigImpreso = {
@@ -99,6 +107,7 @@ export const CONFIG_IMPRESO_POR_DEFECTO: ConfigImpreso = {
   colofon: false,
   laminas: 'grises',
   isbn: '',
+  estilo: ESTILO_POR_DEFECTO,
 }
 
 /** Los rangos que admite cada numero. Fuera de ellos ya no es un libro, es un error de tecleo. */
@@ -124,27 +133,11 @@ function siNo(v: unknown, def: boolean): boolean {
   return typeof v === 'boolean' ? v : def
 }
 
-/** La configuracion tal como venga, completa y dentro de sus rangos. */
-export function normalizarConfig(x: unknown, extraId: (viejo: string) => string = (v) => v): ConfigImpreso {
-  const d = CONFIG_IMPRESO_POR_DEFECTO
-  if (!esObjeto(x)) return d
+/** La maquetacion tal como venga; lo que falte o no se entienda, de `d`. */
+function normalizarMaquetacion(x: Record<string, unknown>, d: Maquetacion): Maquetacion {
   const m = esObjeto(x['margenes']) ? x['margenes'] : {}
-  const per = esObjeto(x['personalizado']) ? x['personalizado'] : {}
   const margen = (k: keyof Margenes): number => numero(m[k], d.margenes[k], RANGOS.margen.min, RANGOS.margen.max)
-  const lado = (k: 'ancho' | 'alto'): number => numero(per[k], d.personalizado[k], RANGOS.ladoPersonalizado.min, RANGOS.ladoPersonalizado.max)
-  const extras = Array.isArray(x['extras'])
-    ? x['extras'].flatMap((e): ExtraImpreso[] =>
-        esObjeto(e) && typeof e['id'] === 'string'
-          ? [{ id: extraId(e['id']), donde: e['donde'] === 'final' ? 'final' : 'inicio', incluir: e['incluir'] !== false }]
-          : [],
-      )
-    : undefined
   return {
-    destino: uno(x['destino'], DESTINOS, d.destino),
-    corte: uno(x['corte'], [...CORTES.map((c) => c.id), 'personalizado'], d.corte),
-    personalizado: { ancho: lado('ancho'), alto: lado('alto') },
-    papel: uno(x['papel'], ['crema', 'blanco'], d.papel),
-    tinta: uno(x['tinta'], TINTAS, d.tinta),
     fuente: uno(x['fuente'], FAMILIAS.map((f) => f.id), d.fuente),
     cuerpo: numero(x['cuerpo'], d.cuerpo, RANGOS.cuerpo.min, RANGOS.cuerpo.max),
     interlineado: numero(x['interlineado'], d.interlineado, RANGOS.interlineado.min, RANGOS.interlineado.max),
@@ -160,9 +153,50 @@ export function normalizarConfig(x: unknown, extraId: (viejo: string) => string 
     anteportada: siNo(x['anteportada'], d.anteportada),
     indice: siNo(x['indice'], d.indice),
     colofon: siNo(x['colofon'], d.colofon),
+  }
+}
+
+/** Un estilo del autor, o null si no lo es: viene de un archivo o del almacen del navegador, y puede traer cualquier cosa. */
+export function normalizarEstiloPropio(x: unknown): EstiloPropio | null {
+  if (!esObjeto(x) || typeof x['id'] !== 'string' || typeof x['nombre'] !== 'string') return null
+  const id = x['id'].slice(0, 80)
+  const nombre = x['nombre'].trim().slice(0, LARGO_NOMBRE_ESTILO)
+  // Un id que ya es de los de Pubteca los taparia.
+  if (!id || !nombre || esEstiloDeLibro(id)) return null
+  return { id, nombre, valores: normalizarMaquetacion(esObjeto(x['valores']) ? x['valores'] : {}, ESTILOS_DE_LIBRO[ESTILO_POR_DEFECTO]) }
+}
+
+/** Lo que cabe en su boton sin que haya que adivinarlo. */
+export const LARGO_NOMBRE_ESTILO = 40
+
+/** La configuracion tal como venga, completa y dentro de sus rangos. */
+export function normalizarConfig(x: unknown, extraId: (viejo: string) => string = (v) => v): ConfigImpreso {
+  const d = CONFIG_IMPRESO_POR_DEFECTO
+  if (!esObjeto(x)) return d
+  const per = esObjeto(x['personalizado']) ? x['personalizado'] : {}
+  const lado = (k: 'ancho' | 'alto'): number => numero(per[k], d.personalizado[k], RANGOS.ladoPersonalizado.min, RANGOS.ladoPersonalizado.max)
+  const extras = Array.isArray(x['extras'])
+    ? x['extras'].flatMap((e): ExtraImpreso[] =>
+        esObjeto(e) && typeof e['id'] === 'string'
+          ? [{ id: extraId(e['id']), donde: e['donde'] === 'final' ? 'final' : 'inicio', incluir: e['incluir'] !== false }]
+          : [],
+      )
+    : undefined
+  const propio = normalizarEstiloPropio(x['propio'])
+  const estilo = typeof x['estilo'] === 'string' && (esEstiloDeLibro(x['estilo']) || propio?.id === x['estilo']) ? x['estilo'] : d.estilo
+  return {
+    destino: uno(x['destino'], DESTINOS, d.destino),
+    corte: uno(x['corte'], [...CORTES.map((c) => c.id), 'personalizado'], d.corte),
+    personalizado: { ancho: lado('ancho'), alto: lado('alto') },
+    papel: uno(x['papel'], ['crema', 'blanco'], d.papel),
+    tinta: uno(x['tinta'], TINTAS, d.tinta),
+    ...normalizarMaquetacion(x, d),
     laminas: uno(x['laminas'], ['grises', 'omitir'], d.laminas),
     isbn: typeof x['isbn'] === 'string' ? x['isbn'].trim().slice(0, 40) : d.isbn,
+    estilo,
     ...(extras ? { extras } : {}),
+    // Solo el que se usa: el de un estilo que ya se cambio no pinta nada aqui.
+    ...(propio && propio.id === estilo ? { propio } : {}),
   }
 }
 

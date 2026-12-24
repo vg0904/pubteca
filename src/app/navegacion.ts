@@ -31,11 +31,14 @@ export type Destino =
   | { readonly seccion: Seccion }
   /** Un campo de «Datos del libro», con el cursor ya dentro. */
   | { readonly dato: CampoDeDatos }
+  /** El ISBN del libro impreso, igual. */
+  | { readonly isbn: true }
 
 export function accionDeIr(d: Destino): Accion {
   if ('capitulo' in d) return { tipo: 'abrirCapitulo', id: d.capitulo }
   if ('extra' in d) return { tipo: 'abrirExtra', id: d.extra }
   if ('dato' in d) return { tipo: 'irADato', campo: d.dato }
+  if ('isbn' in d) return { tipo: 'irAIsbn' }
   return { tipo: 'irA', seccion: d.seccion }
 }
 
@@ -43,20 +46,26 @@ export function seccionDe(d: Destino): Seccion {
   if ('capitulo' in d) return 'capitulos'
   if ('extra' in d) return 'extras'
   if ('dato' in d) return 'datos'
+  if ('isbn' in d) return 'impreso'
   return d.seccion
 }
 
-/** Los avisos de «Libro impreso» que se arreglan en otra pantalla. Los demas, en la suya. */
+/**
+ * Los avisos de «Libro impreso» que se arreglan en otro sitio. Los de un tema de
+ * «Más opciones» los abre la propia pantalla (`TEMA_DE_AVISO`), y los de una
+ * imagen llevan a su capitulo (`dondeSeUsa`).
+ */
 export const IR_DESDE_IMPRESO: Partial<Record<CodigoImpreso, Destino>> = {
   sinTitulo: { dato: 'titulo' },
   sinAutor: { dato: 'autor' },
+  isbnNoValido: { isbn: true },
 }
 
 /** Los de «Cubierta». El ISBN del impreso se pone en «Libro impreso», y la sinopsis es la descripcion del libro. */
 export const IR_DESDE_CUBIERTA: Partial<Record<AvisoCubierta['codigo'], Destino>> = {
   sinPortada: { seccion: 'portada' },
   sinIsotipo: { seccion: 'portada' },
-  codigoSinIsbn: { seccion: 'impreso' },
+  codigoSinIsbn: { isbn: true },
   sinopsisCortada: { dato: 'descripcion' },
 }
 
