@@ -28,7 +28,9 @@ import { cacheDeTrazos, pintarPagina, type ParaPintar } from '../impreso/lienzo'
 import type { PedidoComponer } from '../impreso/motor'
 import { configDe, extrasDelImpreso, prepararImpreso } from '../impreso/preparar'
 import { textoDeTramos, type Extra, type Proyecto } from '../modelo'
+import { IR_DESDE_IMPRESO } from '../navegacion'
 import { useDespacho, useMedios, useTextos } from './contexto'
+import { IrDesde } from './Problemas'
 
 type Ui = ReturnType<typeof useTextos>
 
@@ -188,7 +190,7 @@ function textoDeGrupo(g: GrupoImpreso, ui: Ui, nombreImagen: (clave: string) => 
     case 'ilustracionPerdida':
       return t.ilustracionPerdida(lista(casos.map((a) => (a.codigo === 'ilustracionPerdida' ? a.nombre : ''))))
     case 'sinParticion':
-      return t.sinParticion(ui.descargar.idiomas[primero.idioma] ?? primero.idioma)
+      return t.sinParticion(ui.datos.idiomas[primero.idioma] ?? primero.idioma)
     case 'resolucionBaja':
       return t.resolucionBaja(lista(casos.map((a) => (a.codigo === 'resolucionBaja' ? t.ppi(nombreImagen(a.nombre), a.ppi) : ''))))
     case 'margenSubido':
@@ -729,6 +731,7 @@ export default function PantallaImpreso({ estado }: { estado: Estado }) {
                       <li key={g.codigo} className={`nivel-${g.nivel}`}>
                         <Nivel nivel={g.nivel} />
                         <span className="revision-texto">{textoDeGrupo(g, ui, nombreImagen)}</span>
+                        <IrDesde codigo={g.codigo} destinos={IR_DESDE_IMPRESO} />
                       </li>
                     ))}
                   </ul>

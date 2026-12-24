@@ -7,98 +7,21 @@ import type { Accion, Estado } from '../estado'
 import { blobDelLibro, conLienzo, generarLibros, type Generado } from '../generar'
 import { ajusteEnLote, bppJpeg, bppMedido, conSufijo, pesoTotalEstimado, sinCambios } from '../imagen-ajuste'
 import { ajustarImagen } from '../imagen-canvas'
-import { idsDeImagenes, type DatosLibro, type EntregaKindle, type Imagen, type Proyecto } from '../modelo'
+import { idsDeImagenes, type EntregaKindle, type Imagen, type Proyecto } from '../modelo'
+import { IR_DESDE_EPUB } from '../navegacion'
 import type { Repositorio } from '../repositorio'
 import {
   bloquea,
-  cambioDeIdentidad,
   imagenesDelLote,
   nombresLegibles,
   pendientesDeImagenes,
   pendientesDeKindle,
   revisar,
-  type Problema,
 } from '../revision'
 import { useAvisar, useDespacho, useMedios, useTextos } from './contexto'
+import { AvisoDeIdentidad } from './Datos'
+import { BotonIr, Nivel, Problemas } from './Problemas'
 import { VistaPrevia } from './VistaPrevia'
-
-type CampoTexto = Exclude<keyof DatosLibro, 'incluirContraportada'>
-
-function Campo({
-  campo,
-  datos,
-  ayuda,
-  tipo = 'text',
-  requerido = false,
-}: {
-  campo: CampoTexto
-  datos: DatosLibro
-  ayuda?: string
-  tipo?: 'text' | 'date'
-  requerido?: boolean
-}) {
-  const ui = useTextos()
-  const despachar = useDespacho()
-  const etiqueta = ui.descargar.campos[campo as keyof typeof ui.descargar.campos] ?? campo
-  return (
-    <label className={`campo${requerido && !datos[campo].trim() ? ' falta' : ''}`}>
-      <span>
-        {etiqueta}
-        {requerido && ' *'}
-      </span>
-      <input
-        type={tipo}
-        value={datos[campo]}
-        required={requerido}
-        onChange={(e) => despachar({ tipo: 'dato', campo, valor: e.target.value, ahora: Date.now() })}
-      />
-      {ayuda && <small>{ayuda}</small>}
-    </label>
-  )
-}
-
-/** Un renglon de la revision, con icono Y palabra: nunca solo color. */
-function Nivel({ nivel }: { nivel: 'bloquea' | 'error' | 'aviso' | 'nota' }) {
-  const ui = useTextos()
-  return (
-    <span className={`nivel nivel-${nivel}`}>
-      <span aria-hidden="true">{ui.niveles[nivel].icono}</span> {ui.niveles[nivel].palabra}
-    </span>
-  )
-}
-
-function Problemas({ problemas }: { problemas: readonly Problema[] }) {
-  const ui = useTextos()
-  const despachar = useDespacho()
-  if (problemas.length === 0) return <p className="todo-bien">{ui.descargar.todoBien}</p>
-  return (
-    <ul className="revision">
-      {problemas.map((x, i) => (
-        <li key={i} className={`nivel-${x.nivel}`}>
-          <Nivel nivel={x.nivel} />
-          <span className="revision-texto">
-            {ui.problemas[x.clave]} {x.ir && <em>{x.que}</em>}
-          </span>
-          {x.ir && (
-            <button
-              type="button"
-              className="boton-secundario"
-              onClick={() => {
-                const ir = x.ir
-                if (!ir) return
-                if ('capitulo' in ir) despachar({ tipo: 'abrirCapitulo', id: ir.capitulo })
-                else if ('extra' in ir) despachar({ tipo: 'abrirExtra', id: ir.extra })
-                else despachar({ tipo: 'irA', seccion: ir.seccion })
-              }}
-            >
-              {ui.descargar.ir}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 function Grupos({ grupos, nombres }: { grupos: readonly Grupo[]; nombres: ReadonlyMap<string, string> }) {
   const ui = useTextos()
@@ -109,6 +32,7 @@ function Grupos({ grupos, nombres }: { grupos: readonly Grupo[]; nombres: Readon
       <ul className="revision">
         {grupos.map((g, i) => {
           const t = ui.grupos[g.clave]
+          const ir = IR_DESDE_EPUB[g.clave]
           return (
             <li key={i} className={`nivel-${g.nivel}`}>
               <Nivel nivel={g.nivel} />
@@ -135,6 +59,7 @@ function Grupos({ grupos, nombres }: { grupos: readonly Grupo[]; nombres: Readon
                   </details>
                 )}
               </div>
+              {ir && <BotonIr ir={ir} />}
             </li>
           )
         })}
@@ -476,7 +401,6 @@ export function PantallaDescargar({ estado }: { estado: Estado }) {
   const [generado, setGenerado] = useState<{ g: Generado; huella: readonly unknown[]; ahora: Date } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const problemas = useMemo(() => revisar(p, estado.imagenes, repo?.medios() ?? new Map(), ui.nombres), [p, estado.imagenes, repo, ui])
-  const identidad = cambioDeIdentidad(p)
   const viejo = generado !== null && !mismaHuella(generado.huella, huella(p))
 
   const generar = async (): Promise<void> => {
@@ -531,46 +455,16 @@ export function PantallaDescargar({ estado }: { estado: Estado }) {
     <div className="pantalla pantalla-descargar">
       <h1>{ui.descargar.titulo}</h1>
 
-      <section className="datos">
-        <h2>{ui.descargar.datos}</h2>
-        <p className="ayuda">{ui.descargar.datosAyuda}</p>
-        <div className="rejilla-campos">
-          <Campo campo="titulo" datos={p.datos} requerido />
-          <Campo campo="autor" datos={p.datos} />
-          <Campo campo="subtitulo" datos={p.datos} />
-          <Campo campo="sello" datos={p.datos} />
-          <Campo campo="isbn" datos={p.datos} ayuda={ui.descargar.campos.isbnAyuda} />
-          <Campo campo="fechaPublicacion" datos={p.datos} tipo="date" />
-          <label className="campo">
-            <span>{ui.descargar.campos.idioma}</span>
-            <select
-              value={p.datos.idioma}
-              onChange={(e) => despachar({ tipo: 'dato', campo: 'idioma', valor: e.target.value, ahora: Date.now() })}
-            >
-              {Object.entries(ui.descargar.idiomas).map(([cod, nombre]) => (
-                <option key={cod} value={cod}>
-                  {nombre}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Campo campo="derechos" datos={p.datos} ayuda={ui.descargar.campos.derechosAyuda} />
-        </div>
-        <label className="campo ancho">
-          <span>{ui.descargar.campos.descripcion}</span>
-          <textarea
-            rows={3}
-            value={p.datos.descripcion}
-            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-            onChange={(e) => despachar({ tipo: 'dato', campo: 'descripcion', valor: e.target.value, ahora: Date.now() })}
-          />
-        </label>
-        {identidad && (
-          <p className="alerta nivel-aviso">
-            <Nivel nivel="aviso" /> {ui.descargar.identidad(identidad.antes.titulo, identidad.antes.autor)}
-          </p>
-        )}
+      <section className="datos-resumen">
+        <p>
+          <strong>{p.datos.titulo.trim() || ui.inicio.sinTitulo}</strong>
+          {p.datos.autor.trim() && <span> · {p.datos.autor}</span>}
+        </p>
+        <button type="button" className="boton-secundario" onClick={() => despachar({ tipo: 'irADato', campo: 'titulo' })}>
+          {ui.descargar.cambiarDatos}
+        </button>
       </section>
+      <AvisoDeIdentidad p={p} />
 
       <MediosDelLibro p={p} imagenes={estado.imagenes} />
       <ImagenesPorTienda p={p} imagenes={estado.imagenes} />
@@ -579,7 +473,7 @@ export function PantallaDescargar({ estado }: { estado: Estado }) {
 
       <section>
         <h2>{ui.descargar.revision}</h2>
-        <Problemas problemas={problemas} />
+        {problemas.length === 0 ? <p className="todo-bien">{ui.descargar.todoBien}</p> : <Problemas problemas={problemas} />}
         <button type="button" className="boton-principal" disabled={ocupado || bloquea(problemas) || !repo} onClick={() => void generar()}>
           {ocupado ? ui.descargar.generando : generado ? ui.descargar.regenerar : ui.descargar.generar}
         </button>

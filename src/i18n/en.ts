@@ -98,9 +98,9 @@ export const ui: Ui = {
       imagenIlegible: (d: string) => `${d} is not a PNG or a JPG, or it is damaged: it would not open.`,
       imagenSinUsar: (d: string) => `${d} is not used by any chapter, so it was left out (the generator did not use it either).`,
       capituloVacio: (d: string) => `${d} is empty: it was not opened.`,
-      idioma: (d: string) => `The book cannot write in “${d}”: it was set to Spanish. Change it in “Download EPUB”.`,
+      idioma: (d: string) => `The book cannot write in “${d}”: it was set to Spanish. Change it in “Book details”.`,
       fecha: (d: string) => `“${d}” is not a date (year-month-day): the publication date was dropped.`,
-      sinLibroTxt: () => 'No libro.txt inside: the title, the author and the rest are asked for when you download.',
+      sinLibroTxt: () => 'No libro.txt inside: the title, the author and the rest go in “Book details”.',
       descartados: (d: string) => `${d} ${d === '1' ? 'part' : 'parts'} of the backup could not be understood and were left out.`,
       dedicatoriaDeMas: (d: string) =>
         `${d}: a book has a single dedication. This one became a front-matter page, with all of its text.`,
@@ -128,6 +128,16 @@ export const ui: Ui = {
     conflictoDetalle:
       'To avoid wiping those changes, saving stopped here. If what you have in this tab matters to you, save a backup (.zip) before reloading.',
     recargar: 'Reload the saved book',
+    corto: {
+      guardado: 'Saved',
+      guardando: 'Saving…',
+      error: 'Could not save',
+      sinAlmacen: 'Not saved here',
+      conflicto: 'Not saving',
+    },
+    ponTitulo: 'Give your book a title',
+    cambiarDatos: 'Change the book details',
+    mas: 'Backup and language',
     copia: 'Save backup (.zip)',
     copiaNunca: 'No backup yet',
     copiaHace: (cuando: string) => `Backup: ${cuando}`,
@@ -167,18 +177,29 @@ export const ui: Ui = {
 
   secciones: {
     capitulos: 'Chapters',
-    portada: 'Cover and plates',
     extras: 'Extra pages',
-    descargar: 'Download EPUB',
-    indice: 'Book contents',
-    web: 'Book for the web',
+    datos: 'Book details',
+    portada: 'Cover and plates',
     impreso: 'Print book',
     cubierta: 'Cover',
+    descargar: 'Download EPUB',
+    web: 'Book for the web',
+  },
+
+  indice: {
+    abrir: 'Book contents',
+    cerrar: 'Close the contents',
+    grupos: { escribir: 'Write', disenar: 'Design', publicar: 'Publish' },
+  },
+
+  ir: {
+    boton: 'Go',
+    a: (sitio: string) => `Go to “${sitio}”`,
   },
 
   capitulos: {
     nuevo: 'New chapter',
-    importarMas: 'Import more chapters…',
+    importarMas: 'Import more…',
     vacio: 'This book has no chapters yet.',
     menu: (nombre: string) => `Options for “${nombre}”`,
     subir: 'Move up',
@@ -225,6 +246,7 @@ export const ui: Ui = {
     },
     // insert
     insertar: 'Insert here',
+    insertarDebajo: 'Insert below',
     insertarAlFinal: 'Add:',
     soltarImagen: 'Drop the image here',
     insertables: {
@@ -485,10 +507,10 @@ export const ui: Ui = {
     epigrafeAyuda: 'A quote that opens the book. It goes alone on its page.',
   },
 
-  descargar: {
-    titulo: 'Download the EPUBs',
-    datos: 'Book details',
-    datosAyuda: 'What the stores and the readers see about the book. Only the title is required.',
+  datos: {
+    titulo: 'Book details',
+    ayuda: 'They go into the EPUBs, the print book, the cover and the book for the web. Only the title is required.',
+    paraTiendas: 'For the stores and the credits',
     idiomas: {
       es: 'Spanish',
       en: 'English',
@@ -509,15 +531,20 @@ export const ui: Ui = {
       isbnAyuda: 'Optional. If you set it, it is the book’s identity for the stores.',
       fechaPublicacion: 'Publication date',
       descripcion: 'Description',
+      descripcionAyuda: 'It is also the blurb on the back cover.',
       derechos: 'Copyright line',
       derechosAyuda: '{año} and {autor} fill themselves in.',
       idioma: 'Book language',
     },
     identidad: (titulo: string, autor: string) =>
       `You already downloaded this book as “${titulo}”${autor ? ` by ${autor}` : ''}. If you have published it, changing the title or the author makes it ANOTHER book for the stores (without an ISBN, its identifier comes from those two fields). If you have not published it yet, nothing happens.`,
+  },
+
+  descargar: {
+    titulo: 'Download the EPUBs',
+    cambiarDatos: 'Change the book details',
     revision: 'Before generating',
     todoBien: 'Nothing is missing from the text or the book details.',
-    ir: 'Go',
     generar: 'Prepare both EPUBs',
     regenerar: 'Prepare them again',
     generando: 'Preparing the EPUBs…',
@@ -609,7 +636,7 @@ export const ui: Ui = {
   },
 
   problemas: {
-    sinTitulo: 'The book has no title. Write it in above.',
+    sinTitulo: 'The book has no title.',
     sinTexto: 'The book has no chapter with any text in it.',
     capituloSinTitulo: 'A chapter has no title and no label: the book would take its first paragraph as the title.',
     paginaSinTitulo: 'An extra page has no title: the book would take its first paragraph as the title.',
@@ -970,8 +997,8 @@ export const ui: Ui = {
       laminasOmitidas: (n: number) => `${n === 1 ? 'One color plate is' : `${n} color plates are`} left out of the print book.`,
       isbnNoValido: (isbn: string, motivo: string) => `The print ISBN (${isbn}) is not valid. ${motivo}`,
       sinIsbn: 'No print ISBN: KDP gives you one for free; IngramSpark and print shops ask for your own.',
-      sinTitulo: 'The book has no title (set it in “Download EPUB”): the half title and the title page come out blank.',
-      sinAutor: 'The book has no author (set it in “Download EPUB”): the title page and the copyright line go without a name.',
+      sinTitulo: 'The book has no title: the half title and the title page come out blank.',
+      sinAutor: 'The book has no author: the title page and the copyright line go without a name.',
       blancasSeguidas: (cuantas: number, desde: number) => `${cuantas} blank pages in a row from page ${desde}: KDP allows no more than 4 (10 at the end).`,
     },
   },
@@ -1022,7 +1049,7 @@ export const ui: Ui = {
       conAutor: 'Author on the front cover',
       conAutorAyuda: 'Leave it out if the artwork already has it. It stays on the spine.',
       sinopsis: 'Blurb on the back',
-      sinopsisAyuda: 'The book’s description (the one in “Download EPUB”), in the interior’s typeface.',
+      sinopsisAyuda: 'The book’s description (the one in “Book details”), in the interior’s typeface.',
       codigo: 'Barcode',
       generar: 'Generate it from the print ISBN',
       kdp: 'Leave the box clear: KDP adds its own',
@@ -1189,8 +1216,7 @@ export const ui: Ui = {
     preparar: 'Prepare the web book',
     preparando: 'Preparing…',
     otraVez: 'Prepare again',
-    bloqueado: 'First fix what “Download EPUB” points out.',
-    irADescargar: 'Go to “Download EPUB”',
+    bloqueado: 'First this needs fixing:',
     listo: 'The web book is ready.',
     desactualizado: 'You have changed the book since it was prepared. Prepare it again to download the current version.',
     descargar: 'Download the web book (.zip)',

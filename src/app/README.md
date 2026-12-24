@@ -12,7 +12,8 @@ Nada de aqui puede importarse desde `src/core/`. La flecha va siempre
   `versos.ts`, `importacion.ts` (la pantalla de importar), `avisos.ts`,
   `revision.ts`, `imagen-ajuste.ts` (el encuadre y el tamano de una imagen),
   `entrega.ts` (que imagenes recibe cada tienda), `formato.ts` (la mecanica de
-  los numeros, sin el idioma), mas lo de H4 (`modelo`, `serializar`,
+  los numeros, sin el idioma), `navegacion.ts` (los grupos del menu y a que
+  pantalla manda cada aviso), mas lo de H4 (`modelo`, `serializar`,
   `exportar`, `html`). Si una decision de la interfaz se puede tomar aqui, se
   toma aqui.
 - **Navegador**: `editor-dom.ts` (contenteditable <-> tramos), `pegar.ts`,
@@ -33,8 +34,8 @@ recargar. Por el mismo motivo nada lee `ui` en el cuerpo de un modulo — un
 vigila `tests/i18n.test.ts`, que ademas comprueba que `en.ts` tenga todas las
 claves de `es.ts` y que no se haya quedado ni una frase en español.
 
-El idioma de la interfaz NO es el idioma del libro: ese se elige en «Descargar
-EPUB», vive en `datos.idioma` y decide los textos que van DENTRO del EPUB
+El idioma de la interfaz NO es el idioma del libro: ese se elige en «Datos
+del libro», vive en `datos.idioma` y decide los textos que van DENTRO del EPUB
 (`core/textos-libro.ts`).
 
 Un libro nuevo empieza en el idioma de la interfaz, y al importar mandan las
@@ -47,7 +48,24 @@ motor (`RE_TITULO`).
 Al cambiar de pantalla o cerrar un cuadro desaparece el boton que se pulso, y el
 navegador deja el foco en `<body>`. `ui/enfocar.ts` lo lleva a la pantalla nueva
 (`useFocoAlEntrar`) o lo devuelve a quien abrio el cuadro (`useDevolverFoco`).
-Una pantalla o un cuadro nuevos tienen que usar uno de los dos.
+Una pantalla o un cuadro nuevos tienen que usar uno de los dos. Entre las partes
+de un libro lo hace `useFocoAlCambiar`, y solo si lo que se pulso ya no se ve: en
+un escritorio el menu sigue ahi, y quitarle el foco obligaria a volver a el.
+
+## La barra y el indice
+
+- `ui/Barra.tsx` es una fila en los tres tamaños. Lo que no cabe pasa al menu
+  «⋯» por CSS (el idioma por debajo de 60rem, la copia por debajo de 800px), sin
+  leer el ancho desde React. Su alto se mide y se deja en `--alto-barra`: de ahi
+  cuelgan la barra de formato y el indice.
+- `ui/Indice.tsx` llena el alto de la ventana y solo encoge la lista de capitulos,
+  que tiene su propio desplazamiento. Las demas pantallas van FUERA de ella: antes
+  colgaban de su primer renglon, y con veintidos capitulos empezaban a 1281 px en
+  una ventana de 900. En un telefono se abre encima del libro.
+- Una pantalla nueva se pone en `MENU` (`navegacion.ts`); si no, no la encuentra
+  nadie. Lo vigila `tests/navegacion.test.ts`.
+- Un aviso que se arregla en otra pantalla lleva su «Ir» (`ui/Problemas.tsx`), y a
+  «Datos del libro» se llega con el cursor ya en el campo (`irADato`).
 
 ## El «Deshacer» de los avisos
 

@@ -19,7 +19,7 @@ import { ui } from '../src/i18n/es'
 describe('la tabla de textos', () => {
   it('la interfaz ofrece exactamente los idiomas que tienen textos propios', () => {
     // Si se ofreciera uno sin tabla, ese libro saldria en español.
-    expect(Object.keys(ui.descargar.idiomas).sort()).toEqual([...IDIOMAS_DEL_LIBRO].sort())
+    expect(Object.keys(ui.datos.idiomas).sort()).toEqual([...IDIOMAS_DEL_LIBRO].sort())
   })
 
   for (const idioma of IDIOMAS_DEL_LIBRO) {

@@ -35,7 +35,9 @@ import { ColaDeComposicion } from '../impreso/hilo'
 import { configDe, prepararImpreso } from '../impreso/preparar'
 import type { AvisoCubierta } from '../../core/impreso/cubierta'
 import type { Proyecto } from '../modelo'
+import { IR_DESDE_CUBIERTA } from '../navegacion'
 import { useDespacho, useMedios, useTextos } from './contexto'
+import { BotonIr, IrDesde } from './Problemas'
 
 type Ui = ReturnType<typeof useTextos>
 type Imagenes = ReadonlyMap<RolCubierta, ImageBitmap>
@@ -731,7 +733,11 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
                       </div>
                     )
                   })}
-                {!compuesta.encuadres.portada && <p className="ayuda">{t.encuadre.sinDibujo}</p>}
+                {!compuesta.encuadres.portada && (
+                  <p className="ayuda">
+                    {t.encuadre.sinDibujo} <BotonIr ir={{ seccion: 'portada' }} />
+                  </p>
+                )}
               </fieldset>
             </aside>
           </div>
@@ -765,7 +771,12 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
                   {t.opciones[v]}
                 </label>
               ))}
-              {c.codigo === 'generar' && !suelto && <p className="alerta nivel-aviso compacta">{motivo ?? t.opciones.sinIsbn}</p>}
+              {c.codigo === 'generar' && !suelto && (
+                <div className="alerta nivel-aviso compacta">
+                  <p>{motivo ?? t.opciones.sinIsbn}</p>
+                  <BotonIr ir={{ seccion: 'impreso' }} />
+                </div>
+              )}
               {suelto && (
                 <>
                   <p className="ayuda">{t.opciones.suelto}</p>
@@ -839,6 +850,7 @@ export default function PantallaCubierta({ estado }: { estado: Estado }) {
                   <li key={i} className={`nivel-${nivel}`}>
                     <Nivel nivel={nivel} />
                     <span className="revision-texto">{textoDeAviso(aviso, ui)}</span>
+                    <IrDesde codigo={aviso.codigo} destinos={IR_DESDE_CUBIERTA} />
                   </li>
                 ))}
               </ul>
