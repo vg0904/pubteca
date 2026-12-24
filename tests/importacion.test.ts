@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { inspeccionarImagen } from '../src/core/imagen-inspeccion'
 import { importarDocx } from '../src/app/importar/docx'
 import {
+  ANTES,
   capitulosVacios,
   corteEn,
   desdeDialecto,
   desdeParrafos,
   desdePropuesta,
-  esLineaDeTitulo,
   reducirImportacion,
   resultadoImportacion,
   usaLineaSiguiente,
@@ -104,7 +104,7 @@ describe('la cabecera en dos lineas', () => {
     let imp = desdeParrafos(bloques('CAPÍTULO UNO', 'El despertar', 'Llovía.'), 'x', nuevoId, false)
     expect(titulos(imp)).toEqual(['CAPÍTULO UNO: El despertar'])
     expect(usaLineaSiguiente(imp.cortes[0]!)).toBe(true)
-    expect(esLineaDeTitulo(imp, 1)).toBe(true)
+    expect(imp.cortes[0]?.finCabecera).toBe(1)
     imp = aplicar(imp, { tipo: 'lineaSiguiente', indice: 0, usar: false })
     expect(titulos(imp)).toEqual(['CAPÍTULO UNO'])
     // La linea que era titulo vuelve al cuerpo, no se pierde.
@@ -247,6 +247,21 @@ describe('lo que se ve siempre', () => {
     const limpio = aplicar(imp, { tipo: 'quitarVacios' })
     expect(titulos(limpio)).toEqual(['Capítulo 1: El puerto', 'Capítulo 2: La tormenta'])
     expect(capitulosVacios(limpio)).toEqual([])
+    // El autor acaba de decir que era un indice: se quedan como sus lineas, no
+    // como otras tantas dudas en la lista.
+    expect(limpio.cortes.filter((c) => c.esIndice).map((c) => c.indice)).toEqual([1, 2])
+  })
+
+  it('un solo capitulo vacio que se quita no es un indice: sigue siendo una duda', () => {
+    const imp = desdeParrafos(
+      ['Capítulo 1: Uno', 'Llovía.', 'Capítulo 2: Sin escribir', 'Capítulo 3: Tres', 'El viento.'].map((x) => [t(x)]),
+      'x',
+      nuevoId,
+      false,
+    )
+    const limpio = aplicar(imp, { tipo: 'quitarVacios' })
+    expect(titulos(limpio)).toEqual(['Capítulo 1: Uno', 'Capítulo 3: Tres'])
+    expect(limpio.cortes.some((c) => c.esIndice)).toBe(false)
   })
 
   it('un parrafo «* * *» de Word es un cambio de escena, no tres asteriscos con sangria', () => {
@@ -266,6 +281,48 @@ describe('lo que se ve siempre', () => {
   it('si el libro ya tiene dedicatoria, no se propone otra', () => {
     const imp = desdeParrafos([[t('Para Ana.')], [t('Capítulo 1: Uno')], [t('Texto.')]], 'x', nuevoId, true)
     expect(imp.huerfanos).toBe('fuera')
+  })
+})
+
+describe('que texto esta abierto', () => {
+  const imp = (...lineas: string[]): Importacion => desdeParrafos(lineas.map((x) => [t(x)]), 'x', nuevoId, false)
+  const tres = (): Importacion =>
+    imp('Para Ana.', 'Capítulo 1: Uno', 'A.', 'B.', 'Capítulo 2: Dos', 'C.', 'D.', 'Capítulo 3: Tres', 'E.')
+
+  it('con varios capitulos, ninguno; con uno o ninguno, todo: casi seguro faltan cortes', () => {
+    expect(tres().abiertos).toEqual([])
+    expect(imp('Para Ana.', 'Capítulo 1: Uno', 'A.').abiertos).toEqual([ANTES, 1])
+    expect(imp('Llovía.', 'Mucho.').abiertos).toEqual([ANTES])
+  })
+
+  it('cortar en un texto abierto deja abiertos los dos trozos; en uno plegado, ninguno', () => {
+    const abierto = aplicar(tres(), { tipo: 'abrir', seccion: 1, abierta: true })
+    expect(aplicar(abierto, { tipo: 'cortarAqui', indice: 3 }).abiertos).toEqual([1, 3])
+    expect(aplicar(abierto, { tipo: 'cortarAqui', indice: 6 }).abiertos).toEqual([1])
+    expect(aplicar(abierto, { tipo: 'abrir', seccion: 1, abierta: false }).abiertos).toEqual([])
+  })
+
+  it('unir un capitulo con el de arriba deja el de arriba como estaba', () => {
+    const abierto = aplicar(tres(), { tipo: 'abrir', seccion: 4, abierta: true })
+    expect(aplicar(abierto, { tipo: 'marcar', indice: 4, marcado: false }).abiertos).toEqual([])
+    const elPrimero = aplicar(tres(), { tipo: 'abrir', seccion: 1, abierta: true })
+    expect(aplicar(elPrimero, { tipo: 'marcar', indice: 4, marcado: false }).abiertos).toEqual([1])
+  })
+
+  it('si se quita el ultimo capitulo que quedaba, el texto sale a la vista', () => {
+    // Sin capitulos no hay lista, y el aviso dice «Pulsa «Cortar aqui» en la
+    // linea donde empieza el primero»: esa linea tiene que verse.
+    const sin = aplicar(tres(), ...[1, 4, 7].map((indice) => ({ tipo: 'marcar', indice, marcado: false }) as const))
+    expect(sin.abiertos).toEqual([ANTES])
+  })
+
+  it('la vista previa sigue al capitulo que se toca, aunque cambien los numeros', () => {
+    const viendo = (i: Importacion): string | undefined => titulos(i)[i.viendo]
+    const dos = aplicar(tres(), { tipo: 'abrir', seccion: 4, abierta: true })
+    expect(viendo(dos)).toBe('Capítulo 2: Dos')
+    expect(viendo(aplicar(dos, { tipo: 'cortarAqui', indice: 2 }))).toBe('A.')
+    expect(viendo(aplicar(dos, { tipo: 'marcar', indice: 7, marcado: false }))).toBe('Capítulo 2: Dos')
+    expect(viendo(aplicar(dos, { tipo: 'marcar', indice: 1, marcado: false }))).toBe('Capítulo 2: Dos')
   })
 })
 

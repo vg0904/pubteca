@@ -715,7 +715,7 @@ export const ui: Ui = {
     // chapter-break screen
     revisa: 'Check where each chapter starts',
     revisaAyuda:
-      'Pubteca proposes the breaks; you decide. “Break here” on any line starts a chapter; “Do not break here” joins it to the one before.',
+      'Pubteca proposes the breaks; you decide. Open a chapter to see its text: “Break here” on any line starts another. “Do not break here” joins it to the one before.',
     cortarAqui: 'Break here',
     noCortar: 'Do not break here',
     motivos: {
@@ -724,15 +724,31 @@ export const ui: Ui = {
       saltoDePagina: 'There is a page break',
       manual: 'You broke it here',
       archivo: 'A file starts here',
+      lineaSuelta: 'This line on its own looks like a title',
     },
-    sugerido: 'Does a chapter start here? There is a page break.',
-    esDelIndice: 'Does a chapter start here? It looks like a line of the table of contents, not a heading.',
+    parrafosDe: (n: number) => (n === 1 ? '1 paragraph' : `${n} paragraphs`),
+    sinTexto: 'No text',
+    empiezaAqui: 'Does a chapter start here?',
+    cita: (linea: string) => `“${linea}”`,
+    dudas: (n: number, primera: string) =>
+      n === 1 ? `1 more line could start a chapter: “${primera}”` : `${n} more lines could start a chapter: “${primera}”…`,
+    indiceAMano: (n: number) =>
+      `Hand-written table of contents · ${n === 1 ? '1 line' : `${n} lines`}. Not broken there: Pubteca builds the table of contents itself.`,
+    buscar: {
+      falta: 'Is a chapter missing?',
+      escribe: 'Type a word from its title',
+      ninguna: (texto: string) => `No line contains “${texto}”.`,
+      encontradas: (n: number) => (n === 1 ? '1 line' : `${n} lines, shortest first`),
+      primeras: (n: number, total: number) => `The ${n} shortest of ${total} lines. Type another word from the title to narrow it down.`,
+      dentroDe: (nombre: string) => `Inside “${nombre}”`,
+      yaEs: (n: number) => `Already chapter ${n} on the list`,
+    },
     indice: (n: number) =>
       n === 1
         ? 'The first line looks like the book’s table of contents: it was not broken there.'
         : `The first ${n} lines look like the book’s table of contents, not chapters: they were not broken there.`,
     indiceAyuda:
-      'Pubteca builds the table of contents itself, from the chapters you import. If one of those lines does start a chapter, press “Break here” on it.',
+      'Pubteca builds the table of contents itself, from the chapters you import. If one of those lines does start a chapter, open the table of contents on the list and press “Break here” on it.',
     lineaSiguiente: 'The title is the next line',
     usarLineaSiguiente: 'Use the next line as the title',
     esTexto: 'It is text, not a title',
@@ -742,7 +758,7 @@ export const ui: Ui = {
       fuera: 'Do not import it (the title page, for instance: Pubteca makes that itself from the book details)',
       yaHay: 'The book already has a dedication',
       imagenes: 'The images in this part are not imported.',
-      primerCapitulo: 'Is this the first chapter? Press “Break here” on its first line.',
+      primerCapitulo: 'Is this the first chapter? Open the text and press “Break here” on its first line.',
     },
     asiQueda: 'How it ends up',
     resumen: {
