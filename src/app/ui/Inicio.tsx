@@ -243,6 +243,9 @@ export function PantallaInicio({
 
         <section className="inicio-empezar">
           <h2 className={conLibros ? undefined : 'sr'}>{conLibros ? ui.inicio.empezarOtro : ui.inicio.empezar}</h2>
+          <p className="inicio-corregido">
+            <strong>{ui.inicio.yaCorregido}</strong> {ui.inicio.yaCorregidoDetalle}
+          </p>
           <div className="inicio-acciones">
             <div className={`tarjeta-accion${encima ? ' encima' : ''}`}>
               <h3>{ui.inicio.importar}</h3>

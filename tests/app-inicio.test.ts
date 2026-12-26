@@ -87,6 +87,13 @@ describe('quien entra por primera vez', () => {
     expect(inicio.querySelector('.tus-libros')).toBeNull()
   })
 
+  it('sabe, antes de elegir el archivo, que el texto se trae ya corregido', async () => {
+    abrirApp()
+    const aviso = await buscar('.inicio:not(.cargando) .inicio-corregido')
+    expect(aviso.textContent).toBe('Trae tu texto ya editado y corregido. Pubteca lo convierte en libro, pero no corrige lo escrito.')
+    expect(aviso.compareDocumentPosition(await buscar('.inicio-acciones')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('si aqui no se puede guardar, se dice, y la pantalla no se queda esperando la lista', async () => {
     vi.spyOn(indexedDB, 'open').mockImplementation(() => {
       throw new Error('ventana privada')
@@ -105,6 +112,8 @@ describe('quien ya tiene libros', () => {
     expect([...lista.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['El faro de Punta Lobos', 'Cartas desde el invernadero'])
     expect(document.querySelector('.inicio-sale')).toBeNull()
     const empezar = await buscar('.inicio-empezar')
+    // El aviso es para cada libro que se empieza, no solo para el primero.
+    expect(empezar.querySelector('.inicio-corregido')).not.toBeNull()
     expect(lista.compareDocumentPosition(empezar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Cada boton dice de que libro es: los de todas las filas se llaman igual.
     for (const b of lista.querySelectorAll('button')) {

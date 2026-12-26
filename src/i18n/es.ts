@@ -54,6 +54,9 @@ export const ui = {
     },
     empezar: 'Empezar un libro',
     empezarOtro: 'Empezar otro libro',
+    /** Pubteca no es un editor de textos: por eso no busca ni reemplaza. */
+    yaCorregido: 'Trae tu texto ya editado y corregido.',
+    yaCorregidoDetalle: 'Pubteca lo convierte en libro, pero no corrige lo escrito.',
     nuevo: 'Libro nuevo',
     nuevoDetalle: 'Empieza con un capítulo en blanco.',
     nuevoBoton: 'Empezar a escribir',
