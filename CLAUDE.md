@@ -1,13 +1,16 @@
 # Pubteca
 
-App web que convierte un manuscrito en dos EPUB (Kindle/KDP y Apple Books) y en el libro impreso: el PDF interior y la cubierta. Corre entera en el navegador, sin servidor: el manuscrito nunca sale del equipo del autor. La usan escritores que no saben de maquetación, y un fallo se descubre tarde, cuando la tienda rechaza el libro o el lector lo abre mal. Por eso pesan más la fidelidad de la salida y no perder nunca el trabajo del autor que añadir funciones.
+App web que convierte un manuscrito en dos EPUB (Kindle/KDP y Apple Books), en el libro impreso (el PDF interior y la cubierta) y en un libro para la web (un `.zip` con su propio lector). Corre entera en el navegador, sin servidor: el manuscrito nunca sale del equipo del autor. La usan escritores que no saben de maquetación, y un fallo se descubre tarde, cuando la tienda rechaza el libro o el lector lo abre mal. Por eso pesan más la fidelidad de la salida y no perder nunca el trabajo del autor que añadir funciones.
+
+Pubteca maqueta un texto que llega ya editado y corregido; no es un editor. Victor descartó por eso buscar y reemplazar: no propongas herramientas de escritura o corrección. Ayudar a que el manuscrito entre bien sí encaja.
 
 El autor del proyecto es Victor Guerra («Victor» sin tilde). El repo es público.
 
 ## Dónde está cada cosa
 
-- `src/core/`: el motor. TypeScript puro y síncrono, port de un script de Python (`generar_epub.py`). El impreso y la cubierta están en `src/core/impreso/`.
+- `src/core/`: el motor. TypeScript puro y síncrono, port de un script de Python (`generar_epub.py`). El impreso y la cubierta están en `src/core/impreso/`, y el libro para la web, en `src/core/web/`.
 - `src/app/`: React, canvas, IndexedDB, workers. Los componentes, en `src/app/ui/`.
+- `src/lector/lector.js`: el lector del libro para la web. Es JavaScript a mano, sin dependencias, y se entrega tal cual: no pasa por TypeScript ni por el empaquetador, así que nada adapta su sintaxis a un navegador viejo.
 - `src/i18n/`: los textos de la interfaz, `es.ts` (el original) y `en.ts`.
 - `scripts/`: generar libros de prueba y recursos desde Node o Python.
 
@@ -27,12 +30,17 @@ npm run lint
 npm run build
 npm run epubs       # los EPUB de prueba, en tmp/epubs
 npm run pdfs        # los PDF de prueba, en tmp/pdfs, con nuestra lista de PDF/X-1a
+npm run web -- tests/fixtures/libro-prueba   # el libro para la web, abierto en tmp/web
 ```
 
 - Sin `npm ci`, un worktree usa el `node_modules` de la carpeta principal, que puede ser antiguo, y falla con paquetes que no encuentra.
-- En un pull request, CI solo pasa los EPUB por EPUBCheck y los PDF por qpdf, pdffonts y zbarimg. Los tipos y los tests corren al llegar a `main`, justo antes de desplegar en GitHub Pages, y el lint no corre nunca. Así que antes de dar un cambio por terminado, corre aquí typecheck, test, lint y build: tardan segundos. Si toca la salida, también `epubs` o `pdfs`.
+- Antes de dar un cambio por terminado, corre aquí typecheck, test, lint y build. Si toca la salida, también `epubs`, `pdfs` o `web`.
+- En un pull request hacia `main`, CI pasa typecheck, lint, test y build, los EPUB por EPUBCheck y los PDF por qpdf, pdffonts y zbarimg. El libro para la web solo lo cubren los tests: ábrelo con `npm run web`. Un pull request hacia otra rama no pasa nada: antes de fusionarlo, apúntalo a `main` y comprueba que las comprobaciones han corrido.
+- Fusionar en `main` publica la app en GitHub Pages. `deploy.yml` repite los tipos y los tests, y si algo falla, sigue en línea la versión anterior: mira que el despliegue termine bien. Si cambias una comprobación ahí, cámbiala también en `comprobar.yml`.
+- La máquina de CI es más lenta que esta. Un test que depende de que algo «ya haya pasado» sale verde aquí y falla allí: espera a la condición, no a un tiempo.
 - EPUBCheck necesita Java y solo corre en CI. Que `npm run epubs` termine bien no significa que EPUBCheck pase.
-- Los tests no tienen canvas ni WebCodecs. Un cambio en la interfaz, en imágenes o en audio y video se comprueba además en la app abierta.
+- Los tests no tienen canvas ni WebCodecs, y jsdom no maqueta. Un cambio en la interfaz, en imágenes, en audio y video o en el lector de la web se comprueba además en la app abierta.
+- El navegador de Claude es Chromium, y los autores usan mucho Safari y el iPad. Lo que no se haya visto ahí, dilo al terminar, para que Victor lo pruebe.
 
 ## Reglas del código
 
@@ -40,11 +48,18 @@ npm run pdfs        # los PDF de prueba, en tmp/pdfs, con nuestra lista de PDF/X
 
 **Las decisiones de la interfaz van en módulos puros**, sobre todo `src/app/estado.ts`, que se prueban en Node. Los componentes pintan el estado y despachan acciones. Los ids nuevos y la hora llegan dentro de la acción.
 
+**Lo nuevo en la interfaz se da de alta en varios sitios**, y [src/app/README.md](src/app/README.md) explica cada uno:
+- Una pantalla: en `MENU` (`navegacion.ts`), en `direccion.ts` (para «Atrás» y recargar) y con el foco del teclado (`ui/enfocar.ts`).
+- Un cuadro o un menú que se abre encima: `useCuadro` (`ui/cuadros.ts`), o «Atrás» cambia la pantalla de debajo.
+- Un aviso del impreso o de la cubierta que se arregla en «Más opciones»: su tema, en el `temas.ts` de cada uno.
+
 **Hay dos idiomas, y son independientes.**
-- El de la interfaz: cada texto va en `es.ts` y en `en.ts`, y el componente lo lee con `useTextos()`, dentro de la función. Leído en el cuerpo del módulo, se queda congelado en el idioma inicial.
-- El del libro: lo que se imprime dentro del EPUB o del PDF sale de `src/core/textos-libro.ts`.
+- El de la interfaz: cada texto va en `es.ts` y en `en.ts`, y el componente lo lee con `useTextos()`, dentro de la función. Leído en el cuerpo del módulo, se queda congelado en el idioma inicial. Y como cambia con el idioma, no puede ser dependencia de un efecto que crea algo que debe durar, como el `Guardador`: al recrearlo, el libro abierto deja de guardarse.
+- El del libro: lo que va dentro del EPUB o del PDF sale de `src/core/textos-libro.ts`, y los botones del lector de la web, de `src/core/web/textos.ts`.
 
 **Lo guardado tiene que poder abrirse siempre.** Si un cambio añade algo al `Proyecto`, mira `VERSION_PROYECTO` y `versionNecesaria` en `src/app/modelo.ts`: cada libro se guarda con la versión mínima que necesita, y una versión vieja de la app se niega a abrir lo que no entiende en vez de perderlo. El dato nuevo tiene que sobrevivir a IndexedDB (`almacen.ts`), a la copia `.zip` de ida y vuelta (`copia.ts`, `abrir-copia.ts`) y a deshacer.
+
+**Los EPUB, el interior y la cubierta se preparan solos y se conservan mientras el libro no cambie.** Si el dato nuevo cambia lo que se descarga, tiene que entrar en la huella de ese archivo (`src/app/descarga.ts`), o el autor se baja uno viejo. El libro para la web lleva su propia lista en `src/app/ui/Web.tsx`.
 
 **El audio y el video no se cargan enteros en memoria**: cientos de MB matan la pestaña en un iPad. Viajan como `Blob` en disco y como ficha (tamaño y CRC) hacia el motor.
 
@@ -52,7 +67,7 @@ npm run pdfs        # los PDF de prueba, en tmp/pdfs, con nuestra lista de PDF/X
 
 **El navegador mínimo es Safari 16.4.** Si una API es más nueva, comprueba si existe y dile al autor qué pasa cuando falta.
 
-**Las dependencias de producción son seis**, sin WASM ni router. Lo pesado (mammoth, mediabunny, las pantallas del impreso y la cubierta) se carga con `import()`. Añadir otra dependencia lo decide Victor: proponla con su peso y la alternativa sin ella.
+**Las dependencias de producción son seis**, sin WASM ni router. Lo pesado (mammoth, mediabunny, las pantallas del impreso, la cubierta y la web) se carga con `import()`. Añadir otra dependencia lo decide Victor: proponla con su peso y la alternativa sin ella.
 
 ## Tests
 
