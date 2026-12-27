@@ -10,7 +10,7 @@ import {
 import { secuencia, type Tramo } from '../src/core/secuencia'
 import { partirUnaVez, textoPlano } from '../src/core/texto'
 import { etiqueta, oraculo, type Tupla } from './oraculo'
-import { CAPITULOS } from './divergencias'
+import { CABECERAS_EN_INGLES, CAPITULOS } from './divergencias'
 
 /** Convierte un bloque al formato de tupla que exporta el Python. */
 function bloqueATupla(b: Bloque): Tupla {
@@ -130,6 +130,17 @@ describe(`RE_TITULO (${oraculo.RE_TITULO.length} casos del Python)`, () => {
     const m = RE_TITULO.exec(textoPlano(t))
     expect(m?.[1]).toBe('Cap. 3')
     expect(partirUnaVez(t, RE_SEPARADOR_TITULO)[1]).toBe('3: El bosque')
+  })
+
+  it('DIVERGENCIA: separa tambien las cabeceras en ingles', () => {
+    for (const [linea, etiquetaEsperada, titulo] of CABECERAS_EN_INGLES) {
+      const m = RE_TITULO.exec(linea)
+      expect([m?.[1], m?.[2] ?? null], linea).toEqual([etiquetaEsperada, titulo])
+    }
+    // Una frase que empieza por la palabra no es una cabecera.
+    for (const no of ['Chapter after chapter, the sea came in.', 'Chapters', 'Prologues are hard', 'The chapter 3']) {
+      expect(RE_TITULO.exec(no), no).toBeNull()
+    }
   })
 
   it('«Capítulo 3» a secas no deja titulo, asi que no se parte', () => {

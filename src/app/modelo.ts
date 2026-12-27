@@ -22,6 +22,7 @@
 import type { KindlePropio } from './imagen-ajuste'
 import type { ConfigImpreso } from '../core/impreso/config'
 import { hayAjustesContra, hayMovidas, type ConfigCubierta } from '../core/impreso/cubierta-config'
+import type { ConfigWeb } from '../core/web/config'
 import { textosLibro } from '../core/textos-libro'
 
 /** Las unicas dos marcas en linea que el EPUB entiende. */
@@ -281,10 +282,23 @@ export interface Proyecto {
   /** Como sale la cubierta impresa: estilo, codigo, lomo, encuadre... Solo si el autor toco algo. */
   readonly cubierta?: ConfigCubierta
   /**
+   * Como sale el libro para la web: que capitulos y paginas extra NO se
+   * publican (por sus ids) y donde se consigue el libro entero. Solo si el
+   * autor toco algo en «Libro para la web».
+   */
+  readonly web?: ConfigWeb
+  /**
    * Cuando se guardo la ultima copia (.zip), en ms. Sin ella, nunca. La
    * interfaz la ensena siempre: el navegador puede borrar lo que guarda.
    */
   readonly ultimaCopia?: number
+  /**
+   * Si el libro se abrio desde una copia (.zip), cuando se hizo esa copia, en
+   * ms; null si la copia no lo dice. Solo lo mira la lista del inicio, para
+   * distinguirlo del original. No sube la version del formato: una app vieja
+   * que lo tire no pierde nada del libro.
+   */
+  readonly deCopia?: number | null
   /**
    * Con que identidad se descargo el libro por ultima vez. El identificador
    * del EPUB sale de titulo|autor (sin ISBN), asi que si cambian despues de
@@ -326,11 +340,19 @@ export interface Proyecto {
  *   7 · en `cubierta`, el codigo, el sello y la sinopsis de la contraportada
  *       movidos o de otro tamaño (`contra`) y el encuadre de su dibujo
  *       (`encuadreContra`). Una version 6 los perderia al normalizar.
+ *   8 · `web`, las opciones del libro para la web. Campo opcional, como
+ *       `impreso`: una version 7 lo tiraria al abrir una copia.
+ *   9 · en `impreso`, el interior a color (`tinta`). Una version 8 lo tiraria
+ *       al normalizar y haria el PDF, y el lomo, en blanco y negro. Solo lo pide
+ *       un libro a color: con tinta negra se guarda como antes.
  */
-export const VERSION_PROYECTO = 7
+export const VERSION_PROYECTO = 9
 
 /** La version minima con la que hay que guardar este libro. */
-export function versionNecesaria(p: Pick<Proyecto, 'capitulos' | 'extras'> & Partial<Pick<Proyecto, 'impreso' | 'cubierta' | 'portada'>>): number {
+export function versionNecesaria(p: Pick<Proyecto, 'capitulos' | 'extras'> & Partial<Pick<Proyecto, 'impreso' | 'cubierta' | 'portada' | 'web'>>): number {
+  // Un libro guardado antes de que hubiera color no trae `tinta`.
+  if ((p.impreso?.tinta ?? 'negro') !== 'negro') return 9
+  if (p.web) return 8
   if (p.cubierta && hayAjustesContra(p.cubierta)) return 7
   if (p.cubierta && p.cubierta.color !== null && p.cubierta.color !== undefined) return 6
   if (p.cubierta && (p.cubierta.enEpub || hayMovidas(p.cubierta.mover))) return 5
@@ -357,6 +379,13 @@ export const DATOS_POR_DEFECTO: DatosLibro = {
   // que esto existiera se sigue viendo igual.
   portadilla: 'logo',
 }
+
+/** Los datos de un libro nuevo en ese idioma: su linea de derechos tambien cambia. */
+export const datosEnIdioma = (idioma: string): DatosLibro => ({
+  ...DATOS_POR_DEFECTO,
+  idioma,
+  derechos: textosLibro(idioma).derechosPorDefecto,
+})
 
 /**
  * Todas las imagenes que el proyecto usa, por id.

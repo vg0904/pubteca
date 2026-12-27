@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react'
 import type { Copia } from '../abrir-copia'
-import { useTextos } from './contexto'
+import { useLengua, useTextos } from './contexto'
+import { useCuadro } from './cuadros'
 
 /**
  * Lo que trae una copia, ANTES de abrirla. Nada se aplica sin confirmar, y lo
@@ -18,10 +20,28 @@ export function ConfirmarCopia({
   alCancelar: () => void
 }) {
   const ui = useTextos()
+  const { idioma } = useLengua()
   const p = copia.proyecto
-  const fecha = copia.creada !== null ? new Date(copia.creada).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : null
+  // Aparece debajo de otras cosas: sin el foco, quien no la ve no sabe que la
+  // copia ya se leyo y espera una respuesta.
+  const cuadro = useRef<HTMLElement>(null)
+  useEffect(() => cuadro.current?.focus(), [])
+  const escape = (): void => {
+    if (!ocupado) alCancelar()
+  }
+  useCuadro(escape)
+  const fecha = copia.creada !== null ? new Date(copia.creada).toLocaleDateString(idioma, { day: 'numeric', month: 'long', year: 'numeric' }) : null
   return (
-    <section className="confirmar-copia" role="dialog" aria-label={ui.copia.titulo}>
+    <section
+      ref={cuadro}
+      className="confirmar-copia"
+      role="dialog"
+      aria-label={ui.copia.titulo}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') escape()
+      }}
+    >
       <h2>{ui.copia.titulo}</h2>
       <p className="copia-libro">
         <strong>{p.datos.titulo || ui.inicio.sinTitulo}</strong>

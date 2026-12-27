@@ -5,6 +5,7 @@ import { unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { construir, type Construccion } from '../src/core/construir'
 import { CSS_MEDIOS } from '../src/core/css'
+import { giradaPorExif } from '../src/core/imagen-inspeccion'
 import { parsear } from '../src/core/parser'
 import { archivo, type Proyecto } from '../src/core/proyecto'
 import { secuencia, type Tramo } from '../src/core/secuencia'
@@ -117,6 +118,7 @@ describe('el libro con medios se construye sin errores', () => {
     expect(c.libro.resumenCaps.map((r) => [r.archivo, r.videos, r.audios])).toEqual([
       ['cap01.md', 1, 1],
       ['cap02.md', 0, 1],
+      ['cap03.md', 1, 1],
     ])
   })
 })
@@ -210,7 +212,7 @@ describe('Kindle sale sin medios', () => {
     expect([...kindle.keys()].filter((r) => r.includes('medios/') || r.includes('cap01-v01'))).toEqual([])
     for (const [ruta, datos] of kindle) {
       if (ruta.endsWith('.xhtml') || ruta.endsWith('.opf') || ruta.endsWith('.css')) {
-        expect(utf8(datos), ruta).not.toMatch(/<video|<audio|div\.medio|class="medio"|audio\/mp4|video\/mp4|auditory/u)
+        expect(utf8(datos), ruta).not.toMatch(/<video|<audio|div\.medio|class="medio"|ilustracion-seguida|audio\/mp4|video\/mp4|auditory/u)
       }
     }
   })
@@ -239,6 +241,95 @@ describe('Kindle sale sin medios', () => {
     const opf = utf8(kindle.get('OEBPS/content.opf'))
     expect(opf).toContain('<meta property="schema:accessibilityHazard">none</meta>')
     expect(opf).not.toContain('Incluye')
+  })
+})
+
+/**
+ * Apple Books calla el audio al alejarse dos archivos del que lo lleva, y cada
+ * ilustracion abre uno. Comprobado en Libros con el mismo capitulo partido (se
+ * corta) y entero (no se corta).
+ */
+describe('desde el primer audio, el capitulo va en un solo archivo de Apple Books', () => {
+  const base = leerProyecto(FIXTURE)
+  const paginasDe = (e: Map<string, Uint8Array>, cap: string): string[] =>
+    spine(e).map((r) => r.replace('OEBPS/texto/', '').replace('.xhtml', '')).filter((r) => r.startsWith(cap))
+  /** Lo que hay en una pagina, en orden, con una palabra por pieza. */
+  const piezas = (e: Map<string, Uint8Array>, pagina: string): string[] =>
+    [...utf8(e.get(`OEBPS/texto/${pagina}.xhtml`)).matchAll(/<(audio|video|img)\b|<p(?: class="primero")?>(\w+)/gu)].map((m) => (m[1] ?? m[2]) as string)
+  const libro = (texto: string, p: Partial<Proyecto> = {}) => {
+    const r = construir(
+      { ...base, ...p, capitulos: [archivo('capitulos/cap01.md', new TextEncoder().encode(`Capítulo 1: T\n${texto.split(' ').join('\n\n')}\n`))] },
+      { ahora: AHORA },
+    )
+    expect(r.diagnosticos.errores).toEqual([])
+    return { apple: epub(r, 'AppleBooks'), kindle: epub(r, 'Kindle') }
+  }
+  const A = '[audio:cap01-a01|x]'
+  const A2 = '[audio:cap02-a01|y]'
+  const V = '[video:cap01-v01|x]'
+  const I = '[ilustración:cap02-01|x]'
+
+  it('las ilustraciones van dentro, en su sitio, y en Kindle siguen en su pagina', () => {
+    expect(paginasDe(apple, 'cap03')).toEqual(['cap03'])
+    expect(piezas(apple, 'cap03')).toEqual(['audio', 'Marta', 'img', 'Arriba', 'video', 'El', 'img', 'Entonces'])
+    expect(paginasDe(kindle, 'cap03')).toEqual(['cap03', 'cap03-ilus01', 'cap03-2', 'cap03-ilus02', 'cap03-3'])
+    expect(paginasDe(kindle, 'cap03').flatMap((x) => piezas(kindle, x))).toEqual(['Marta', 'img', 'Arriba', 'El', 'img', 'Entonces'])
+  })
+
+  it('el indice lleva a los medios donde estan ahora', () => {
+    const nav = utf8(apple.get('OEBPS/texto/nav.xhtml'))
+    expect(nav).toContain('<a href="cap03.xhtml#video-cap03-01">Video: El muelle, vacío</a>')
+  })
+
+  it('lo de antes del audio se queda como estaba', () => {
+    const { apple: a, kindle: k } = libro(`uno ${I} ${A} dos ${I} tres`)
+    expect(paginasDe(a, 'cap01')).toEqual(['cap01', 'cap01-ilus01', 'cap01-2'])
+    expect(piezas(a, 'cap01-2')).toEqual(['audio', 'dos', 'img', 'tres'])
+    expect(paginasDe(k, 'cap01')).toEqual(['cap01', 'cap01-ilus01', 'cap01-2', 'cap01-ilus02', 'cap01-3'])
+  })
+
+  it('en Kindle no queda ninguna pagina vacia donde habia un audio', () => {
+    const { apple: a, kindle: k } = libro(`uno ${I} ${A} ${I} ${A2} ${I} dos`)
+    expect(piezas(a, 'cap01-2')).toEqual(['audio', 'img', 'audio', 'img', 'dos'])
+    expect(paginasDe(k, 'cap01')).toEqual(['cap01', 'cap01-ilus01', 'cap01-ilus02', 'cap01-ilus03', 'cap01-4'])
+    expect(utf8(a.get('OEBPS/texto/nav.xhtml'))).toContain('cap01-2.xhtml#audio-cap01-02')
+    for (const e of [a, k]) {
+      expect(enOrdenDeLectura(e)).toEqual([])
+      expect(referenciasRotas(e)).toEqual([])
+    }
+  })
+
+  it('un video no junta nada: no se ve de fondo', () => {
+    expect(paginasDe(libro(`${V} uno ${I} dos`).apple, 'cap01')).toEqual(['cap01', 'cap01-ilus01', 'cap01-2'])
+  })
+
+  it('la ilustracion va en su pagina y con el alto topado por su proporcion', () => {
+    // 1600x2400: 80vh de alto son 53,33vh de ancho.
+    expect(utf8(apple.get('OEBPS/texto/cap03.xhtml'))).toContain(
+      '<div class="ilustracion-seguida" style="max-width: 53.33vh"><img src="../imagenes/cap02-01.png" alt="La grabadora, otra vez en marcha"/></div>',
+    )
+    const regla = /div\.ilustracion-seguida \{([^}]*)\}/u.exec(CSS_MEDIOS)?.[1]
+    for (const x of ['page-break-before: always', 'page-break-after: always', 'page-break-inside: avoid', 'text-align: center']) expect(regla).toContain(x)
+  })
+
+  /** Un JPEG de 400x300 que solo tiene cabeceras: la orientacion y el tamaño. */
+  const jpeg = (orientacion: number, menor: boolean): Uint8Array => {
+    const u16 = (n: number): number[] => (menor ? [n & 255, n >> 8] : [n >> 8, n & 255])
+    const u32 = (n: number): number[] => (menor ? [n, 0, 0, 0] : [0, 0, 0, n])
+    const tiff = [...(menor ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42), ...u32(8), ...u16(2), ...u16(0x0100), ...u16(3), ...u32(1), ...u16(9), 0, 0, ...u16(0x0112), ...u16(3), ...u32(1), ...u16(orientacion), 0, 0, ...u32(0)]
+    const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff]
+    return new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2, ...exif, 0xff, 0xc0, 0, 11, 8, 1, 44, 1, 144, 1, 1, 17, 0, 0xff, 0xd9])
+  }
+
+  it('una foto vertical del iPhone, que se guarda tumbada, se mide como se ve', () => {
+    for (const menor of [true, false]) {
+      expect([1, 3, 6, 8].map((o) => giradaPorExif(jpeg(o, menor)))).toEqual([false, false, true, true])
+      const p = { ilustraciones: [archivo('ilustraciones/cap02-01.jpg', jpeg(6, menor))] }
+      expect(utf8(libro(`${A} uno ${I}`, p).apple.get('OEBPS/texto/cap01.xhtml'))).toContain('max-width: 60.00vh')
+    }
+    expect(giradaPorExif(base.ilustraciones[0]?.bytes as Uint8Array)).toBe(false)
+    // Cortada a la mitad del EXIF: no se sabe, pero no revienta.
+    for (let n = 0; n < 60; n++) giradaPorExif(jpeg(6, true).slice(0, n))
   })
 })
 

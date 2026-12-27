@@ -227,6 +227,13 @@ def escribir(nombre, cuerpo, con_imagen=False, notas=None):
     print(f"  {nombre:28} {destino.stat().st_size:>8,} bytes")
 
 
+# Los capitulos de una novela inventada, para el indice largo.
+VEINTIDOS = (
+    "La sal", "El faro", "Cartas", "El muelle", "Niebla", "La llave", "Contraluz", "Las gaviotas",
+    "Invierno", "El cuaderno azul", "La estación", "Marea baja", "El remite", "Lámparas", "La isla",
+    "Un paraguas", "Sin luna", "El pan", "Escalones", "La respuesta", "El último barco", "Amanece",
+)
+
 DOCUMENTOS = {
     # Un capitulo completo y tipico
     "capitulo-completo.docx": (
@@ -322,6 +329,29 @@ DOCUMENTOS = {
             salto_de_pagina(),
             parrafo([run("Capítulo 3: Encuentro")]),
             parrafo([run("Texto del tercero.")]),
+        ],
+        False,
+    ),
+    # El mismo indice, pero en SU PROPIA PAGINA y con la portadilla delante. El
+    # salto convertia la palabra «Índice» en el capitulo 1 de 23, con las 22
+    # lineas de texto. Los capitulos llevan «Titulo 1», como los pone Word.
+    "manuscrito-indice-en-su-pagina.docx": (
+        [
+            parrafo([run("La sal en las lámparas")]),
+            parrafo([run("Marina Olvido")]),
+            salto_de_pagina(),
+            parrafo([run("Índice")]),
+            *[parrafo([run(f"Capítulo {n}: {titulo}")]) for n, titulo in enumerate(VEINTIDOS, 1)],
+            *[
+                x
+                for n, titulo in enumerate(VEINTIDOS, 1)
+                for x in (
+                    salto_de_pagina(),
+                    parrafo([run(f"Capítulo {n}: {titulo}")], "Heading1"),
+                    parrafo([run(f"El agua subía despacio por el muelle {n}.")]),
+                    parrafo([run("—Todavía no —dijo ella.")]),
+                )
+            ],
         ],
         False,
     ),

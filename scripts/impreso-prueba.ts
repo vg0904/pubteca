@@ -23,9 +23,13 @@ import { leerConfig } from '../src/core/config.ts'
 import { CONFIG_IMPRESO_POR_DEFECTO, ordenDeExtras, type ConfigImpreso } from '../src/core/impreso/config.ts'
 import { contenidoDe, type Contenido } from '../src/core/impreso/contenido.ts'
 import { componerImpreso, type Impreso } from '../src/core/impreso/plan.ts'
+import { separacion, separarFilas } from '../src/core/impreso/color.ts'
+import { LIMITE_TINTA } from '../src/core/impreso/cubierta-config.ts'
+import { leerPerfil } from '../src/core/impreso/icc.ts'
+import { comprimirCmyk } from '../src/core/impreso/pdf-cubierta.ts'
 import { leerProyecto } from './leer-proyecto.ts'
 import { componerLibro, type LibroCompuesto, type OpcionesImpreso, type SeccionImpresa } from '../src/core/impreso/paginar.ts'
-import { escribirPdf, type ImagenGris } from '../src/core/impreso/pdf.ts'
+import { escribirPdf, type ImagenGris, type ImagenPdf } from '../src/core/impreso/pdf.ts'
 import { Fuente } from '../src/core/impreso/sfnt.ts'
 import type { Fuentes } from '../src/core/impreso/tipos.ts'
 import { Diagnosticos } from '../src/core/mensajes.ts'
@@ -136,6 +140,17 @@ export function contenidoDePrueba(): Contenido {
   return contenidoDe(leerProyecto(FIXTURE), FECHA.getUTCFullYear())
 }
 
+/** La misma ilustracion a color, separada como lo hace el hilo de la app. */
+export function imagenAColorDePrueba(limite = 3): ImagenPdf {
+  const { ancho, alto, pixeles } = imagenDePrueba()
+  const rgba = new Uint8Array(ancho * alto * 4)
+  pixeles.forEach((v, i) => rgba.set(v === 40 ? [168, 64, 44, 255] : [v, Math.round(v * 0.8), Math.round(255 - v * 0.6), 255], i * 4))
+  const cmyk = new Uint8Array(ancho * alto * 4)
+  const perfil = leerPerfil(new Uint8Array(readFileSync(join(RAIZ, 'public', 'perfiles', 'ISOcoated_v2_300_bas.icc'))))
+  separarFilas(separacion(perfil, limite), rgba, ancho, 0, alto, cmyk)
+  return { ancho, alto, cmykComprimido: comprimirCmyk(cmyk, ancho, alto) }
+}
+
 export interface LibroCompletoDePrueba {
   readonly impreso: Impreso
   readonly pdf: Uint8Array
@@ -144,7 +159,7 @@ export interface LibroCompletoDePrueba {
 
 export function libroCompletoDePrueba(cambios: Partial<ConfigImpreso> = {}, fecha = FECHA, contenido = contenidoDePrueba()): LibroCompletoDePrueba {
   const config = configDePrueba(contenido, cambios)
-  const imagen = imagenDePrueba()
+  const imagen = config.tinta === 'negro' ? imagenDePrueba() : imagenAColorDePrueba(LIMITE_TINTA[config.destino])
   const fuentes = fuentesDelRepo()
   const impreso = componerImpreso(contenido, config, fuentes, (nombre) => (nombre === 'cap02-01' ? { id: nombre, ancho: imagen.ancho, alto: imagen.alto } : null))
   const pdf = escribirPdf(impreso.paginas, {
@@ -206,12 +221,19 @@ function main(argv: readonly string[]): number {
     fallos += problemas.length
   }
   // El libro completo, con el plan entero: el que compone la app.
-  const { impreso, pdf } = libroCompletoDePrueba()
-  const ruta = join(salida, 'libro-completo-6x9.pdf')
-  writeFileSync(ruta, pdf)
-  const problemas = comprobarPdfx(leerPdf(pdf))
-  console.log(`${ruta}: ${impreso.paginas.length} paginas, ${pdf.length} bytes, PDF/X-1a: ${problemas.length ? problemas.join('; ') : 'pasa la lista'}`)
-  fallos += problemas.length
+  // Y el mismo a color, como para IngramSpark: las imagenes en CMYK, al 240 %.
+  const completos: [string, Partial<ConfigImpreso>][] = [
+    ['libro-completo-6x9', {}],
+    ['libro-completo-color', { tinta: 'estandar', destino: 'ingram' }],
+  ]
+  for (const [nombre, cambios] of completos) {
+    const { impreso, pdf } = libroCompletoDePrueba(cambios)
+    const ruta = join(salida, `${nombre}.pdf`)
+    writeFileSync(ruta, pdf)
+    const problemas = comprobarPdfx(leerPdf(pdf))
+    console.log(`${ruta}: ${impreso.paginas.length} paginas, ${pdf.length} bytes, PDF/X-1a: ${problemas.length ? problemas.join('; ') : 'pasa la lista'}`)
+    fallos += problemas.length
+  }
   return fallos ? 1 : 0
 }
 

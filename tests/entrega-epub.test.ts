@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
 import { leerCopia } from '../src/app/abrir-copia'
 import { generarLibros, type Generado } from '../src/app/generar'
 import { CONFIG_CUBIERTA_POR_DEFECTO } from '../src/core/impreso/cubierta-config'
-import type { Codificador } from '../src/app/entrega'
+import { idsParaKindle, type Codificador } from '../src/app/entrega'
 import type { Imagen, Proyecto } from '../src/app/modelo'
 import { Repositorio } from '../src/app/repositorio'
 import { abrirEpub, resolver } from '../src/app/vista-previa'
@@ -215,6 +215,20 @@ describe('comprimiendo para Kindle', () => {
     const sin = await generarLibros(proyecto, imagenes, repo, AHORA, falso)
     expect(epub(g, 'Kindle').paginas.map((p) => p.ruta)).toEqual(epub(sin, 'Kindle').paginas.map((p) => p.ruta))
     expect(epub(g, 'AppleBooks').paginas.map((p) => p.ruta)).toEqual(epub(sin, 'AppleBooks').paginas.map((p) => p.ruta))
+  })
+})
+
+describe('con el general apagado, una imagen con su propio ajuste', () => {
+  it('va comprimida a Kindle, y solo ella', async () => {
+    // El ajuste se guardaba y la tarjeta daba el aviso por resuelto, pero al
+    // generar no se miraba: Kindle recibia el original.
+    const { proyecto, imagenes, repo } = await libroDePrueba()
+    const [suya] = idsParaKindle(proyecto)
+    if (suya === undefined) throw new Error('el libro de prueba no lleva imagenes a Kindle')
+    const g = await generarLibros({ ...proyecto, kindlePorImagen: { [suya]: { calidad: 40, grises: true, ladoLargo: 800 } } }, imagenes, repo, AHORA, falso)
+    expect(imagenesDe(epub(g, 'Kindle').archivos).filter((r) => r.endsWith('.jpg'))).toHaveLength(1)
+    expect(imagenesDe(epub(g, 'AppleBooks').archivos).filter((r) => r.endsWith('.jpg'))).toEqual([])
+    expect(g.kindle).not.toBeNull()
   })
 })
 

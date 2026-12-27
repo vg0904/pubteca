@@ -5,14 +5,17 @@
  * Recibe las paginas que compone `paginar.ts` (listas de operaciones) y las
  * pinta tal cual: el PDF no decide nada de la composicion. Lo que si decide:
  *
- *   - PDF 1.3, sin transparencias, sin anotaciones, sin cifrado y solo en
- *     gris (el texto en `0 g`, las imagenes en DeviceGray);
+ *   - PDF 1.3, sin transparencias, sin anotaciones y sin cifrado. El texto,
+ *     siempre en negro de una tinta (`0 g`): IngramSpark lo pide tambien en los
+ *     interiores a color. Las imagenes, en DeviceGray o, a color, en DeviceCMYK
+ *     ya separadas (PDF/X-1a no admite RGB);
  *   - las fuentes incrustadas en subconjunto (Type0 + CIDFontType2 con
  *     Identity-H), con su ToUnicode para que el texto se pueda copiar y
  *     buscar; el prefijo de seis mayusculas sale de un hash de los glifos;
  *   - las cajas: MediaBox y BleedBox con el sangrado, TrimBox en el corte;
  *   - el OutputIntent por nombre de una condicion registrada, sin incrustar el
- *     perfil (PDF/X-1a lo permite para las del registro de ICC);
+ *     perfil (PDF/X-1a lo permite para las del registro de ICC). Con imagenes
+ *     en CMYK tiene que ser la del perfil con que se separaron;
  *   - Trapped, GTS_PDFXVersion y las fechas en el Info.
  *
  * DETERMINISTA: el reloj se inyecta, el /ID es un hash del contenido y la
@@ -34,6 +37,18 @@ export interface ImagenGris {
   readonly alto: number
   readonly pixeles: Uint8Array
 }
+
+/**
+ * Una imagen a color, separada en C, M, Y, K de 8 bits y ya comprimida
+ * (`comprimirCmyk`): separarla y comprimirla tarda, y lo hace otro hilo.
+ */
+export interface ImagenCmyk {
+  readonly ancho: number
+  readonly alto: number
+  readonly cmykComprimido: Uint8Array
+}
+
+export type ImagenPdf = ImagenGris | ImagenCmyk
 
 /**
  * El sangrado de cada lado, en puntos. En el interior de KDP con sangrado va
@@ -60,15 +75,18 @@ export interface OpcionesPdf {
   readonly alto: number
   readonly sangrado?: Sangrado
   readonly fuentes: Fuentes
-  readonly imagenes?: (id: string) => ImagenGris | null
+  readonly imagenes?: (id: string) => ImagenPdf | null
   readonly titulo: string
   readonly autor: string
   /** El reloj, inyectado: el core no lo lee. */
   readonly fecha: Date
+  /** Sin ella: SWOP, o FOGRA39 (la del perfil de Pubteca) si hay imagenes en CMYK. */
   readonly condicion?: CondicionSalida
 }
 
 const CARAS: readonly Cara[] = ['regular', 'cursiva', 'negrita', 'negritaCursiva']
+/** Como se lee lo que da `comprimirCmyk`: los filtros de PNG por fila y zlib. */
+export const filtroCmyk = (ancho: number): string => `/ColorSpace /DeviceCMYK /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 4 /BitsPerComponent 8 /Columns ${ancho} >>`
 const SIN_SANGRADO: Sangrado = { interior: 0, exterior: 0, superior: 0, inferior: 0 }
 
 // ---------------------------------------------------------------------------
@@ -291,17 +309,25 @@ export function escribirPdf(paginas: readonly PaginaCompuesta[], o: OpcionesPdf)
   }
   const recursoImagen = new Map<string, string>()
   const xobjetos: string[] = []
+  const clases = new Set<'ImageB' | 'ImageC'>()
   for (const id of imagenes) {
     const img = o.imagenes?.(id)
     if (!img) throw new Error(`Falta la imagen «${id}» para el PDF.`)
-    if (img.pixeles.length !== img.ancho * img.alto) throw new Error(`La imagen «${id}» no mide ${img.ancho} × ${img.alto} pixeles de gris.`)
-    const n = obj.flujo(` /Type /XObject /Subtype /Image /Width ${img.ancho} /Height ${img.alto} /ColorSpace /DeviceGray /BitsPerComponent 8`, img.pixeles)
     const nombreRecurso = `Im${recursoImagen.size + 1}`
     recursoImagen.set(id, nombreRecurso)
+    const medidas = ` /Type /XObject /Subtype /Image /Width ${img.ancho} /Height ${img.alto} /BitsPerComponent 8`
+    if ('cmykComprimido' in img) {
+      clases.add('ImageC')
+      xobjetos.push(`/${nombreRecurso} ${obj.flujo(`${medidas} ${filtroCmyk(img.ancho)}`, img.cmykComprimido, false)} 0 R`)
+      continue
+    }
+    clases.add('ImageB')
+    if (img.pixeles.length !== img.ancho * img.alto) throw new Error(`La imagen «${id}» no mide ${img.ancho} × ${img.alto} pixeles de gris.`)
+    const n = obj.flujo(` /Type /XObject /Subtype /Image /Width ${img.ancho} /Height ${img.alto} /ColorSpace /DeviceGray /BitsPerComponent 8`, img.pixeles)
     xobjetos.push(`/${nombreRecurso} ${n} 0 R`)
   }
   const recursos = obj.nuevo(
-    `<< /ProcSet [/PDF /Text${imagenes.length ? ' /ImageB' : ''}]` +
+    `<< /ProcSet [/PDF /Text${[...clases].sort().map((x) => ` /${x}`).join('')}]` +
       (fuentes.length ? ` /Font << ${fuentes.join(' ')} >>` : '') +
       (xobjetos.length ? ` /XObject << ${xobjetos.join(' ')} >>` : '') +
       ' >>',
@@ -352,7 +378,7 @@ export function escribirPdf(paginas: readonly PaginaCompuesta[], o: OpcionesPdf)
   }
   obj.poner(arbol, `<< /Type /Pages /Count ${hijos.length} /Kids [${hijos.map((h) => `${h} 0 R`).join(' ')}] >>`)
 
-  const condicion = o.condicion ?? 'CGATS TR 001'
+  const condicion = o.condicion ?? (clases.has('ImageC') ? 'FOGRA39' : 'CGATS TR 001')
   const intento = obj.nuevo(
     `<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier ${cadena(condicion)}` +
       ` /RegistryName (http://www.color.org) /Info ${cadena(CONDICIONES[condicion])} >>`,

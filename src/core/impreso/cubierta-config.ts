@@ -45,7 +45,12 @@ export const ESCALAS: Readonly<Record<PiezaContra, { readonly min: number; reado
 export type Tono = 'auto' | 'clara' | 'oscura'
 
 export interface ConfigCubierta {
-  readonly estilo: EstiloId
+  /**
+   * El que eligio el autor, o null si no ha elegido: entonces sale el de
+   * `estiloDe`. Hasta que existio el null, tocar cualquier otra opcion guardaba
+   * tambien `minimo`, y no hay forma de saber si esos lo eligieron: se respeta.
+   */
+  readonly estilo: EstiloId | null
   /** El titulo en la portada; null: lo que diga el estilo. */
   readonly titulo: boolean | null
   /** El autor en la portada (no en el lomo): fuera si el dibujo ya lo trae. */
@@ -84,7 +89,7 @@ export interface ConfigCubierta {
 export type ColorCubierta = 'rgb' | 'cmyk'
 
 export const CONFIG_CUBIERTA_POR_DEFECTO: ConfigCubierta = {
-  estilo: 'minimo',
+  estilo: null,
   titulo: null,
   autor: true,
   sinopsis: true,
@@ -164,6 +169,16 @@ function normalizarContra(x: unknown): Partial<Record<PiezaContra, Ajuste>> {
   }
   return r
 }
+
+/**
+ * El estilo que sale: el que eligio el autor o, si no eligio, segun haya dibujo.
+ *
+ * Con dibujo, el Mínimo: el dibujo de una portada casi siempre trae ya su titulo,
+ * y ponerlo encima lo diria dos veces. Sin dibujo, el Mínimo dejaria una cubierta
+ * lisa y sin titulo, asi que sale el Clásico. Se calcula cada vez, y no se guarda:
+ * subir el dibujo, quitarlo o deshacer cambian de estilo solos.
+ */
+export const estiloDe = (c: Pick<ConfigCubierta, 'estilo'>, hayDibujo: boolean): EstiloId => c.estilo ?? (hayDibujo ? 'minimo' : 'clasico')
 
 /** Si el autor toco algo de la contraportada (piezas o encuadre): pide formato 7. */
 export const hayAjustesContra = (c: Partial<Pick<ConfigCubierta, 'contra' | 'encuadreContra'>>): boolean =>

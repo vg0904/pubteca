@@ -5,7 +5,7 @@
  * que ya se arreglo una vez (ver `core/textos-libro.ts`): un autor español
  * puede escribir una novela en ingles, y un autor ingles puede querer Pubteca
  * en ingles para publicar un libro en español. Aqui se elige en que idioma
- * habla la aplicacion; el idioma del libro se elige en «Descargar EPUB» y es
+ * habla la aplicacion; el idioma del libro se elige en «Datos del libro» y es
  * el que decide el `lang` del EPUB y sus «Indice», «Edicion digital»...
  *
  * Todo lo de este modulo es puro: se prueba en node, sin navegador.

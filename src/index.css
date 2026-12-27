@@ -10,7 +10,8 @@
   --suave: #6b635c;
   --borde: #e2dad0;
   --borde-fuerte: #cbbfb1;
-  --ambar: #a8620f;
+  /* 4,75:1 sobre su fondo: con #a8620f los avisos no llegaban al minimo de 4,5. */
+  --ambar: #9c5a0d;
   --ambar-fondo: #fbefd9;
   --rojo: #a3321f;
   --rojo-fondo: #fbe5df;
@@ -24,6 +25,10 @@
   --sombra: 0 1px 2px rgba(60, 40, 20, 0.06), 0 4px 16px rgba(60, 40, 20, 0.07);
   --libro: 'Libre Baskerville', Baskerville, ui-serif, Georgia, serif;
   --interfaz: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
+  /* Lo que mide la barra de arriba, para lo que se pega debajo. Es solo el
+     valor de salida: el de verdad lo mide Barra (ui/Barra.tsx), porque la
+     barra puede pasar a dos filas. */
+  --alto-barra: 3.25rem;
   color-scheme: light dark;
 }
 
@@ -74,6 +79,9 @@
 * { box-sizing: border-box; }
 
 html, body { height: 100%; }
+/* Lo que se trae a la vista (un «Ir», un «Deshacer», el cursor) no se queda
+   debajo de la barra ni de la de formato. */
+html { scroll-padding: calc(var(--alto-barra) + 4rem) 0 1rem; }
 
 body {
   margin: 0;
@@ -90,6 +98,8 @@ h1 { font-size: 1.7rem; margin: 0 0 0.5rem; }
 h2 { font-size: 1.2rem; margin: 1.6rem 0 0.4rem; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Lo que se pide en un campo vacio hay que poder leerlo. */
+::placeholder { color: var(--suave); opacity: 1; }
 
 button {
   cursor: pointer;
@@ -140,6 +150,13 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   text-transform: uppercase;
   color: var(--suave);
 }
+/* Llevan el foco al cambiar de pantalla, pero no son algo que se pulse. */
+main:focus, .principal:focus-visible, .inicio:focus-visible, h1:focus, .confirmar-copia:focus { outline: none; }
+/* Atajos del teclado: fuera de la vista hasta que el tabulador llega a ellos. */
+.saltar:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.saltar:focus { position: relative; z-index: 40; align-self: flex-start; margin: 0.4rem; background: var(--papel); border-color: var(--azul); }
+/* El primero, encima de la barra: aparecer no puede mover la pagina. */
+.libro > .saltar:focus { position: absolute; top: 0; left: 0; }
 .sr {
   position: absolute;
   width: 1px;
@@ -169,16 +186,40 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 /* Inicio                                                               */
 /* ------------------------------------------------------------------ */
 
-.inicio { max-width: 46rem; margin: 0 auto; padding: 3.5rem 16px 4rem; }
-.inicio header h1 { font-size: 2.6rem; margin: 0; display: flex; align-items: center; gap: 0.7rem; }
+.inicio { max-width: 46rem; margin: 0 auto; padding: 2.5rem 16px 2rem; }
+.inicio button { min-height: 2.75rem; }
+.inicio-marca { display: flex; align-items: center; gap: 0.8rem; }
+.inicio-marca h1 { flex: 1; font-size: 2.6rem; line-height: 1.15; margin: 0; display: flex; align-items: center; gap: 0.7rem; }
 /* El logo va al lado del nombre: alt vacio, porque el nombre ya esta escrito. */
 .logo-app { display: block; flex: none; }
 .inicio .logo-app { width: 3.4rem; height: 3.4rem; }
-.inicio .lema { margin: 0.2rem 0 1rem; font-family: var(--libro); font-style: italic; font-size: 1.2rem; color: var(--suave); }
-.inicio-acciones { display: grid; grid-template-columns: 1fr 1.4fr; gap: 1rem; margin: 2rem 0 1.2rem; }
-.abrir-copia { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: -0.2rem 0 1.4rem; }
-.abrir-copia .ayuda { flex: 1 1 18rem; }
-.confirmar-copia { border: 1px solid var(--borde); border-radius: 10px; padding: 1rem 1.2rem; margin: 0 0 1.6rem; background: var(--papel); }
+.inicio .lema { margin: 0.6rem 0; font-family: var(--libro); font-style: italic; font-size: 1.2rem; color: var(--suave); }
+.lema + p { margin: 0; font-size: 1rem; }
+.inicio-sale { list-style: none; margin: 1.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; }
+.inicio-sale li { display: flex; gap: 0.7rem; }
+.inicio-sale .icono { color: var(--acento); }
+.inicio-sale h2 { font: inherit; font-weight: 600; margin: 0; }
+.inicio-sale p { margin: 0; }
+.inicio-empezar > h2 { font-size: 1.3rem; margin: 2.2rem 0 0; }
+.inicio-acciones { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1rem; margin: 0.9rem 0 1rem; }
+.inicio-corregido { margin: 1.8rem 0 0; }
+.inicio-empezar > h2:not(.sr) + .inicio-corregido { margin-top: 0.4rem; }
+.abrir-copia { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+.abrir-copia .ayuda { flex: 1 1 16rem; margin: 0; }
+.inicio-notas { border-top: 1px solid var(--borde); margin-top: 1.8rem; padding-top: 1.1rem; }
+.inicio-notas p { margin: 0 0 0.5rem; }
+/* Si tarda en saberse que inicio toca, sale el de la primera vez: esperar no
+   puede dejar la pagina en blanco. */
+.inicio.cargando > * { animation: inicio-espera 0.4s step-end; }
+@keyframes inicio-espera { from { visibility: hidden; } }
+/* Al recargar dentro de un libro. Casi siempre abre antes de que se lea. */
+.volviendo { padding: 3rem 1.2rem; text-align: center; color: var(--suave); animation: inicio-espera 0.4s step-end; }
+/* Quien ya tiene libros viene a por ellos: la marca se encoge y la lista sube. */
+.con-libros { padding-top: 1.6rem; }
+.con-libros .inicio-marca h1 { font-size: 1.45rem; gap: 0.6rem; }
+.con-libros .logo-app { width: 2.1rem; height: 2.1rem; }
+.con-libros .tarjeta-accion:not(.nuevo) .botones > :first-child { font-weight: 600; }
+.confirmar-copia { border: 1px solid var(--borde); border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0 0; background: var(--papel); }
 .confirmar-copia h2 { margin: 0 0 0.4rem; font-size: 1.2rem; }
 .confirmar-copia .copia-libro { font-family: var(--libro); font-size: 1.15rem; margin: 0 0 0.2rem; }
 .confirmar-copia ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
@@ -194,13 +235,11 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   background: var(--papel);
   box-shadow: var(--sombra);
 }
-.tarjeta-accion strong { font-family: var(--libro); font-weight: 400; font-size: 1.25rem; }
-.tarjeta-accion span { color: var(--suave); }
-.tarjeta-accion.principal:hover { border-color: var(--acento); }
-.tarjeta-accion.soltar.encima { border: 2px dashed var(--acento); }
-.tarjeta-accion .botones { display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
-.privacidad { border-left: 3px solid var(--ambar); padding-left: 0.9rem; color: var(--suave); }
-.honestidad { color: var(--suave); font-size: 0.92em; }
+.tarjeta-accion h3 { font-size: 1.25rem; margin: 0; }
+.tarjeta-accion p { margin: 0; color: var(--suave); }
+.tarjeta-accion.encima { border: 2px dashed var(--acento); }
+.tarjeta-accion .botones { display: flex; gap: 0.5rem; margin: 0.4rem 0 0.2rem; flex-wrap: wrap; }
+.tus-libros h2 { font-size: 1.5rem; margin: 1.8rem 0 0.2rem; }
 .tus-libros ul { list-style: none; padding: 0; margin: 0; }
 .tus-libros li {
   display: flex;
@@ -209,14 +248,35 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   padding: 0.8rem 0;
   border-bottom: 1px solid var(--borde);
 }
-.tus-libros li > div { flex: 1; display: flex; flex-direction: column; }
-.tus-libros strong { font-family: var(--libro); font-weight: 400; font-size: 1.1rem; }
+.tus-libros li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.tus-libros h3 { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; }
+.tus-libros li p { margin: 0; }
+.tus-libros li .de-copia { margin-top: 0.3rem; padding: 0.1rem 0.55rem; border-radius: 6px; background: var(--azul-fondo); color: var(--azul); font-size: 0.92em; }
 .pegar { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem; background: var(--papel); margin: 1rem 0; }
 .pegar .botones { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
 
 @media (max-width: 640px) {
+  .inicio { padding-top: 1rem; }
+  .inicio-marca h1 { font-size: 2rem; }
+  .inicio .logo-app { width: 2.75rem; height: 2.75rem; }
+  .con-libros .logo-app { width: 2.1rem; height: 2.1rem; }
+  .inicio-sale { grid-template-columns: 1fr; gap: 0.7rem; margin-top: 1.2rem; }
   .inicio-acciones { grid-template-columns: 1fr; }
+  .inicio-corregido { margin-top: 1.3rem; }
+  .tus-libros h2, .inicio-empezar > h2 { font-size: 1.3rem; margin-top: 1.3rem; }
   .tus-libros li { flex-wrap: wrap; }
+  .tus-libros li > div { flex-basis: 100%; }
+}
+/* La lista y las notas a la izquierda; a la derecha, como empezar otro. La
+   ultima fila se queda con lo que sobre, para que no separe las de arriba. */
+@media (min-width: 60rem) {
+  .con-libros { max-width: 66rem; }
+  .con-libros .inicio-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto auto auto 1fr; column-gap: 3.5rem; }
+  .con-libros .inicio-cuerpo > * { grid-column: 1; }
+  .con-libros .inicio-empezar { grid-column: 2; grid-row: 1 / span 4; }
+  .con-libros .inicio-empezar > h2 { margin-top: 2rem; }
+  .con-libros .inicio-acciones { grid-template-columns: 1fr; }
+  .con-libros .inicio-notas { border-top: 0; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -240,11 +300,21 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 }
 .marca { border: 0; background: none; font-family: var(--libro); font-size: 1.2rem; padding: 0.2rem 0.3rem; display: inline-flex; align-items: center; gap: 0.45rem; }
 .marca .logo-app { width: 1.4rem; height: 1.4rem; }
-.barra-titulo { font-family: var(--libro); font-style: italic; color: var(--suave); max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.estado-guardado { font-size: 0.85em; color: var(--suave); }
+/* Crece hasta llenar la fila y encoge antes de que la barra salte a otra. */
+.barra-libro { flex: 1 1 12rem; min-width: 0; display: flex; align-items: center; gap: 0.7rem; }
+/* El titulo del libro es la puerta a sus datos: tiene que parecer un boton. */
+.barra-titulo { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.6rem; background: none; border-color: var(--borde); }
+.barra-titulo-texto { font-family: var(--libro); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icono { flex: none; display: block; }
+.barra-titulo .icono { color: var(--acento); }
+.barra-titulo.falta { border-style: dashed; border-color: var(--acento); color: var(--acento); font-weight: 600; }
+.barra-titulo.falta .barra-titulo-texto { font-family: var(--interfaz); font-style: normal; }
+.estado-guardado { flex: none; font-size: 0.85em; color: var(--suave); white-space: nowrap; }
+/* Lo que avisa de que el trabajo no se guarda es una frase: entera, aunque la barra crezca. */
+.estado-sinAlmacen, .estado-conflicto { flex: 0 1 auto; white-space: normal; }
+.estado-guardado .corto { display: none; }
 .estado-error, .estado-sinAlmacen, .estado-conflicto { color: var(--rojo); }
-.alerta.conflicto { position: sticky; top: 3.4rem; z-index: 25; margin: 0.5rem 16px; }
-.barra-espacio { flex: 1; }
+.alerta.conflicto { position: sticky; top: calc(var(--alto-barra) + 0.2rem); z-index: 25; margin: 0.5rem 16px; }
 
 /* Idioma de la interfaz. Discreto: se elige una vez y no se vuelve a tocar. */
 .selector-idioma select {
@@ -255,27 +325,44 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   background-color: transparent;
 }
 .selector-idioma select:hover { color: var(--texto); border-color: var(--acento); }
-.idioma-inicio { position: absolute; top: 1rem; right: 16px; }
-.inicio { position: relative; }
-.boton-icono { padding: 0.3rem 0.55rem; font-size: 1.05rem; }
+.boton-icono { padding: 0.4rem 0.5rem; }
 .copia { display: flex; align-items: center; gap: 0.5rem; }
 .deshacer-rehacer { display: inline-flex; gap: 0.3rem; }
-.lateral-alternar { display: none; }
+.boton-indice, .barra .barra-mas { display: none; }
 .boton-copia { font-weight: 600; }
-.copia-cuando { font-size: 0.85em; color: var(--suave); }
+.copia-cuando { font-size: 0.85em; color: var(--suave); white-space: nowrap; }
 .copia.vieja .copia-cuando { color: var(--ambar); font-weight: 600; }
 .copia.vieja .boton-copia { border-color: var(--ambar); background: var(--ambar-fondo); }
 
 .libro-cuerpo { flex: 1; display: grid; grid-template-columns: 17rem 1fr; min-height: 0; }
+/* El indice llena el alto de la ventana. Solo la lista de capitulos encoge y se
+   desplaza: las demas pantallas se ven siempre, tenga el libro uno o cuarenta. */
 .lateral {
   border-right: 1px solid var(--borde);
-  padding: 1rem 0.8rem 2rem;
+  padding: 0.7rem 0.75rem 0.8rem;
   position: sticky;
-  top: 3.1rem;
+  top: var(--alto-barra);
   align-self: start;
-  max-height: calc(100vh - 3.1rem);
+  height: calc(100vh - var(--alto-barra));
+  height: calc(100dvh - var(--alto-barra));
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
+.lateral .rotulo { margin: 0; padding: 0 0.6rem; line-height: 1.35rem; }
+.grupo-menu { flex: none; }
+.grupo-menu + .grupo-menu { margin-top: 0.5rem; }
+/* Encoge cuando hay lista que desplazar. Con una ventana muy baja quedan dos o
+   tres capitulos a la vista y se desplaza el indice entero, que es mejor que una
+   lista de medio renglon. Con pocos capitulos mide lo que mide. */
+.grupo-escribir:has(.lista-capitulos > li:nth-child(4)) { flex: 0 1 auto; min-height: 19rem; display: flex; flex-direction: column; }
+.grupo-escribir:has(.lista-capitulos > li:nth-child(4)):has(.alerta) { min-height: 26rem; }
+.capitulos { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.capitulos > :not(.lista-capitulos) { flex: none; }
+.capitulos-plegar { display: flex; align-items: center; gap: 0.45rem; width: 100%; text-align: left; border: 0; background: none; font-weight: 600; padding: 0.45rem 0.6rem; border-radius: 8px; }
+.capitulos-plegar .cuantos { font-weight: 400; color: var(--suave); }
+.capitulos-plegar .flecha { width: 0.45rem; height: 0.45rem; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-0.12rem) rotate(45deg); }
+.plegados .capitulos-plegar .flecha { transform: rotate(-45deg); }
 .secciones { list-style: none; margin: 0; padding: 0; }
 .secciones > li > button {
   width: 100%;
@@ -283,13 +370,14 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   border: 0;
   background: none;
   font-weight: 600;
-  padding: 0.5rem 0.6rem;
+  padding: 0.45rem 0.6rem;
   border-radius: 8px;
 }
-.secciones > li > button.activo { background: var(--papel); box-shadow: var(--sombra); }
-.lateral-acciones { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; margin: 0.5rem 0 0.8rem 0.6rem; }
+.secciones > li > button.activo, .capitulos-plegar.activo { background: var(--papel); box-shadow: var(--sombra); }
+.lateral-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 0.5rem; padding: 0.5rem 0.2rem 0.5rem 0.3rem; border-top: 1px solid var(--borde); font-size: 0.84rem; white-space: nowrap; }
+.lateral-acciones > button:not(.enlace) { padding: 0.35rem 0.55rem; }
 
-.lista-capitulos { list-style: none; margin: 0.2rem 0 0; padding: 0; }
+.lista-capitulos { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 0; }
 .lista-capitulos li {
   display: flex;
   align-items: center;
@@ -313,6 +401,8 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   flex-direction: column;
   min-width: 0;
 }
+/* Hacia dentro: la lista recorta el borde del primero y del ultimo. */
+.capitulo-nombre:focus-visible, .lista-capitulos .menu-boton:focus-visible { outline-offset: -2px; }
 .capitulo-etiqueta { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--suave); }
 .capitulo-titulo { font-family: var(--libro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -320,37 +410,84 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .pantalla { max-width: 46rem; margin: 0 auto; }
 .vacio { text-align: center; margin-top: 4rem; color: var(--suave); }
 
-@media (max-width: 800px) {
-  .libro-cuerpo { grid-template-columns: 1fr; }
-  .lateral { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--borde); padding: 0.5rem 0.8rem; }
-  .barra-titulo { display: none; }
-  .estado-guardado { font-size: 0.75rem; }
-  .lateral-alternar {
-    display: flex;
-    width: 100%;
-    align-items: baseline;
-    gap: 0.5rem;
-    text-align: left;
-    border: 0;
-    background: none;
-    padding: 0.4rem 0.2rem;
-  }
-  .lateral-alternar .rotulo { margin: 0; }
-  .lateral-alternar .donde { flex: 1; font-family: var(--libro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lateral .secciones { display: none; }
-  .lateral .secciones.abierta { display: block; padding-bottom: 0.6rem; }
-  /* La barra superior ocupa dos filas: que no se pegue, o taparia la de formato. */
-  .barra { position: static; }
-  .barra-formato { top: 0; }
-  /* Sin margen a la izquierda, el «+» va al borde derecho del hueco. */
-  .bloques .hueco .menu { left: auto; right: -0.3rem; }
-  .bloques .hueco .menu-lista { left: auto; right: 0; }
+/* Los anchos y los altos en que cambia la interfaz. Una ventana baja (un telefono
+   tumbado) se trata como un telefono aunque sea ancha: al lado del texto, el
+   indice solo enseñaba dos pantallas de siete y dos capitulos y medio. */
+
+/* Tableta: el idioma pasa al menu «⋯» y la barra cabe en una fila. */
+@media (max-width: 60rem), (max-height: 30rem) {
+  .barra .selector-idioma { display: none; }
+  .barra .barra-mas { display: inline-block; }
+  .barra .marca-nombre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .atajos { display: none; }
 }
+@media (max-width: 75rem), (max-height: 30rem) {
+  .estado-guardado .largo { display: none; }
+  .estado-guardado .corto { display: inline; }
+}
+@media (min-width: 801px) and (min-height: 30.01rem) { .barra-mas .solo-movil { display: none; } }
+
+/* Telefono: una sola fila, con el indice detras de «☰» y la copia en «⋯». */
+@media (max-width: 800px), (max-height: 30rem) {
+  .libro-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .barra { flex-wrap: nowrap; gap: 0; padding: 0.2rem 0.3rem; }
+  .barra .marca, .barra .copia { display: none; }
+  .boton-indice { display: inline-grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; }
+  /* El titulo encima y el guardado debajo, y todo el hueco lleva a los datos. */
+  .barra-libro { position: relative; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 2.75rem; padding: 0 0.35rem; line-height: 1.3; }
+  .barra-titulo { max-width: 100%; border: 0; padding: 0; line-height: inherit; }
+  .barra-titulo::after { content: ''; position: absolute; inset: 0; }
+  .barra .estado-guardado { max-width: 100%; font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deshacer-rehacer { gap: 0; flex: none; }
+  .deshacer-rehacer .boton-icono { display: grid; place-items: center; width: 2.5rem; height: 2.75rem; padding: 0; border: 0; background: none; }
+  .barra-mas { flex: none; }
+  .barra-mas > .menu-boton { position: relative; width: 2.5rem; height: 2.75rem; padding: 0; display: grid; place-items: center; }
+  /* La copia vieja, que en una pantalla ancha se lee al lado del boton. */
+  .barra-mas.vieja > .menu-boton::after { content: ''; position: absolute; top: 0.5rem; right: 0.4rem; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--ambar); }
+
+  .lateral { display: none; }
+  .lateral.abierta {
+    display: flex;
+    position: fixed;
+    inset: var(--alto-barra) 0 0;
+    height: auto;
+    /* Con «start», Chrome le da el alto de su contenido y no el de la ventana. */
+    align-self: stretch;
+    z-index: 15;
+    border-right: 0;
+    background: var(--fondo);
+    overscroll-behavior: contain;
+  }
+  /* El libro de detras no se mueve mientras se elige. */
+  body:has(.lateral.abierta) { overflow: hidden; }
+  /* De dos en dos: dejan sitio a la lista de capitulos, que es a lo que se viene. */
+  .secciones { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.4rem; }
+  .secciones > li > button, .capitulos-plegar { min-height: 2.6rem; }
+
+  /* El texto, lo antes posible. */
+  .principal { padding-top: 0.6rem; }
+  .principal .cabecera { margin: 0.4rem 0 0.6rem; }
+
+  /* Sin margen a la izquierda, el «+» de cada hueco caia encima del final de las
+     lineas: aqui va en la barra de formato. Soltar una imagen en el hueco sigue. */
+  .bloques .hueco .menu { display: none; }
+}
+/* Tumbado, los capitulos a un lado y las demas pantallas al otro: se ven todas, y
+   lo unico que se desplaza es la lista. */
+@media (max-height: 30rem) and (min-width: 35rem) {
+  .lateral.abierta { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem; }
+  .lateral .grupo-escribir:has(.lista-capitulos > li:nth-child(4)) { min-height: 14rem; }
+  .grupo-escribir { grid-row: 1 / span 2; }
+  .lateral .grupo-disenar { margin-top: 0; }
+}
+/* Entre medias (un portatil con la ventana baja) se desplazan los dos: al llegar
+   al final de la lista, el gesto sigue en el indice y no se queda atrapado. */
+@media (max-height: 38rem) { .lista-capitulos { overscroll-behavior: auto; } }
 
 /* Menus */
 .menu { position: relative; display: inline-block; }
 .menu-boton { border: 0; background: none; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--suave); }
-.menu-boton:hover { background: var(--borde); }
+.menu-boton:hover:not(:disabled) { background: var(--borde); }
 .menu-lista {
   position: absolute;
   right: 0;
@@ -366,6 +503,14 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   box-shadow: var(--sombra);
 }
 .menu-lista button { width: 100%; text-align: left; border: 0; background: none; padding: 0.45rem 0.6rem; border-radius: 6px; }
+/* Con dos lineas, o con la marca de la elegida al otro lado. */
+.menu-lista button:has(small), .menu-lista button[role='menuitemradio'] { display: flex; justify-content: space-between; }
+.menu-lista button:has(small) { flex-direction: column; }
+.menu-lista small { color: var(--suave); }
+.menu-lista .avisa { background: var(--ambar-fondo); font-weight: 600; }
+.menu-lista .avisa small { color: var(--ambar); }
+.menu-grupo { padding: 0.5rem 0.6rem 0.1rem; margin-top: 0.3rem; border-top: 1px solid var(--borde); font-size: 0.8rem; color: var(--suave); }
+.menu-grupo:first-child { margin-top: 0; border-top: 0; }
 .menu-lista button:hover:not(:disabled), .menu-lista button:focus-visible { background: var(--fondo); outline: none; }
 
 /* ------------------------------------------------------------------ */
@@ -395,11 +540,11 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   padding: 0.2rem !important;
   margin-bottom: 0.4rem;
 }
-.etiqueta::placeholder { color: var(--borde-fuerte); letter-spacing: 0.1em; }
+.etiqueta::placeholder { letter-spacing: 0.1em; }
 .aviso-linea { font-size: 0.82rem; color: var(--ambar); margin: 0.3rem 0; }
 
 .editable { outline: none; white-space: pre-wrap; overflow-wrap: break-word; min-height: 1.65em; }
-.editable[data-vacio='true']::before { content: attr(data-marcador); color: var(--borde-fuerte); pointer-events: none; position: absolute; }
+.editable[data-vacio='true']::before { content: attr(data-marcador); color: var(--suave); pointer-events: none; position: absolute; }
 .editable[data-vacio='true']:not(:focus)::before { opacity: 0; }
 .fila-bloque:first-child .editable[data-vacio='true']::before, .texto-titulo[data-vacio='true']::before { opacity: 1; }
 .texto-titulo { font-size: 1.6em; line-height: 1.25; text-align: center; hyphens: none; }
@@ -437,6 +582,8 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .verso:focus { outline: none; background: color-mix(in srgb, var(--azul-fondo) 35%, transparent) !important; }
 .ayuda-bloque { font-size: 0.78rem; color: var(--suave); margin: 0.2rem 0 0; display: none; }
 .bloque-versos:focus-within .ayuda-bloque, .bloque-ilustracion:focus-within .ayuda-bloque { display: block; }
+/* La del audio y el video, siempre: dice en que tienda va y hasta donde suena. */
+.bloque-medio .ayuda-bloque { display: block; }
 
 /* La ilustracion ocupa su propia pagina: se ensena con las dos lineas. */
 .bloque-ilustracion, .apertura { margin: 1.2rem 0; font-family: var(--interfaz); font-size: 0.95rem; line-height: 1.45; }
@@ -504,7 +651,7 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 /* auto-fit, no dos columnas fijas: la tarjeta es estrecha y en dos columnas
    el texto se parte en cuatro renglones. Asi se ponen a lo ancho cuando caben
    y una debajo de otra cuando no, sin depender del ancho de la ventana. */
-.avisos-tiendas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.55rem 1.2rem; margin-top: 0.2rem; }
+.avisos-tiendas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 0.55rem 1.2rem; margin-top: 0.2rem; }
 .avisos-tienda { min-width: 0; }
 .avisos-tienda h4 {
   margin: 0 0 0.25rem;
@@ -538,6 +685,10 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 /* Huecos de insercion: el «+» se ve con el FOCO, no solo con el raton. */
 .hueco { position: relative; height: 0; }
 .hueco .menu { position: absolute; left: -2.6rem; top: -0.85rem; z-index: 5; }
+/* El «+» va en el margen izquierdo del texto. En una tableta no hay margen y
+   caia encima de los «⋯» de la lista de al lado: se le hace sitio. */
+@media (min-width: 801px) and (max-width: 60rem) and (min-height: 30.01rem) { .principal > .editor { margin-left: 2rem; } }
+@media (min-width: 801px) and (max-width: 75rem) { .extras-editor { padding-left: 1.3rem; } }
 .hueco .menu-boton {
   opacity: 0;
   width: 1.7rem;
@@ -586,7 +737,7 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 /* Barra de formato */
 .barra-formato {
   position: sticky;
-  top: 3.3rem;
+  top: calc(var(--alto-barra) + 0.1rem);
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
@@ -610,22 +761,97 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .boton-marca[aria-pressed='true'] { background: var(--azul-fondo); border-color: var(--azul); }
 .barra-formato .separador { width: 1px; align-self: stretch; background: var(--borde); margin: 0 0.15rem; }
 .atajos { color: var(--suave); font-size: 0.78rem; margin-left: auto; }
-@media (max-width: 640px) { .atajos { display: none; } }
+/* «Insertar debajo»: solo donde no hay margen para el «+» de cada hueco. */
+.insertar-debajo { display: none; }
+@media (max-width: 800px), (max-height: 30rem) {
+  .insertar-debajo { display: inline-block; }
+  .barra-formato .insertar-debajo .menu-boton { border: 1px solid var(--acento); color: var(--acento); background: var(--papel); min-width: 2.1rem; }
+}
 
 /* ------------------------------------------------------------------ */
 /* Importar                                                              */
 /* ------------------------------------------------------------------ */
 
-.importar { padding: 1.5rem 16px 4rem; max-width: 78rem; margin: 0 auto; }
+.importar { padding: 1.5rem 16px 1rem; max-width: 78rem; margin: 0 auto; }
 .importar-cabeza { margin-bottom: 1rem; }
 .importar-cabeza .ayuda { max-width: 50rem; }
 .importar-cuerpo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .documento { border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); padding: 0.6rem 0.8rem; }
-.asi-queda { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; padding: 0.2rem 0.2rem 1rem; }
+.columna { position: sticky; top: 1rem; max-height: calc(100vh - 6.5rem); overflow-y: auto; padding: 0.2rem 0.2rem 1rem; }
+/* Al llegar con el tabulador, que no tapen lo enfocado ni la barra de abajo ni la
+   cabecera pegada del capitulo abierto. */
+.documento button, .documento input { scroll-margin: 1rem 0 6rem; }
+.texto-seccion button { scroll-margin-top: 4.5rem; }
+
+/* Lo que se abre y se cierra: un capitulo, lo de antes del primero, un grupo de lineas. */
+.plegable {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 0.2rem;
+  text-align: left;
+}
+.plegable:hover .corte-nombre, .plegable:hover .antes-nombre, .plegable:hover .pista-texto { text-decoration: underline; text-underline-offset: 3px; }
+.flecha { flex: none; width: 0.45rem; height: 0.45rem; margin: 0 0.15rem; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.plegable[aria-expanded='true'] .flecha { transform: rotate(45deg); }
+
+/* Lo que se le pregunta al autor antes que nada: aparte de la lista, y en azul
+   como las demas cosas que la app noto y no dio por hechas. */
+.datos-manuscrito { margin: 0.2rem 0 0.8rem; padding: 0.1rem 0.9rem 0.8rem; min-width: 0; border: 1px solid color-mix(in srgb, var(--azul) 40%, transparent); border-radius: 10px; background: var(--azul-fondo); }
+.datos-manuscrito legend { float: left; width: 100%; padding: 0.6rem 0 0; font-weight: 600; }
+.datos-manuscrito .ayuda { clear: both; margin: 0 0 0.6rem; }
+.datos-manuscrito .casilla { margin-top: 0.7rem; }
+.datos-manuscrito input:disabled { opacity: 0.55; }
+.antes { padding-bottom: 0.4rem; border-bottom: 1px solid var(--borde); }
+.antes .plegable { width: 100%; }
+.antes-nombre { display: block; font-weight: 600; }
+.buscar-capitulo { padding: 0.7rem 0.2rem; border-bottom: 1px solid var(--borde); }
+.buscar-capitulo label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.buscar-capitulo [role='status']:not(:empty) { margin-top: 0.3rem; }
+
+.lista-importados { list-style: none; margin: 0; padding: 0; }
+.cap-importado + .cap-importado { border-top: 1px solid var(--borde); }
+.cap-importado { padding: 0.08rem 0; }
+.no-cortar { flex: none; font-size: 0.82rem; padding: 0.3rem 0.6rem; }
+.sin-texto { color: var(--ambar); }
+/* La cabecera del capitulo abierto se queda a la vista mientras se lee su texto. */
+.cap-importado.abierto > .corte-cabeza { position: sticky; top: 0; z-index: 2; background: var(--papel); }
+.texto-seccion { margin: 0.2rem 0 0.8rem; padding-left: 0.8rem; border-left: 3px solid var(--borde); }
+
+.pista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+  margin: 0.3rem 0 0.5rem 1.4rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px dashed var(--borde-fuerte);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+.pista-texto { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.pista-texto .cita { font-family: var(--libro); }
+.pista-texto .corte-motivo { display: block; }
+.pista-botones { flex: none; display: flex; gap: 0.4rem; }
+.pista-botones button { font-size: 0.82rem; padding: 0.3rem 0.6rem; background: var(--papel); }
+.pista.grupo { display: block; padding: 0.1rem 0.4rem; }
+.pista.grupo > .plegable { width: 100%; }
+.pista.grupo .pista { margin-left: 0; border: 0; border-top: 1px solid var(--borde); border-radius: 0; }
+/* Una linea fina, a la altura del nombre: puede haber una en cada capitulo. */
+.pista.grupo-dudas { margin: 0 0 0.15rem 2.9rem; padding: 0; border: 0; font-size: 0.8rem; color: var(--suave); }
+.pista.grupo-dudas > .plegable { gap: 0.35rem; min-height: 1.5rem; padding: 0; }
+.pista.grupo-dudas .pista { border-top-style: dashed; color: var(--texto); }
+.grupo-indice { border: 1px solid var(--azul); background: var(--azul-fondo); }
+.texto-seccion .pista, .buscar-capitulo .pista { margin-left: 0; }
 .asi-queda h2 { margin-top: 0; }
 .recuento { font-size: 1rem; }
 
-.fila { content-visibility: auto; contain-intrinsic-size: auto 2.4rem; }
+/* Sin `content-visibility`: con el texto plegado ya no hace falta, y al medir lo
+   estimado corria de sitio la linea a la que se acaba de llevar al autor. */
 .fila-linea { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.15rem 0; }
 .cortar {
   flex: none;
@@ -647,13 +873,12 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.fila.es-duda { margin: 0.5rem 0; padding: 0.3rem 0.5rem; border: 1px dashed var(--borde-fuerte); border-radius: 10px; }
+.fila-duda { margin: 0; font-size: 0.85rem; color: var(--suave); }
 .extracto.escena { text-align: center; flex: 1; color: var(--suave); }
 .extracto.ilustracion, .extracto.versos { color: var(--suave); font-style: italic; }
 .extracto.ilustracion img { height: 2.2rem; vertical-align: middle; margin-right: 0.4rem; border-radius: 3px; }
-.fila.es-huerfano .extracto { color: var(--suave); }
 .fila.es-titulo .extracto { font-weight: bold; }
-.corte { margin: 0.9rem 0 0.3rem; border-radius: 10px; }
-.corte.marcado { background: var(--fondo); border: 1px solid var(--borde-fuerte); border-left: 4px solid var(--acento); padding: 0.6rem 0.7rem; }
 .corte-cabeza { display: flex; gap: 0.7rem; align-items: center; }
 .corte-num {
   flex: none;
@@ -668,34 +893,42 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
   font-size: 0.85rem;
 }
 .corte-texto { flex: 1; min-width: 0; }
-.corte-nombre { margin: 0; font-family: var(--libro); font-size: 1.05rem; }
-.corte-motivo { margin: 0; font-size: 0.8rem; color: var(--suave); }
-.corte-linea { margin: 0.3rem 0 0 2.5rem; font-size: 0.85rem; color: var(--suave); }
-.corte.sugerido {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px dashed var(--borde-fuerte);
-  padding: 0.4rem 0.7rem;
-  color: var(--suave);
-  font-size: 0.88rem;
-}
-.huerfanos { border: 1px solid var(--borde); border-radius: 10px; padding: 0.7rem 0.9rem; margin: 0.3rem 0 0.8rem; }
-.huerfanos legend { font-weight: 600; padding: 0 0.3rem; }
+.corte-nombre { display: block; font-family: var(--libro); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.corte-motivo { margin: 0; font-size: 0.8rem; line-height: 1.35; color: var(--suave); }
+.corte-linea { margin: 0.3rem 0; font-size: 0.85rem; color: var(--suave); }
+.huerfanos { border: 0; padding: 0 0 0 1.4rem; margin: 0.1rem 0 0.4rem; min-width: 0; }
+.huerfanos .ayuda { margin: 0.2rem 0 0; }
 .huerfanos label { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.25rem 0; }
 .huerfanos label input { margin-top: 0.3rem; }
 
-.lista-importados { padding-left: 1.6rem; margin: 0.8rem 0; }
-.lista-importados button { border: 0; background: none; text-align: left; padding: 0.2rem 0.3rem; width: 100%; display: flex; justify-content: space-between; gap: 0.6rem; font-family: var(--libro); }
-.lista-importados button.activo { background: var(--papel); box-shadow: var(--sombra); }
-.contador { font-family: var(--interfaz); color: var(--suave); font-size: 0.8rem; }
 .vista-previa { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.2rem; background: var(--papel); margin: 1rem 0; max-height: 28rem; overflow-y: auto; }
-.importar-acciones { display: flex; gap: 0.6rem; flex-wrap: wrap; position: sticky; bottom: 0; padding: 0.8rem 0; background: var(--fondo); }
+/* Hija de `.importar`, no de la columna: asi se ve desde el primer momento, y no
+   al bajar hasta el final de la lista. */
+.importar-acciones {
+  display: flex; gap: 0.6rem; flex-wrap: wrap;
+  position: sticky; bottom: 0; z-index: 10;
+  margin-top: 1rem;
+  padding: 0.8rem 0 max(0.8rem, env(safe-area-inset-bottom));
+  background: var(--fondo);
+  border-top: 1px solid var(--borde);
+}
 
 @media (max-width: 900px) {
   .importar-cuerpo { grid-template-columns: 1fr; }
-  .asi-queda { position: static; max-height: none; order: -1; }
+  /* Los avisos, la lista y la vista previa, en ese orden: lo que se viene a
+     revisar no puede quedar debajo de un capitulo entero. */
+  .columna { display: contents; }
+  .asi-queda { order: -1; }
+  .vista-previa { order: 1; }
+}
+@media (max-width: 640px) {
+  /* El nombre manda: el boton se parte en dos lineas para dejarle sitio. */
+  .corte-cabeza, .cap-importado .plegable { gap: 0.4rem; }
+  .corte-num { width: 1.5rem; height: 1.5rem; font-size: 0.75rem; }
+  .no-cortar { max-width: 5.6rem; line-height: 1.2; }
+  .pista { margin-left: 0; }
+  .huerfanos { padding-left: 0.2rem; }
+  .cortar-hueco { width: 0; }
 }
 
 /* Vista de un capitulo como en el libro */
@@ -750,10 +983,20 @@ input[type='text'], input[type='date'], input:not([type]), select, textarea {
 .extra-nombre { flex: 1; border: 0; background: none; text-align: left; font-family: var(--libro); }
 .extras-anadir { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
 .extras-editor { min-width: 0; }
+/* Sin ninguna pagina abierta no hay segunda columna: la pantalla va centrada y a
+   su ancho, como las demas, en vez de dejar vacia la mitad derecha. */
+.pantalla-extras.sin-pagina { max-width: 46rem; grid-template-columns: 1fr; }
+.pantalla-extras.sin-pagina .extras-anadir { flex-direction: row; flex-wrap: wrap; }
 @media (max-width: 800px) { .pantalla-extras { grid-template-columns: 1fr; } }
 
 .rejilla-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 1rem; }
 .campo.ancho { margin-top: 0.8rem; }
+/* Aqui la descripcion es larga: que se pueda ver entera. */
+.pantalla-datos .campo.ancho textarea { overflow: auto; resize: vertical; }
+.datos-resumen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--borde); }
+.datos-resumen p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.datos-resumen strong { font-family: var(--libro); font-weight: 400; font-size: 1.1rem; }
+.boton-ir { flex: none; padding: 0.25rem 0.7rem; }
 @media (max-width: 560px) { .rejilla-campos { grid-template-columns: 1fr; } }
 .revision { list-style: none; padding: 0; margin: 0.6rem 0 1rem; }
 .revision > li { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.55rem 0; border-bottom: 1px solid var(--borde); }
@@ -786,11 +1029,34 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 @keyframes progreso { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 @media (prefers-reduced-motion: reduce) { .progreso { animation: none; background: var(--acento); opacity: 0.5; } }
 
+/* Libro para la web */
+.pantalla-web .por-tienda { margin: 1rem 0; }
+.web-partes { list-style: none; padding: 0; margin: 0.6rem 0 0.9rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.web-enlace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 0.6rem; align-items: start; margin: 0 0 0.7rem; }
+.web-enlace .web-quitar { margin-top: 1.45rem; min-width: 2.4rem; }
+@media (max-width: 560px) { .web-enlace { grid-template-columns: minmax(0, 1fr) auto; } .web-enlace .campo:first-child { grid-column: 1 / -1; } }
+.web-grupo { border: 0; padding: 0; margin: 0.9rem 0 0; min-width: 0; }
+.web-grupo legend { padding: 0; margin-bottom: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.web-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.web-letras { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem; }
+.web-modo, .web-letra { position: relative; display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.85rem; border: 1px solid var(--borde); border-radius: 10px; cursor: pointer; }
+.web-modo input, .web-letra input { position: absolute; opacity: 0; pointer-events: none; }
+.web-modo.elegido, .web-letra.elegido { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+.web-modo:has(input:focus-visible), .web-letra:has(input:focus-visible) { outline: 2px solid var(--acento); outline-offset: 2px; }
+.web-modo .ayuda { font-size: 0.85rem; }
+.web-letra-nombre { font-size: 1.15rem; line-height: 1.2; }
+.web-letra-muestra { color: var(--suave); font-size: 0.95rem; }
+@media (max-width: 560px) { .web-modos { grid-template-columns: 1fr; } }
+.web-como { padding-left: 1.2rem; }
+.web-como li { margin-bottom: 0.5rem; }
+
 /* El credito, al pie de todas las pantallas */
 .credito { padding: 1.5rem 16px 2rem; text-align: center; font-family: var(--interfaz); font-size: 0.78rem; color: var(--suave); }
 
 /* Avisos breves */
 .avisos { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 0.5rem; width: min(34rem, calc(100% - 32px)); }
+/* Al importar, abajo estan los botones: el aviso no los tapa. */
+.importar ~ .avisos { bottom: 5rem; }
 .aviso-breve {
   display: flex;
   gap: 0.6rem;
@@ -808,8 +1074,7 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 
 /* Vista previa del EPUB */
 /* Nombre propio: «.vista-previa» ya es la del capitulo en la pantalla de importar. */
-.vista-epub { margin-top: 1.6rem; }
-.vista-epub h2 { margin-bottom: 0.2rem; }
+.vista-epub { margin-top: 0.4rem; }
 .vista-controles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1rem; margin: 0.8rem 0; }
 .vista-controles label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--suave); }
 .vista-controles .vista-pagina { flex: 1 1 14rem; }
@@ -851,21 +1116,30 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
    la regla de arriba le gana al `[hidden] { display: none }` del navegador. */
 .ajustar-mandos[hidden] { display: none; }
 
-/* El marco es el hueco: dentro se arrastra el dibujo entero. */
+/* Se ve el dibujo entero, y encima el marco: lo de fuera, apagado. */
 .encuadre {
+  position: relative;
   overflow: hidden;
-  border: 1px solid var(--borde-fuerte);
   border-radius: 8px;
-  /* El tablero de ajedrez deja ver la transparencia, que es justo uno de los
-     avisos que este cuadro arregla. */
-  background:
-    repeating-conic-gradient(var(--borde) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
   cursor: grab;
   touch-action: none;
 }
 .encuadre:active { cursor: grabbing; }
 .encuadre:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-.encuadre img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+.encuadre img {
+  position: absolute; display: block; max-width: none; user-select: none; -webkit-user-drag: none;
+  /* El tablero de ajedrez deja ver la transparencia, que es justo uno de los
+     avisos que este cuadro arregla. */
+  background: repeating-conic-gradient(var(--borde) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+}
+.encuadre-marco {
+  position: absolute;
+  border-radius: 3px;
+  outline: 2px solid var(--acento);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--papel) 72%, transparent);
+  pointer-events: none;
+}
+.encuadre-fuera { margin: 0.5rem 0 0; font-size: 0.9rem; font-weight: 600; }
 
 .ajustar fieldset { border: 0; padding: 0; margin: 0; }
 .ajustar legend { padding: 0; font-size: 0.82rem; color: var(--suave); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -878,7 +1152,14 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .ajustar .opcion { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
 .ajustar input[type='range'] { width: 100%; }
 .ajustar-resultado { margin: 1rem 0 0.3rem; font-weight: 600; }
-.ajustar .botones { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap; }
+/* Pegados abajo: el cuadro es mas alto que muchas pantallas, y sin verlos no se
+   sabe que hay que guardar. El margen negativo se come el relleno del cuadro. */
+.ajustar .botones {
+  display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  position: sticky; bottom: -1.2rem;
+  margin: 0.4rem 0 -1.2rem; padding: 0.7rem 0 1.2rem;
+  background: var(--papel);
+}
 
 /* «Arreglar», dentro del propio aviso de la tarjeta. */
 .avisos-imagen .arreglar { margin-left: 0.35rem; white-space: nowrap; }
@@ -918,44 +1199,75 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .diseno-portadilla .opcion { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
 .diseno-portadilla .ayuda { margin: 0.35rem 0 0; }
 
-/* El recordatorio de antes de descargar. Recuerda, NO bloquea: por eso lleva
-   el mismo papel que el resto y no el rojo de un error. */
-.antes-de-descargar { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
-.antes-de-descargar h2 { margin-top: 0; }
-.antes-de-descargar .avisos-imagen { margin: 0.6rem 0 0.9rem; font-size: 0.88rem; }
-.antes-de-descargar .avisos-imagen li { margin-bottom: 0.45rem; }
+/* Descargar EPUB: como van los archivos, que se sube a cada tienda y la revision. */
+.estado-descarga > .alerta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0.9rem 0; background-color: var(--papel); }
+.estado-descarga > .nivel-bloquea, .estado-descarga > .nivel-error { background-color: var(--rojo-fondo); }
+.estado-descarga > .nivel-aviso { background-color: var(--ambar-fondo); }
+.estado-descarga > .nivel-nota { background-color: var(--azul-fondo); }
+.estado-descarga > .listo { background-color: var(--verde-fondo); border-color: color-mix(in srgb, var(--verde) 30%, transparent); }
+.estado-descarga .icono { flex: none; color: var(--verde); }
+/* El texto cede sitio al boton, y si no caben los dos el boton baja. */
+.estado-descarga > .alerta > :is(span:not(.progreso), p) { flex: 1 1 14rem; min-width: 0; margin: 0; }
+.estado-descarga > .alerta > button { flex: none; margin: 0; }
+.estado-descarga .progreso { flex: none; width: 4rem; margin: 0; }
 
-/* Las imagenes en cada tienda, en la pantalla de descarga. */
-.por-tienda { border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
+.tiendas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.9rem; }
+.tienda, .caja-plegable { border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); }
+.tienda { padding: 0.9rem 1rem 0.3rem; }
+.tienda h2, .caja-plegable h2 { margin: 0; }
+.tienda > .ayuda { margin: 0.1rem 0 0.7rem; }
+.archivo { display: flex; align-items: center; gap: 0.75rem; min-height: 4.9rem; padding: 0.7rem 0; border-top: 1px solid var(--borde); }
+.archivo-texto { flex: 1; min-width: 0; }
+.archivo-texto h3 { margin: 0; font: inherit; font-weight: 600; }
+.archivo-texto p { margin: 0; overflow-wrap: anywhere; }
+.archivo > button { flex: none; min-height: 2.75rem; }
+.archivo-dibujo { flex: none; width: 2.2rem; display: grid; place-items: center; }
+.archivo-dibujo img { display: block; max-width: 100%; max-height: 3.4rem; border-radius: 2px; }
+/* Una hoja con sus renglones. */
+.dibujo-hoja { width: 2.1rem; aspect-ratio: 2 / 3; border: 1px solid var(--borde-fuerte); border-radius: 3px; background: repeating-linear-gradient(var(--borde-fuerte) 0 1px, transparent 1px 5px) center / 62% 62% no-repeat var(--papel); }
+.tienda-pie { margin: 0; padding: 0.6rem 0; color: var(--suave); font-size: 0.88rem; }
+.archivo + .tienda-pie { border-top: 1px solid var(--borde); }
+.tienda-pie + .tienda-pie { padding-top: 0; }
+
+.caja-plegable { margin: 0.9rem 0; padding: 0.7rem 1rem; }
+.caja-plegable-cabecera { display: flex; align-items: center; gap: 0.8rem; }
+.caja-plegable-cabecera > div { flex: 1; min-width: 0; }
+.caja-plegable-cabecera h2 { font: inherit; font-weight: 600; }
+.caja-plegable-cabecera p { margin: 0; }
+.caja-plegable-cabecera button { flex: none; }
+
+.revision-descarga { margin: 1.6rem 0; }
+.revision-descarga > h2 { margin: 0; }
+.revision-descarga > h2:focus { outline: none; }
+.monton h3 { margin: 1rem 0 0; font: inherit; font-weight: 600; }
+.monton-arreglar h3 { color: var(--rojo); }
+.monton-mirar h3 { color: var(--ambar); }
+.monton .revision { margin: 0 0 0.8rem; }
+.monton .revision > li { align-items: center; }
+.monton .revision > li > button { flex: none; }
+/* Con la lista de sitios abierta, su boton se queda junto al titulo. */
+.monton .revision > li:has(.sitios) { align-items: flex-start; }
+.monton .revision-texto p { margin: 0; overflow-wrap: anywhere; }
+.monton .revision-texto .nivel { display: inline-block; }
+.solo-tienda { display: inline-block; padding: 0 0.5rem; border: 1px solid var(--borde-fuerte); border-radius: 999px; color: var(--suave); font-size: 0.8rem; white-space: nowrap; }
+.motivos, .sitios { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; }
+.sitios > li { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; padding: 0.3rem 0; }
+.sitios > li > span { min-width: 0; }
+
+/* Las cajas del libro para la web. */
+.por-tienda { margin: 1rem 0; border: 1px solid var(--borde); border-radius: 12px; padding: 1rem 1.1rem; background: var(--papel); }
 .por-tienda h2 { margin-top: 0; }
-.tienda-apple { margin: 0.8rem 0; }
-.tienda-kindle { border: 0; border-top: 1px solid var(--borde); padding: 0.8rem 0 0; margin: 0.8rem 0 0; }
-.tienda-kindle legend { padding: 0; font-weight: 600; }
 .mandos-kindle { margin: 0.7rem 0 0 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; max-width: 28rem; }
 .mandos-kindle input[type='range'] { width: 100%; }
 .mandos-kindle .ayuda { margin: 0; }
-.por-tienda .estimado { margin: 0.4rem 0 0; }
+.mandos-kindle .estimado { margin: 0.4rem 0 0; }
+.mandos-kindle .alerta { margin: 0.2rem 0; }
 .por-tienda .alerta { margin: 0.2rem 0; }
 
 /* ---------------------------------------------------------------------------
-   Libro impreso: las opciones a la izquierda; a la derecha, la medida en vivo,
-   los avisos, el PDF y el plan de paginas en pares. Las paginas son papel:
-   blancas tambien en modo oscuro, y en gris, como sale un interior en B/N.
+   Las paginas del libro impreso, en pares. Son papel: blancas tambien en modo
+   oscuro, y en gris, como sale un interior en blanco y negro.
    --------------------------------------------------------------------------- */
-.pantalla-impreso { max-width: 76rem; }
-.impreso-cabecera { max-width: 46rem; }
-.impreso-cuerpo { display: grid; grid-template-columns: minmax(17rem, 25rem) minmax(0, 1fr); gap: 1.6rem; align-items: start; margin-top: 1rem; }
-@media (max-width: 860px) { .impreso-cuerpo { grid-template-columns: minmax(0, 1fr); } }
-.impreso-opciones { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-.opciones-impreso { border: 1px solid var(--borde); border-radius: 10px; padding: 0.7rem 0.9rem 0.8rem; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
-.opciones-impreso > legend { font-weight: 700; padding: 0 0.3rem; }
-.opciones-impreso .opciones-impreso { border: 0; padding: 0; }
-.opciones-impreso .opciones-impreso > legend { font-weight: 600; font-size: 0.85rem; padding: 0 0 0.2rem; }
-.opciones-impreso h3 { font-size: 0.95rem; margin: 0.5rem 0 0; }
-.opciones-impreso .ayuda { margin: 0; }
-.opciones-impreso select, .opciones-impreso input[type='range'] { width: 100%; }
-.opciones-impreso output { font-weight: 400; color: var(--suave); }
-.fila-opciones { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: baseline; }
 .extras-impreso { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .extras-impreso li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.4rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--borde); }
 .extras-impreso li.fuera strong { color: var(--suave); text-decoration: line-through; }
@@ -963,23 +1275,18 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .extras-impreso .mover { display: flex; gap: 0.2rem; }
 @media (max-width: 420px) { .extras-impreso li { grid-template-columns: minmax(0, 1fr) auto; } .extras-impreso select { grid-column: 1; } }
 
-.impreso-resultado { min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
-.medida-en-vivo { position: sticky; top: 3.4rem; z-index: 5; background: var(--papel); border: 1px solid var(--borde); border-radius: 10px; padding: 0.6rem 0.9rem; box-shadow: var(--sombra); }
-.medida-en-vivo p { margin: 0; }
-.medida-cifras { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; align-items: baseline; }
-.medida-cifras .fuera-de-rango { color: var(--ambar); }
-.componiendo { color: var(--suave); font-style: italic; }
-.avisos-impreso h2, .pdf-impreso h2, .plan-de-paginas h2 { font-size: 1.15rem; margin: 0 0 0.3rem; }
 
 .pliegos { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem 1.4rem; }
 .pliego { display: flex; gap: 0; }
 .hoja { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .hoja-vacia { cursor: default; }
 .pagina-impresa { display: block; background: #fff; filter: grayscale(1); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(60, 40, 20, 0.12); }
+/* A color, la prueba de imprenta ya va en los pixeles. */
+.a-color .pagina-impresa { filter: none; }
 .hoja-par .pagina-impresa { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), -2px 2px 6px rgba(60, 40, 20, 0.12); }
 .hoja:hover .pagina-impresa, .hoja:focus-visible .pagina-impresa { outline: 2px solid var(--acento); outline-offset: 1px; }
 .hoja.en-blanco .pagina-impresa { opacity: 0.8; }
-.hoja-pie { font-size: 0.7rem; color: var(--suave); max-width: 84px; text-align: center; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoja-pie { font-size: 0.7rem; color: var(--suave); max-width: 80px; text-align: center; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hoja-numero { font-weight: 700; color: var(--texto); }
 .en-blanco .hoja-pie { font-style: italic; }
 .ver-pagina { max-width: min(600px, calc(100vw - 2rem)); }
@@ -987,49 +1294,192 @@ details summary { cursor: pointer; color: var(--suave); font-size: 0.88rem; }
 .ver-pagina-mandos { display: flex; justify-content: space-between; gap: 0.6rem; }
 
 /* ---------------------------------------------------------------------------
+   Las pantallas del papel («Libro impreso» y «Cubierta»): lo esencial y lo que
+   sale, a la vista; lo demas, en «Más opciones».
+   --------------------------------------------------------------------------- */
+.pantalla-papel { max-width: 76rem; }
+.pantalla-papel > .entrada { margin: 0 0 1.1rem; font-size: 1em; }
+.pantalla-papel section > h2 { font-size: 1.2rem; margin: 0; }
+.papel-columnas { display: grid; grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.papel-columnas > div { min-width: 0; }
+
+.esencial { display: flex; flex-direction: column; gap: 0.9rem; border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); padding: 0.9rem 1rem; }
+.pantalla-papel .campo > span:first-child, .elegir > legend, .grupo-opciones > legend, .muestra-paginas h4, .tema-cuerpo h4 { font: inherit; font-weight: 600; }
+.pantalla-papel .campo small, .pantalla-papel .elegir .ayuda { font-size: 0.92em; line-height: 1.45; color: var(--suave); }
+.pantalla-papel select, .pantalla-papel .campo > input[type='text'], .guardar-estilo input { width: 100%; min-height: 2.75rem; }
+
+.elegir, .grupo-opciones { border: 0; margin: 0; padding: 0; min-width: 0; }
+.elegir > legend, .grupo-opciones > legend { padding: 0; margin-bottom: 0.3rem; }
+.elegir .ayuda, .papel-y-tinta .ayuda { margin: 0.3rem 0 0; }
+.elegir-opciones { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; }
+.elegir label { position: relative; display: block; cursor: pointer; }
+/* El radio sigue ahi, encima y transparente: el dedo, las flechas y el lector de pantalla lo encuentran. */
+.elegir input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.elegir label > span { display: grid; place-items: center; min-height: 2.75rem; padding: 0.3rem; border: 1px solid var(--borde-fuerte); border-radius: 8px; line-height: 1.25; text-align: center; overflow-wrap: break-word; min-width: 0; }
+/* El borde gordo se dibuja por dentro: elegir uno no mueve a los demas. */
+.elegir input:checked + span { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); font-weight: 600; }
+.elegir input:focus-visible + span { outline: 2px solid var(--azul); outline-offset: 2px; }
+.elegir label:hover input:not(:disabled) + span { border-color: var(--acento); }
+.elegir label:has(input:disabled) { cursor: default; }
+.elegir input:disabled + span { color: var(--suave); border-style: dashed; }
+.papel-y-tinta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.papel-y-tinta > .ayuda { grid-column: 1 / -1; }
+
+/* Los estilos de libro, en una tira que se desplaza: los propios se suman al final. */
+.estilos-de-libro { display: flex; gap: 0.4rem; overflow-x: auto; padding: 3px 3px 0.5rem; margin: -3px -3px 0; scroll-snap-type: x proximity; }
+/* Los cinco de Pubteca caben justos; en un telefono, o con uno propio, el ultimo asoma y se desplaza. */
+.estilos-de-libro label { flex: 0 0 calc((100% - 1.6rem) / 5); min-width: 4.4rem; scroll-snap-align: start; }
+.estilos-de-libro label > span { height: 100%; align-content: start; gap: 0.3rem; padding: 0.4rem 0.1rem 0.3rem; font-size: 0.8rem; background: var(--papel); }
+.mini-pagina { width: 74%; display: block; box-shadow: 0 0 0 1px var(--borde-fuerte); }
+/* Papel y tinta, no colores de la interfaz: una pagina es blanca tambien de noche. */
+.mini-papel { fill: #fffefb; }
+.mini-titulo { fill: #5b534c; }
+.mini-renglon { fill: #b9b0a6; }
+
+.papel-resultado { display: flex; flex-direction: column; gap: 0.9rem; }
+.papel-resultado .estado-descarga > .alerta { margin: 0; }
+.papel-resultado .estado-descarga > .alerta + .alerta { margin-top: 0.6rem; }
+.pantalla-papel .avisos-impreso .revision { margin: 0.3rem 0 0; }
+.pantalla-papel .avisos-impreso .revision > li { align-items: flex-start; }
+.pantalla-papel .avisos-impreso .revision-texto { flex: 1; min-width: 0; }
+.pantalla-papel .avisos-impreso .revision-texto p { margin: 0; overflow-wrap: anywhere; }
+.pantalla-papel .avisos-impreso .revision-texto strong { font-weight: 600; }
+.pantalla-papel .avisos-impreso .boton-ir { flex: none; }
+
+.datos-imprenta { border-top: 1px solid var(--borde); padding: 0.6rem 0; font-size: 0.92em; }
+.datos-imprenta dl { margin: 0.5rem 0 0; display: grid; gap: 0.3rem; }
+.datos-imprenta dl[hidden] { display: none; }
+.datos-imprenta dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.8rem; }
+.datos-imprenta dt { color: var(--suave); }
+.datos-imprenta dd { margin: 0; }
+
+.mas-opciones { margin: 0.9rem 0; }
+.mas-cambios { color: var(--acento); font-weight: 600; font-size: 0.92em; }
+.mas-opciones .caja-plegable-cabecera button { min-height: 2.75rem; }
+.mas-opciones .tema:first-child { margin-top: 0.7rem; }
+.tema { border-top: 1px solid var(--borde); }
+.tema h3 { margin: 0; font: inherit; }
+.tema-cabecera { width: 100%; min-height: 3.5rem; display: flex; align-items: center; gap: 0.6rem; border: 0; border-radius: 6px; background: none; padding: 0.5rem 0; text-align: left; }
+.tema-texto { flex: 1; min-width: 0; line-height: 1.4; }
+.tema-texto > span { display: block; }
+.tema-titulo { font-weight: 600; }
+.tema-cabecera:hover:not(:disabled) .tema-titulo { text-decoration: underline; text-underline-offset: 3px; }
+.cambiado { flex: none; border: 1px solid var(--acento); border-radius: 999px; padding: 0.05rem 0.55rem; color: var(--acento); font-size: 0.82rem; font-weight: 600; }
+.flecha-tema { flex: none; fill: none; stroke: var(--suave); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tema-cabecera[aria-expanded='true'] .flecha-tema { transform: rotate(90deg); }
+.tema-cuerpo { display: flex; flex-direction: column; gap: 0.9rem; padding: 0.3rem 0 1.1rem; }
+.tema-cuerpo[hidden] { display: none; }
+.tema-cuerpo p, .tema-cuerpo h4 { margin: 0; }
+.tema-cuerpo .campo.deslizador > span { display: flex; justify-content: space-between; gap: 0.6rem; }
+.tema-cuerpo output { font-weight: 400; color: var(--suave); }
+.tema-cuerpo input[type='range'] { width: 100%; min-height: 1.9rem; margin: 0; }
+.tema-cuerpo .casilla, .grupo-opciones .casilla { font-size: inherit; padding: 0.15rem 0; }
+.grupo-opciones .ayuda { margin: 0.2rem 0 0; }
+.casilla-con-ayuda > .ayuda { margin: 0 0 0 1.45rem; }
+.rejilla-margenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem 1rem; }
+.milimetros .numero-con-unidad { display: flex; align-items: center; gap: 0.45rem; font-weight: 400; }
+.milimetros input { width: 5.5rem; min-height: 2.75rem; }
+
+.muestra-paginas-par { display: flex; justify-content: center; background: var(--borde); border-radius: 9px; padding: 0.9rem; margin: 0.3rem 0 0.4rem; }
+.muestra-paginas-par .pagina-impresa { flex: 0 1 46%; min-width: 0; }
+
+.guardar-estilo { border-top: 1px solid var(--borde); padding: 0.9rem 0 0.4rem; }
+.guardar-estilo p { margin: 0.4rem 0 0; }
+.guardar-estilo > div > p:first-child { margin-top: 0; }
+.enlace.peligro { color: var(--rojo); }
+.fila-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
+.guardar-estilo form .fila-botones, .guardar-estilo [role='alertdialog'] .fila-botones { margin-top: 0.6rem; }
+
+.pantalla-papel .plan-de-paginas { margin-top: 1.4rem; }
+.pantalla-papel .plan-de-paginas > .ayuda { margin: 0.2rem 0 0; }
+.pantalla-papel .pliegos { gap: 1rem 1.2rem; }
+/* La primera pagina va sola a la derecha. En una pantalla estrecha, su hueco solo quita sitio. */
+@media (max-width: 1000px) {
+  .pantalla-papel > .papel-resultado { margin-top: 0.9rem; }
+  .pantalla-papel > .mas-opciones { margin-top: 1.1rem; }
+}
+/* Que la tarjeta de la descarga se vea sin bajar en un telefono. */
+@media (max-width: 800px) {
+  .pantalla-papel > .entrada { margin-bottom: 0.7rem; }
+  .esencial { gap: 0.75rem; padding: 0.8rem 0.9rem; }
+  .elegir-opciones label > span { padding: 0.3rem 0.1rem; font-size: 0.93rem; }
+}
+
+/* ---------------------------------------------------------------------------
    Cubierta: los estilos sobre el dibujo del autor, y la cubierta entera.
    --------------------------------------------------------------------------- */
-.pantalla-cubierta { max-width: 76rem; }
-.pantalla-cubierta > section { margin-top: 1.2rem; }
-.estilos-portada { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.8rem; }
-.estilo-portada { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.6rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--papel); color: inherit; font: inherit; text-align: center; cursor: pointer; }
-.estilo-portada:hover, .estilo-portada:focus-visible { border-color: var(--borde-fuerte); }
-.estilo-portada.elegido { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento); }
-.estilo-portada .ayuda { font-size: 0.78rem; }
+.pantalla-cubierta .papel-columnas { grid-template-columns: minmax(0, 1fr) 23.5rem; align-items: stretch; }
+/* Mientras se baja por «Más opciones», la cubierta sigue a la vista: se ve lo que cambia. */
+.pantalla-cubierta .papel-columnas .vista-cubierta { position: sticky; top: calc(var(--alto-barra) + 0.5rem); }
+.pantalla-cubierta .papel-columnas > div:last-child > .para-pantallas { margin-top: 0.9rem; }
+.pantalla-cubierta section:not(.tienda) > .ayuda { margin: 0.3rem 0 0; }
+.pantalla-cubierta .avisos-impreso .revision { margin-top: 0.3rem; }
+.estilos-portada { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.7rem; }
+.estilo-portada { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.4rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--papel); font-size: 0.92rem; line-height: 1.3; text-align: center; }
+.estilo-portada .lienzo-cubierta { width: 100% !important; box-shadow: none; border-radius: 2px; }
+.estilo-portada:hover:not(:disabled, .elegido) { border-color: var(--borde-fuerte); }
+.estilo-portada.elegido { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); font-weight: 600; }
 .lienzo-cubierta { display: block; max-width: 100%; height: auto !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(60, 40, 20, 0.15); }
-.cubierta-entera { overflow-x: auto; margin: 0.6rem 0; padding-bottom: 0.3rem; }
-/* La vista llena su columna (crece y encoge con la ventana); al lado, el encuadre y las piezas. */
-.cubierta-entera .lienzo-cubierta { max-width: 100%; }
-.vista-con-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); gap: 1.2rem; align-items: start; }
-@media (max-width: 1150px) { .vista-con-panel { grid-template-columns: minmax(0, 1fr); } }
-.panel-vista > fieldset { margin: 0 0 1rem; }
-.encuadre-dibujo { margin: 0.6rem 0 0.4rem; }
-.campo-numero { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin: 0.35rem 0; }
+
+.cubierta-espera { display: block; width: 100%; border-radius: 2px; background: var(--borde); }
+.vista-cubierta { margin-top: 1.3rem; }
+.cubierta-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: 0.5rem; }
+.cubierta-cabecera h2 { font-size: 1.2rem; margin: 0; }
+.cubierta-cabecera .casilla { padding: 0.3rem 0; }
+.sin-dibujo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.8rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--papel); padding: 0.6rem 0.9rem; cursor: pointer; }
+.sin-dibujo > span > * { display: block; }
+.sin-dibujo strong { font-weight: 600; }
+.pantalla-cubierta input[type='color'] { flex: none; width: 3.6rem; height: 2.75rem; padding: 0.2rem; border: 1px solid var(--borde-fuerte); border-radius: 7px; background: var(--papel); cursor: pointer; }
+.lomo-manual { margin-top: 0.8rem; }
+.lomo-manual input { min-height: 2.75rem; }
+
+/* Las piezas: unas pastillas para elegirlas (y llegar a ellas con el teclado) y, con una elegida, sus mandos. */
+.mover-piezas { margin-top: 0.9rem; }
+.mover-piezas .ayuda { margin: 0.5rem 0 0; }
+.fichas { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; }
+.fichas > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.fichas .ayuda { margin: 0; }
+.fichas label { position: relative; cursor: pointer; }
+.fichas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.fichas label > span { display: grid; place-items: center; min-height: 2.5rem; padding: 0.2rem 0.85rem; border: 1px solid var(--borde-fuerte); border-radius: 999px; background: var(--papel); font-size: 0.93rem; }
+.fichas input:checked + span { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); font-weight: 600; }
+.fichas input:focus-visible + span { outline: 2px solid var(--azul); outline-offset: 2px; }
+.fichas label:hover input + span { border-color: var(--acento); }
+.pieza-elegida { margin-top: 0.7rem; border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); padding: 0.75rem 0.9rem; }
+.pieza-elegida .fila-botones > button { min-height: 2.75rem; }
+.alinear { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.alinear button { width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center; }
+.icono-alinear line { stroke: var(--acento); stroke-width: 1.6; }
+.icono-alinear rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+.campo-numero { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0; }
 .campo-numero input[type='range'] { width: 100%; }
 .numero-con-unidad { display: inline-flex; align-items: center; gap: 0.25rem; }
-.numero-con-unidad input { width: 4.6rem; }
-.mover-piezas .lado { flex-basis: 100%; font-size: 0.9em; }
+.numero-con-unidad input { width: 4.6rem; border: 1px solid var(--borde-fuerte); border-radius: 7px; background: var(--papel); padding: 0.3rem 0.5rem; }
+.tema-cuerpo .campo-en-linea { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.5rem; }
+.tema-cuerpo .campo-en-linea > span:first-child { font-weight: 400; }
+.tema-cuerpo .campo-en-linea select { width: 12.5rem; }
+.tema-cuerpo .fila-botones { margin-top: 0.5rem; }
+
+.para-pantallas > .casilla-con-ayuda { border-top: 1px solid var(--borde); padding: 0.7rem 0; }
+
 /* Las piezas se arrastran. Con el dedo, mientras no hay pieza elegida, el lienzo se desplaza y
    se amplia como siempre; con una elegida, el dedo la mueve a ella. */
 .lienzo-movible { touch-action: manipulation; }
 .lienzo-movible.con-pieza { touch-action: none; }
 .lienzo-movible:focus-visible { outline: 2px solid var(--acento, #b5651d); outline-offset: 3px; }
-.mover-piezas { margin-top: 0.8rem; }
-.mover-piezas .fila-opciones { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; }
-.flechas { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
-.flechas button { min-width: 2.75rem; min-height: 2.75rem; }
-.campo-en-linea { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.6rem; }
-.campo-en-linea select { width: auto; }
-.seccion-impreso { margin-top: 2rem; }
-.pantalla-cubierta .medida-en-vivo { position: static; margin-top: 0.6rem; }
-
-/* La vista movible: encima, la capa que ayuda a colocar (contornos, marco, asas, guias); no recibe el raton. */
+/* Encima, la capa que ayuda a colocar (contornos, marco, asas, guias); no recibe el raton. */
 .lienzo-con-capa { position: relative; max-width: 100%; }
 .capa-de-ayuda { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.alinear { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; margin-top: 0.7rem; }
-.alinear > .ayuda { grid-column: 1 / -1; margin: 0; }
-.alinear button { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; min-height: 2.9rem; padding: 0.3rem 0.2rem; font-size: 0.8rem; }
-.icono-alinear line { stroke: var(--acento); stroke-width: 1.6; }
-.icono-alinear rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
-/* Con el panel al lado: la vista se queda a la vista mientras se baja por el panel. */
-@media (min-width: 1151px) { .vista-con-panel > :first-child { position: sticky; top: 3.6rem; } }
+
+@media (max-width: 1150px) {
+  .pantalla-cubierta > .papel-resultado { margin-top: 1.3rem; }
+  .pantalla-cubierta > .para-pantallas { margin-top: 0.9rem; }
+}
+@media (max-width: 560px) {
+  .estilos-portada { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .fichas > div > .ayuda { flex-basis: 100%; }
+}
+
+/* En «Portada y láminas»: lo que solo usa la cubierta impresa. */
+.seccion-impreso { margin-top: 2rem; }

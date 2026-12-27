@@ -17,7 +17,7 @@ import { ALTO_EBOOK, medidasDelEbook, pintarEbook } from '../src/app/cubierta/ep
 import { controlEan } from '../src/core/impreso/ean13'
 import { conPpi, pixelesPorMetro } from '../src/core/png'
 import { ui as es } from '../src/i18n/es'
-import { configCubiertaDe, datosDeCubierta } from '../src/app/cubierta/preparar'
+import { configCubiertaDe, cubiertaAlDia, datosDeCubierta } from '../src/app/cubierta/preparar'
 import { ESTADO_INICIAL, reducir, type Accion, type Estado } from '../src/app/estado'
 import { exportar } from '../src/app/exportar'
 import { versionNecesaria, type Imagen, type Proyecto } from '../src/app/modelo'
@@ -70,6 +70,20 @@ describe('del libro de la app a la cubierta', () => {
   })
 })
 
+describe('cuando la cubierta se puede escribir', () => {
+  it('solo con las paginas, la letra y los dibujos del libro de ahora: las tres cosas llegan cada una a su hora', () => {
+    const contenido = {}
+    const libro = { contenido, fuente: 'garamond', dibujos: 'a|b' }
+    const hay = { paginasDe: contenido, fuente: 'garamond', dibujos: 'a|b' }
+    expect(cubiertaAlDia(hay, libro)).toBe(true)
+    // El lomo seria el de antes; la sinopsis, de otra letra; la portada, sin dibujo.
+    expect(cubiertaAlDia({ ...hay, paginasDe: {} }, libro)).toBe(false)
+    expect(cubiertaAlDia({ ...hay, fuente: 'otra' }, libro)).toBe(false)
+    expect(cubiertaAlDia({ ...hay, dibujos: null }, libro)).toBe(false)
+    expect(cubiertaAlDia({ paginasDe: undefined, fuente: null, dibujos: null }, libro)).toBe(false)
+  })
+})
+
 describe('las opciones de la cubierta y el sello en el modelo', () => {
   const e0: Estado = reducir(ESTADO_INICIAL, { tipo: 'abrir', proyecto: libroDeLaApp(), imagenes: [] })
   const cubierta = (e: Estado, cambios: Extract<Accion, { tipo: 'cubierta' }>['cambios'], ahora = 0): Estado => reducir(e, { tipo: 'cubierta', cambios, ahora })
@@ -82,7 +96,7 @@ describe('las opciones de la cubierta y el sello en el modelo', () => {
   })
 
   it('un cambio que no cambia nada no crea nada; el encuadre arrastrado es un solo paso de deshacer', () => {
-    expect(cubierta(e0, { estilo: 'minimo' })).toBe(e0)
+    expect(cubierta(e0, { sinopsis: true })).toBe(e0)
     let e = cubierta(e0, { encuadre: { x: 0.4, y: 0.5 } }, 1000)
     e = cubierta(e, { encuadre: { x: 0.3, y: 0.5 } }, 1100)
     expect(e.pasado.length - e0.pasado.length).toBe(1)

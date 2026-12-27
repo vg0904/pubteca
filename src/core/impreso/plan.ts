@@ -5,7 +5,7 @@
  * El orden es el de la tradicion (referencia B1: Chicago y la hispana, que
  * coinciden en lo que aqui importa):
  *
- *   anteportada (impar, solo el titulo) · laminas a color, en grises, desde
+ *   anteportada (impar, solo el titulo) · laminas, con la tinta del interior, desde
  *   la par de enfrente (la primera queda de frontispicio) · portada (impar) ·
  *   creditos (al dorso) · paginas extra del principio, cada una en impar, con
  *   el indice delante de la primera que tenga titulo · capitulos (el 1, siempre
@@ -22,10 +22,10 @@
  */
 import { esc } from '../texto'
 import { textosLibro } from '../textos-libro'
-import { CAIDAS, interlineaDe, isbnValido, ordenDeExtras, type ConfigImpreso, type Margenes } from './config'
+import { CAIDAS, interlineaDe, isbnValido, ordenDeExtras, papelDe, type ConfigImpreso, type Margenes } from './config'
 import type { Contenido, ExtraImpresoLeido } from './contenido'
 import { familia } from './familias'
-import { BLANCAS_SEGUIDAS, CORTES, PT_POR_MM, dependeDePaginas, rangoDePaginas, tramoKdp, ultimaEnBlanco, zonaSegura } from './formatos'
+import { BLANCAS_SEGUIDAS, CORTES, PT_POR_MM, dependeDePaginas, hayTinta, rangoDePaginas, tramoKdp, ultimaEnBlanco, zonaSegura } from './formatos'
 import { componerLibro, type Folios, type Formato, type ImagenImpresa, type OpcionesImpreso, type Rotulo, type SeccionImpresa } from './paginar'
 import type { AvisoImpreso, Fuentes, PaginaCompuesta } from './tipos'
 
@@ -100,7 +100,7 @@ export function seccionesDelPlan(
   // Anteportada: solo el titulo, a la altura de la caida.
   if (c.anteportada) poner({ k: 'rotulos', enImpar: true, arriba: [{ html: esc(contenido.titulo), escala: 1.4 }] }, { clase: 'anteportada', titulo: contenido.titulo })
 
-  // Laminas: desde la par de enfrente de la portada (la primera, de frontispicio).
+  // Laminas (`grises` es «van»; el color lo pone la tinta): desde la par de enfrente de la portada (la primera, de frontispicio).
   if (c.laminas === 'grises') {
     contenido.laminas.forEach((imagen, i) => poner({ k: 'imagen', imagen, enImpar: false }, { clase: 'lamina', titulo: t.laminaColor(i + 1) }))
   }
@@ -379,8 +379,12 @@ export function componerImpreso(
   const n = final.paginas.length
   const m = medidas(c, fuentes, n)
   const avisos: AvisoImpreso[] = [...final.avisos, ...final.m.subidos]
-  const rango = rangoDePaginas(c.destino, c.papel)
+  const rango = rangoDePaginas(c.destino, papelDe(c), c.tinta, c.corte)
   if (rango && (n < rango.min || n > rango.max)) avisos.push({ codigo: 'paginasFueraDeRango', paginas: n, min: rango.min, max: rango.max })
+  if (c.tinta !== 'negro') {
+    if (c.destino !== 'imprenta' && !hayTinta(c.destino, c.tinta, c.corte)) avisos.push({ codigo: 'tintaNoDisponible', destino: c.destino, tinta: c.tinta })
+    if (!final.paginas.some((p) => p.ops.some((o) => o.op === 'imagen'))) avisos.push({ codigo: 'colorSinImagenes' })
+  }
 
   // Caracteres por linea: los de las lineas llenas del texto corrido.
   let letras = 0

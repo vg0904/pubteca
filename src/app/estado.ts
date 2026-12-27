@@ -19,12 +19,15 @@
  */
 import { CONFIG_IMPRESO_POR_DEFECTO, conFuente, normalizarConfig, type ConfigImpreso } from '../core/impreso/config'
 import { CONFIG_CUBIERTA_POR_DEFECTO, normalizarCubierta, type Ajuste, type ConfigCubierta, type EstiloId, type PiezaContra, type Punto, type QuePieza } from '../core/impreso/cubierta-config'
+import { CONFIG_WEB_POR_DEFECTO, normalizarWeb, type ConfigWeb } from '../core/web/config'
 import { nombreSeguro } from '../core/texto'
 import { textosLibro } from '../core/textos-libro'
+import { etiquetaNumerada, idiomaDeCabeceras } from './etiquetas'
+import type { Sitio } from './direccion'
 import { reducirImportacion, type AccionImportacion, type Importacion } from './importacion'
 import { KINDLE_PROPIO_POR_DEFECTO, type KindlePropio } from './imagen-ajuste'
 import {
-  DATOS_POR_DEFECTO,
+  datosEnIdioma,
   ENTREGA_KINDLE_POR_DEFECTO,
   versionNecesaria,
   idsDeImagenes,
@@ -45,7 +48,12 @@ import { canonicos, igualesTramos, limpiarTexto, longitud, partir, plano, prefij
 import type { PosVerso } from './versos'
 
 export type Pantalla = 'inicio' | 'importar' | 'libro'
-export type Seccion = 'capitulos' | 'portada' | 'extras' | 'descargar' | 'impreso' | 'cubierta'
+export type Seccion = 'capitulos' | 'extras' | 'datos' | 'portada' | 'impreso' | 'cubierta' | 'descargar' | 'web'
+
+/** Lo que se escribe en «Datos del libro» y es texto. */
+export type CampoDeDatos = {
+  [K in keyof DatosLibro]: string extends DatosLibro[K] ? K : never
+}[keyof DatosLibro]
 
 /** El contenedor de una lista de bloques: un capitulo o un extra. */
 export type Donde =
@@ -58,7 +66,8 @@ export type Posicion = number | 'inicio' | 'fin'
  * A donde va el cursor despues de una accion.
  *
  * `objetivo` es el id de un bloque, `titulo:<id del contenedor>` para el
- * titulo, o `verso:<id del bloque>:<estrofa>:<verso>` para un verso.
+ * titulo, `verso:<id del bloque>:<estrofa>:<verso>` para un verso, o
+ * `dato:<campo>` para un campo de «Datos del libro».
  */
 export interface Foco {
   readonly objetivo: string
@@ -70,6 +79,9 @@ export interface Foco {
 export const objetivoTitulo = (id: string): string => `titulo:${id}`
 export const objetivoVerso = (bloque: string, p: { estrofa: number; verso: number }): string =>
   `verso:${bloque}:${p.estrofa}:${p.verso}`
+/** El ISBN del impreso no es de «Datos del libro»: cada formato lleva el suyo. */
+export const OBJETIVO_ISBN = 'isbn-impreso'
+export const objetivoDato = (campo: keyof DatosLibro): string => `dato:${campo}`
 
 interface Instantanea {
   readonly proyecto: Proyecto
@@ -93,6 +105,8 @@ export interface Estado {
   readonly bloqueActivo: string | null
   readonly foco: Foco | null
   readonly importacion: Importacion | null
+  /** El id de esa importacion, para su direccion y para guardarla a medias. */
+  readonly lista: string | null
   readonly pasado: readonly Instantanea[]
   readonly futuro: readonly Instantanea[]
   /** El grupo de la ultima edicion, para juntar lo que se escribe seguido. */
@@ -115,6 +129,7 @@ export const ESTADO_INICIAL: Estado = {
   bloqueActivo: null,
   foco: null,
   importacion: null,
+  lista: null,
   pasado: [],
   futuro: [],
   ultimoGrupo: null,
@@ -123,24 +138,36 @@ export const ESTADO_INICIAL: Estado = {
 
 export type Accion =
   // ciclo de vida
-  | { readonly tipo: 'nuevoProyecto'; readonly id: string; readonly capitulo: string; readonly bloque: string }
-  | { readonly tipo: 'abrir'; readonly proyecto: Proyecto; readonly imagenes: readonly Imagen[] }
+  /** `idioma` es el del LIBRO, que empieza siendo el de la interfaz. Se cambia en «Datos del libro». */
+  | { readonly tipo: 'nuevoProyecto'; readonly id: string; readonly capitulo: string; readonly bloque: string; readonly idioma?: string }
+  /** `sitio`: la pantalla en la que estaba, al recargar o volver con «Atras». Sin el, el primer capitulo. */
+  | { readonly tipo: 'abrir'; readonly proyecto: Proyecto; readonly imagenes: readonly Imagen[]; readonly sitio?: Sitio }
+  /** «Atras» y «Adelante» dentro del mismo libro. Sale tambien de la importacion que hubiera encima. */
+  | { readonly tipo: 'mostrar'; readonly sitio: Sitio }
   | { readonly tipo: 'cerrar' }
   | { readonly tipo: 'irA'; readonly seccion: Seccion }
+  /** A «Datos del libro», con el cursor en ese campo. */
+  | { readonly tipo: 'irADato'; readonly campo: CampoDeDatos }
+  /** A «Libro impreso», con el cursor en su ISBN. */
+  | { readonly tipo: 'irAIsbn' }
   | { readonly tipo: 'abrirCapitulo'; readonly id: string }
   | { readonly tipo: 'abrirExtra'; readonly id: string }
   | { readonly tipo: 'activarBloque'; readonly bloque: string | null }
   // importar
-  | { readonly tipo: 'empezarImportacion'; readonly importacion: Importacion }
+  | { readonly tipo: 'empezarImportacion'; readonly lista: string; readonly importacion: Importacion }
   | { readonly tipo: 'importacion'; readonly accion: AccionImportacion }
   | { readonly tipo: 'cancelarImportacion' }
   | {
       readonly tipo: 'incorporar'
       /** Para crear el proyecto si se importo desde la pantalla de inicio. */
       readonly idProyecto: string
+      /** El de la interfaz: vale para el libro si sus cabeceras no dicen otro. */
+      readonly idioma?: string
       readonly capitulos: readonly Capitulo[]
       readonly extras: readonly Extra[]
       readonly imagenes: readonly Imagen[]
+      /** El titulo y el autor que traia el manuscrito, ya confirmados. */
+      readonly datos?: { readonly titulo: string; readonly autor: string }
     }
   // capitulos
   | { readonly tipo: 'nuevoCapitulo'; readonly id: string; readonly bloque: string; readonly despuesDe?: string }
@@ -173,7 +200,9 @@ export type Accion =
       readonly bloques: readonly Bloque[]
       readonly nuevoId: string
     }
-  | { readonly tipo: 'borrarBloque'; readonly donde: Donde; readonly bloque: string }
+  /** `nuevoId` es para el parrafo vacio que queda si era el unico bloque: con el
+      id del borrado, «Deshacer» ya no sabria distinguirlos. */
+  | { readonly tipo: 'borrarBloque'; readonly donde: Donde; readonly bloque: string; readonly nuevoId?: string }
   | { readonly tipo: 'moverBloque'; readonly donde: Donde; readonly bloque: string; readonly delta: -1 | 1 }
   | {
       readonly tipo: 'convertir'
@@ -232,6 +261,8 @@ export type Accion =
   | { readonly tipo: 'moverPieza'; readonly estilo: EstiloId; readonly pieza: QuePieza; readonly a: Punto | null; readonly ahora: number }
   /** Mover o cambiar de tamaño una pieza de la contraportada (null: como la pone el estilo). Un paso de deshacer por pieza. */
   | { readonly tipo: 'ajustarContra'; readonly pieza: PiezaContra; readonly a: Ajuste | null; readonly ahora: number }
+  /** Las opciones del libro para la web: lo que no se publica y los enlaces. */
+  | { readonly tipo: 'web'; readonly cambios: Partial<ConfigWeb>; readonly ahora: number }
   /** Las opciones del libro impreso. Cambiar de letra arrastra su cuerpo recomendado (ver `conFuente`). */
   | { readonly tipo: 'impreso'; readonly cambios: Partial<ConfigImpreso>; readonly ahora: number }
   // El ajuste propio de UNA imagen para Kindle. `cambios` a null lo quita y
@@ -243,7 +274,15 @@ export type Accion =
       readonly ahora: number
     }
   | { readonly tipo: 'descargado'; readonly uid: string; readonly cuando: number }
-  | { readonly tipo: 'copiaGuardada'; readonly cuando: number }
+  /** `libro`: de cual es. Al terminar una copia larga puede haber otro abierto, y ese no la tiene. */
+  | { readonly tipo: 'copiaGuardada'; readonly libro: string; readonly cuando: number }
+  // Devolver algo borrado SIN deshacer lo que se hizo despues. Es el «Deshacer»
+  // de los avisos: el de la barra deshace lo ultimo, y entre borrar un capitulo
+  // y pulsar el boton del aviso el autor ha podido escribir o borrar otro.
+  | { readonly tipo: 'devolverCapitulo'; readonly id: string }
+  | { readonly tipo: 'devolverExtra'; readonly id: string }
+  | { readonly tipo: 'devolverBloque'; readonly donde: Donde; readonly bloque: string }
+  | { readonly tipo: 'devolverApertura'; readonly capitulo: string; readonly indice: number; readonly apertura: Capitulo['aperturas'][number] }
   // historia
   | { readonly tipo: 'deshacer' }
   | { readonly tipo: 'rehacer' }
@@ -271,13 +310,13 @@ export function capituloConTexto(c: Capitulo): boolean {
   )
 }
 
-export function proyectoVacio(id: string, capitulo: string, bloque: string): Proyecto {
+export function proyectoVacio(id: string, capitulo: string, bloque: string, idioma = 'es'): Proyecto {
   return {
     id,
     // Un libro nuevo no tiene medios: el formato minimo. Ver VERSION_PROYECTO.
     version: versionNecesaria({ capitulos: [], extras: [] }),
-    datos: DATOS_POR_DEFECTO,
-    capitulos: [{ id: capitulo, etiqueta: 'Capítulo 1', titulo: [], aperturas: [], bloques: [parrafoVacio(bloque)] }],
+    datos: datosEnIdioma(idioma),
+    capitulos: [{ id: capitulo, etiqueta: etiquetaNumerada(idioma, 1), titulo: [], aperturas: [], bloques: [parrafoVacio(bloque)] }],
     extras: [],
     laminas: [],
     portada: {},
@@ -330,12 +369,16 @@ function textoDeObjetivo(p: Proyecto, objetivo: string): string | null {
     const c = p.capitulos.find((x) => x.id === id) ?? p.extras.find((x) => x.id === id)
     return c ? textoDeTramos(c.titulo) : null
   }
+  if (objetivo.startsWith('dato:')) {
+    const v = p.datos[objetivo.slice('dato:'.length) as keyof DatosLibro]
+    return typeof v === 'string' ? v : null
+  }
   const b = buscarBloque(p, objetivo)?.bloque
   if (!b) return null
   return esBloqueDeTexto(b) ? textoDeTramos(b.tramos) : ''
 }
 
-const RE_NUMERADA = /^(cap[ií]tulo|cap\.)(\s+)(\p{Nd}+)$/iu
+const RE_NUMERADA = /^(cap[ií]tulo|cap\.|chapter)(\s+)(\p{Nd}+)$/iu
 
 /**
  * Pone en orden los numeros de las etiquetas «Capitulo N». Solo toca las que
@@ -359,8 +402,8 @@ export function numeracionDesordenada(capitulos: readonly Capitulo[]): boolean {
 }
 
 /** La etiqueta de un capitulo nuevo: el siguiente numero, si el libro numera. */
-export function etiquetaSiguiente(capitulos: readonly Capitulo[]): string {
-  if (capitulos.length === 0) return 'Capítulo 1'
+export function etiquetaSiguiente(capitulos: readonly Capitulo[], idioma = 'es'): string {
+  if (capitulos.length === 0) return etiquetaNumerada(idioma, 1)
   let max = 0
   let palabra = ''
   for (const c of capitulos) {
@@ -509,6 +552,44 @@ function viajar(e: Estado, desde: 'pasado' | 'futuro'): Estado {
   }
 }
 
+/**
+ * Una lista del proyecto con lo borrado otra vez en su sitio, o null si no hay
+ * nada que devolver (ya esta, o no se borro en esta sesion).
+ *
+ * Lo borrado se saca de la historia, asi que el aviso solo tiene que recordar
+ * un id. El sitio es detras de su vecino de antes que siga estando, y detras
+ * tambien de los que se devolvieron primero: al borrar el 3 y luego el 4, la
+ * foto donde esta el 4 ya no tiene al 3, y hay que mirar una mas vieja para
+ * saber que el 3 iba delante.
+ */
+function conDevuelto<T extends { readonly id: string }>(
+  e: Estado,
+  id: string,
+  listaDe: (p: Proyecto) => readonly T[] | undefined,
+): { readonly lista: readonly T[]; readonly foto: readonly T[] } | null {
+  const ahora = e.proyecto ? listaDe(e.proyecto) : undefined
+  if (!ahora || ahora.some((x) => x.id === id)) return null
+  const fotos = e.pasado
+    .map((s) => listaDe(s.proyecto) ?? [])
+    .filter((l) => l.some((x) => x.id === id))
+    .reverse()
+  const foto = fotos[0]
+  if (!foto) return null
+  const i = foto.findIndex((x) => x.id === id)
+  const estan = new Set(ahora.map((x) => x.id))
+  const previo = foto.slice(0, i).findLast((x) => estan.has(x.id))
+  const ibaDelante = (otro: string): boolean => {
+    for (const l of fotos) {
+      const j = l.findIndex((x) => x.id === otro)
+      if (j !== -1) return j < l.findIndex((x) => x.id === id)
+    }
+    return false
+  }
+  let sitio = previo ? ahora.findIndex((x) => x.id === previo.id) + 1 : 0
+  while (sitio < ahora.length && ibaDelante((ahora[sitio] as T).id)) sitio++
+  return { lista: [...ahora.slice(0, sitio), foto[i] as T, ...ahora.slice(sitio)], foto }
+}
+
 /** Abre el proyecto en el editor, con la historia limpia. */
 function abrirEn(e: Estado, proyecto: Proyecto, imagenes: ReadonlyMap<string, Imagen>): Estado {
   return {
@@ -521,9 +602,25 @@ function abrirEn(e: Estado, proyecto: Proyecto, imagenes: ReadonlyMap<string, Im
     extraActivo: null,
     bloqueActivo: null,
     importacion: null,
+    lista: null,
     pasado: [],
     futuro: [],
     ultimoGrupo: null,
+  }
+}
+
+/** Lleva a una pantalla del libro. Si su capitulo ya no esta, se queda en el que hubiera. */
+function enSitio(e: Estado, { seccion, parte }: Sitio): Estado {
+  const p = e.proyecto
+  return {
+    ...e,
+    pantalla: 'libro',
+    importacion: null,
+    lista: null,
+    seccion,
+    capituloActivo: seccion === 'capitulos' && p?.capitulos.some((c) => c.id === parte) ? parte : e.capituloActivo,
+    extraActivo: seccion !== 'extras' ? e.extraActivo : p?.extras.some((x) => x.id === parte) ? parte : null,
+    bloqueActivo: null,
   }
 }
 
@@ -533,17 +630,25 @@ export function reducir(e: Estado, a: Accion): Estado {
   switch (a.tipo) {
     // -- ciclo de vida -----------------------------------------------------
     case 'nuevoProyecto': {
-      const nuevo = abrirEn(e, proyectoVacio(a.id, a.capitulo, a.bloque), new Map())
+      const nuevo = abrirEn(e, proyectoVacio(a.id, a.capitulo, a.bloque, a.idioma), new Map())
       // Entrada directa a un capitulo vacio con el cursor puesto: los datos
-      // del libro se piden al descargar, no al empezar.
+      // del libro no se piden al empezar, tienen su pantalla y la barra los pide.
       return { ...nuevo, ...pedirFoco(e, objetivoTitulo(a.capitulo), 'inicio') }
     }
-    case 'abrir':
-      return abrirEn(e, a.proyecto, new Map(a.imagenes.map((i) => [i.id, i])))
+    case 'abrir': {
+      const abierto = abrirEn(e, a.proyecto, new Map(a.imagenes.map((i) => [i.id, i])))
+      return a.sitio ? enSitio(abierto, a.sitio) : abierto
+    }
+    case 'mostrar':
+      return p ? enSitio(e, a.sitio) : e
     case 'cerrar':
       return { ...ESTADO_INICIAL, seq: e.seq }
     case 'irA':
       return { ...e, seccion: a.seccion, bloqueActivo: null }
+    case 'irADato':
+      return p ? { ...e, seccion: 'datos', bloqueActivo: null, ...pedirFoco(e, objetivoDato(a.campo), 'fin') } : e
+    case 'irAIsbn':
+      return p ? { ...e, seccion: 'impreso', bloqueActivo: null, ...pedirFoco(e, OBJETIVO_ISBN, 'fin') } : e
     case 'abrirCapitulo':
       return p?.capitulos.some((c) => c.id === a.id)
         ? { ...e, seccion: 'capitulos', capituloActivo: a.id, bloqueActivo: null }
@@ -557,18 +662,22 @@ export function reducir(e: Estado, a: Accion): Estado {
 
     // -- importar ----------------------------------------------------------
     case 'empezarImportacion':
-      return { ...e, pantalla: 'importar', importacion: a.importacion }
+      // Al importar mas capitulos en un libro con sus datos puestos, no se pregunta
+      // por ellos: lo que hay lo escribio el autor.
+      return { ...e, pantalla: 'importar', lista: a.lista, importacion: p && (p.datos.titulo.trim() || p.datos.autor.trim()) ? { ...a.importacion, datos: null } : a.importacion }
     case 'importacion':
       return e.importacion ? { ...e, importacion: reducirImportacion(e.importacion, a.accion) } : e
     case 'cancelarImportacion':
-      return { ...e, pantalla: p ? 'libro' : 'inicio', importacion: null }
+      return { ...e, pantalla: p ? 'libro' : 'inicio', importacion: null, lista: null }
     case 'incorporar': {
       const imagenes = new Map(e.imagenes)
       for (const i of a.imagenes) imagenes.set(i.id, i)
       const primero = a.capitulos[0]?.id ?? null
+      const conDatos = (d: DatosLibro): DatosLibro =>
+        a.datos ? { ...d, titulo: limpiarTexto(a.datos.titulo) || d.titulo, autor: limpiarTexto(a.datos.autor) || d.autor } : d
       if (!p) {
-        const base = proyectoVacio(a.idProyecto, '', '')
-        const nuevo = conExtras({ ...base, capitulos: [...a.capitulos] }, a.extras)
+        const base = proyectoVacio(a.idProyecto, '', '', idiomaDeCabeceras(a.capitulos, a.idioma ?? 'es'))
+        const nuevo = conExtras({ ...base, datos: conDatos(base.datos), capitulos: [...a.capitulos] }, a.extras)
         return { ...abrirEn(e, nuevo, imagenes), capituloActivo: primero }
       }
       // Si el libro solo tiene capitulos vacios (el «Libro nuevo» recien
@@ -582,11 +691,12 @@ export function reducir(e: Estado, a: Accion): Estado {
           (x) => !(x.tipo === 'dedicatoria' && hayDedicatoria) && !(x.tipo === 'epigrafe' && hayEpigrafe),
         ),
       ]
-      const tras = cambiar(e, conExtras({ ...p, capitulos }, extras))
+      const tras = cambiar(e, conExtras({ ...p, datos: conDatos(p.datos), capitulos }, extras))
       return {
         ...tras,
         pantalla: 'libro',
         importacion: null,
+        lista: null,
         imagenes,
         seccion: 'capitulos',
         capituloActivo: primero ?? e.capituloActivo,
@@ -608,7 +718,7 @@ export function reducir(e: Estado, a: Accion): Estado {
     case 'nuevoCapitulo': {
       const nuevo: Capitulo = {
         id: a.id,
-        etiqueta: etiquetaSiguiente(p.capitulos),
+        etiqueta: etiquetaSiguiente(p.capitulos, p.datos.idioma),
         titulo: [],
         aperturas: [],
         bloques: [parrafoVacio(a.bloque)],
@@ -632,6 +742,12 @@ export function reducir(e: Estado, a: Accion): Estado {
         ...cambiar(e, { ...p, capitulos }),
         capituloActivo: e.capituloActivo === a.id ? vecino : e.capituloActivo,
       }
+    }
+    case 'devolverCapitulo': {
+      const r = conDevuelto(e, a.id, (x) => x.capitulos)
+      if (!r) return e
+      // Se va a el, como al deshacer desde la barra: que se vea que ha vuelto.
+      return { ...cambiar(e, { ...p, capitulos: r.lista }), seccion: 'capitulos', capituloActivo: a.id, bloqueActivo: null }
     }
     case 'moverCapitulo': {
       const i = p.capitulos.findIndex((c) => c.id === a.id)
@@ -829,10 +945,12 @@ export function reducir(e: Estado, a: Accion): Estado {
       // cursor posible.
       if (lista.length === 0) {
         if (esBloqueDeTexto(bs[0]) && longitud(bs[0].tramos) === 0) return e
-        lista = [parrafoVacio(a.bloque)]
+        const id = a.nuevoId ?? a.bloque
+        lista = [parrafoVacio(id)]
         return {
           ...cambiar(e, conBloques(p, a.donde, () => lista)),
-          ...pedirFoco(e, a.bloque, 'inicio'),
+          bloqueActivo: id,
+          ...pedirFoco(e, id, 'inicio'),
         }
       }
       const vecino = lista[Math.max(0, i - 1)] as Bloque
@@ -841,6 +959,27 @@ export function reducir(e: Estado, a: Accion): Estado {
         ...cambiar(e, conBloques(p, a.donde, () => lista)),
         bloqueActivo: vecino.id,
         ...pedirFoco(e, objetivo, i === 0 ? 'inicio' : 'fin'),
+      }
+    }
+
+    case 'devolverBloque': {
+      const r = conDevuelto(e, a.bloque, (x) => bloquesDe(x, a.donde))
+      if (!r) return e
+      // El parrafo vacio que se puso para no dejar el capitulo sin cursor ya
+      // sobra; uno que el autor tenia de antes, o en el que ha escrito, no.
+      const relleno = bloquesDe(p, a.donde)?.length === 1 ? bloquesDe(p, a.donde)?.[0] : undefined
+      const sobra =
+        esBloqueDeTexto(relleno) && longitud(relleno.tramos) === 0 && !r.foto.some((b) => b.id === relleno.id)
+      const lista = sobra ? r.lista.filter((b) => b.id !== relleno.id) : r.lista
+      const b = lista.find((x) => x.id === a.bloque) as Bloque
+      const objetivo = b.tipo === 'versos' ? objetivoVerso(b.id, ultimoVerso(b)) : b.id
+      return {
+        ...cambiar(e, conBloques(p, a.donde, () => lista)),
+        ...(a.donde.tipo === 'capitulo'
+          ? { seccion: 'capitulos' as const, capituloActivo: a.donde.id }
+          : { seccion: 'extras' as const, extraActivo: a.donde.id }),
+        bloqueActivo: b.id,
+        ...pedirFoco(e, objetivo, 'fin'),
       }
     }
 
@@ -993,6 +1132,21 @@ export function reducir(e: Estado, a: Accion): Estado {
         e,
         conCapitulo(p, a.capitulo, (c) => ({ ...c, aperturas: c.aperturas.filter((_, k) => k !== a.indice) })),
       )
+    case 'devolverApertura': {
+      const cap = p.capitulos.find((c) => c.id === a.capitulo)
+      if (!cap || cap.aperturas.some((x) => x.imagenId === a.apertura.imagenId)) return e
+      return {
+        ...cambiar(
+          e,
+          conCapitulo(p, a.capitulo, (c) => ({
+            ...c,
+            aperturas: [...c.aperturas.slice(0, a.indice), a.apertura, ...c.aperturas.slice(a.indice)],
+          })),
+        ),
+        seccion: 'capitulos',
+        capituloActivo: a.capitulo,
+      }
+    }
     case 'aperturaAlt': {
       const alt = limpiarTexto(a.alt)
       return cambiar(
@@ -1114,6 +1268,13 @@ export function reducir(e: Estado, a: Accion): Estado {
         extraActivo: e.extraActivo === a.id ? (extras[Math.min(i, extras.length - 1)]?.id ?? null) : e.extraActivo,
       }
     }
+    case 'devolverExtra': {
+      const r = conDevuelto(e, a.id, (x) => x.extras)
+      const x = r?.lista.find((y) => y.id === a.id)
+      // Si entretanto se creo otra dedicatoria (u otro epigrafe), no caben dos.
+      if (!r || !x || (x.tipo !== 'conTitulo' && p.extras.some((y) => y.tipo === x.tipo))) return e
+      return { ...cambiar(e, conExtras(p, r.lista)), seccion: 'extras', extraActivo: a.id, bloqueActivo: null }
+    }
     case 'moverExtra': {
       const i = p.extras.findIndex((x) => x.id === a.id)
       const x = p.extras[i]
@@ -1153,6 +1314,14 @@ export function reducir(e: Estado, a: Accion): Estado {
       // Como el deslizador de Kindle: arrastrar el cuerpo es un solo paso.
       const grupo = `impreso:${Object.keys(a.cambios).sort().join(',')}`
       return cambiar(e, { ...p, impreso }, { grupo, ahora: a.ahora })
+    }
+    case 'web': {
+      const antes = p.web ?? CONFIG_WEB_POR_DEFECTO
+      const web = normalizarWeb({ ...antes, ...a.cambios })
+      // Como el impreso: lo que no cambia nada no crea un `web` ni un paso de deshacer.
+      if (JSON.stringify(web) === JSON.stringify(antes)) return e
+      // Escribir un enlace se deshace de una vez, como escribir en el texto.
+      return cambiar(e, { ...p, web }, { grupo: `web:${Object.keys(a.cambios).sort().join(',')}`, ahora: a.ahora })
     }
     case 'cubierta': {
       const antes = p.cubierta ?? CONFIG_CUBIERTA_POR_DEFECTO
@@ -1207,7 +1376,7 @@ export function reducir(e: Estado, a: Accion): Estado {
       if (a.campo === 'idioma' && typeof valor === 'string' && p.datos.derechos === textosLibro(p.datos.idioma).derechosPorDefecto) {
         datos = { ...datos, derechos: textosLibro(valor).derechosPorDefecto }
       }
-      return cambiar(e, { ...p, datos }, { grupo: `dato:${a.campo}`, ahora: a.ahora })
+      return cambiar(e, { ...p, datos }, { grupo: `dato:${a.campo}`, objetivo: objetivoDato(a.campo), ahora: a.ahora })
     }
     case 'descargado':
       return {
@@ -1215,7 +1384,7 @@ export function reducir(e: Estado, a: Accion): Estado {
         proyecto: { ...p, descargado: { uid: a.uid, titulo: p.datos.titulo, autor: p.datos.autor, cuando: a.cuando } },
       }
     case 'copiaGuardada':
-      return { ...e, proyecto: { ...p, ultimaCopia: a.cuando } }
+      return a.libro === p.id ? { ...e, proyecto: { ...p, ultimaCopia: a.cuando } } : e
 
     // -- historia ---------------------------------------------------------------
     case 'deshacer':
@@ -1242,6 +1411,16 @@ export function capituloActual(e: Estado): Capitulo | null {
 
 export function extraActual(e: Estado): Extra | null {
   return e.proyecto?.extras.find((x) => x.id === e.extraActivo) ?? null
+}
+
+/**
+ * Lo que queda al pulsar «Deshacer» en un aviso, o null si ya no hay nada que
+ * deshacer. Puede ser mas de una accion: «Arreglarlas todas» toca varias
+ * imagenes, y su boton tiene que devolverlas todas.
+ */
+export function trasAviso(e: Estado, acciones: readonly Accion[]): Estado | null {
+  const r = acciones.reduce(reducir, e)
+  return r === e ? null : r
 }
 
 export const puedeDeshacer = (e: Estado): boolean => e.pasado.length > 0

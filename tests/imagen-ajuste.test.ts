@@ -10,6 +10,9 @@ import { describe, expect, it } from 'vitest'
 import { MAX_PIXELES } from '../src/core/imagen-validacion'
 import {
   ASPECTOS,
+  aspectoInicial,
+  mismoKindle,
+  recortado,
   ASPECTO_RECOMENDADO,
   LADO_LARGO_MINIMO,
   LADO_LARGO_RECOMENDADO,
@@ -492,5 +495,34 @@ describe('el deslizador de resolucion', () => {
     expect(ladoLargo(10, 30)).toBe(30)
     expect(ladoLargo(30, 10)).toBe(30)
     expect(ladoLargo(LADO_LARGO_RECOMENDADO, 10)).toBe(LADO_LARGO_RECOMENDADO)
+  })
+})
+
+describe('abrir el cuadro no recorta sin decirlo', () => {
+  it('si el problema es el tamaño o el peso, se abre con el dibujo entero', () => {
+    for (const clave of [undefined, 'pixeles', 'peso', 'p3', 'cmyk', 'transparencia'] as const) {
+      const r = recorteCentrado(3024, 4032, aspectoInicial(clave))
+      expect(recortado(r, 3024, 4032), String(clave)).toEqual({ ancho: 0, alto: 0 })
+    }
+  })
+
+  it('si se viene a arreglar la proporcion, se propone la recomendada', () => {
+    expect(aspectoInicial('proporcion')).toBe(ASPECTO_RECOMENDADO)
+    expect(aspectoInicial('horizontal')).toBe(ASPECTO_RECOMENDADO)
+  })
+
+  it('dice cuanto se queda fuera, y un recorte minimo no es «0 %»', () => {
+    expect(recortado(recorteCentrado(3024, 4032, '2:3'), 3024, 4032)).toEqual({ ancho: 11, alto: 0 })
+    expect(recortado({ x: 0, y: 0, ancho: 999, alto: 500 }, 1000, 1000)).toEqual({ ancho: 1, alto: 50 })
+  })
+
+  it('un borrador de Kindle igual al guardado no es un cambio', () => {
+    const k = { calidad: 80, grises: false, ladoLargo: 0 }
+    expect(mismoKindle(k, { ...k })).toBe(true)
+    expect(mismoKindle(undefined, undefined)).toBe(true)
+    expect(mismoKindle(k, undefined)).toBe(false)
+    expect(mismoKindle(k, { ...k, grises: true })).toBe(false)
+    expect(mismoKindle(k, { ...k, calidad: 81 })).toBe(false)
+    expect(mismoKindle(k, { ...k, ladoLargo: 1200 })).toBe(false)
   })
 })

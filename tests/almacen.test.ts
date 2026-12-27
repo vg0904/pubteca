@@ -142,6 +142,14 @@ describe('proyectos', () => {
     ])
   })
 
+  it('la lista dice que libro se abrio desde una copia, aunque no se sepa de cuando', async () => {
+    await guardarProyecto(db, proyecto('a', 'El faro'), 1000)
+    await guardarProyecto(db, { ...proyecto('b', 'El faro'), deCopia: 500 }, 2000)
+    await guardarProyecto(db, { ...proyecto('c', 'El faro'), deCopia: null }, 3000)
+    const lista = await listarProyectos(db)
+    expect(lista.map((p) => p.deCopia)).toEqual([null, 500, undefined])
+  })
+
   it('guardar dos veces el mismo id actualiza, no duplica', async () => {
     await guardarProyecto(db, proyecto('p1', 'Primero'), 1000)
     await guardarProyecto(db, proyecto('p1', 'Segundo'), 2000)

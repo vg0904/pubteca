@@ -46,6 +46,15 @@ export const DESTINOS: readonly Destino[] = ['kdp', 'ingram', 'imprenta']
 
 export type Papel = 'crema' | 'blanco'
 
+/**
+ * Con que se imprime el interior: solo negro, o a color en una de las dos
+ * clases que ofrecen KDP e IngramSpark. La clase importa aqui porque cambia
+ * cuantas paginas admite, el grueso de la hoja (y con el, el lomo) y en que
+ * tamaños se puede.
+ */
+export type Tinta = 'negro' | 'estandar' | 'premium'
+export const TINTAS: readonly Tinta[] = ['negro', 'estandar', 'premium']
+
 /** Distancias minimas desde el corte a todo lo que se imprime, folios incluidos. En puntos. */
 export interface Zona {
   readonly interior: number
@@ -97,10 +106,48 @@ export function dependeDePaginas(destino: Destino): boolean {
   return destino === 'kdp'
 }
 
-/** Cuantas paginas admite: KDP rustica en B/N, 24 a 828 en blanco y 24 a 776 en crema. */
-export function rangoDePaginas(destino: Destino, papel: Papel): { readonly min: number; readonly max: number } | null {
-  if (destino === 'kdp') return { min: 24, max: papel === 'blanco' ? 828 : 776 }
-  return null
+/**
+ * El tope de KDP por tamaño de corte: los grandes admiten menos hojas. La
+ * tabla es la de su pagina de tamaños (la del medianil). El color premium
+ * empieza en 24 paginas, como el negro; el estandar, en 72 y hasta 600 en
+ * todos los cortes en que existe.
+ */
+const TOPE_KDP: Readonly<Record<string, { readonly blanco: number; readonly crema: number; readonly premium: number }>> = {
+  '8.25x6': { blanco: 800, crema: 750, premium: 800 },
+  '8.25x8.25': { blanco: 800, crema: 750, premium: 800 },
+  '8.5x8.5': { blanco: 590, crema: 550, premium: 590 },
+  '8.5x11': { blanco: 590, crema: 550, premium: 590 },
+  '8.27x11.69': { blanco: 780, crema: 730, premium: 590 },
+}
+const TOPE_KDP_NORMAL = { blanco: 828, crema: 776, premium: 828 } as const
+
+/** Cuantas paginas admite el destino en ese tamaño, papel y tinta. `corte` es un id de `CORTES` o `personalizado`. */
+export function rangoDePaginas(destino: Destino, papel: Papel, tinta: Tinta, corte: string): { readonly min: number; readonly max: number } | null {
+  if (destino !== 'kdp') return null
+  if (tinta === 'estandar') return { min: 72, max: 600 }
+  const tope = TOPE_KDP[corte] ?? TOPE_KDP_NORMAL
+  return { min: 24, max: tinta === 'premium' ? tope.premium : tope[papel] }
+}
+
+/**
+ * Los tamaños en que una tienda no imprime esa clase de color. KDP: el A4 en
+ * estandar (https://kdp.amazon.com/en_US/help/topic/GX56BFPW4BKNPGFW).
+ * IngramSpark: los que su File Creation Guide (agosto de 2026, pagina 10) no
+ * marca para premium. Una imprenta dira lo suyo.
+ */
+const SIN_TINTA: Readonly<Record<Destino, Readonly<Partial<Record<Tinta, readonly string[]>>>>> = {
+  kdp: { estandar: ['8.27x11.69'] },
+  ingram: { premium: ['5.06x7.81', '5.25x8', '7.44x9.69', '8.27x11.69'] },
+  imprenta: {},
+}
+
+export function hayTinta(destino: Destino, tinta: Tinta, corte: string): boolean {
+  return !(SIN_TINTA[destino][tinta] ?? []).includes(corte)
+}
+
+/** El color de KDP y el de IngramSpark va siempre en papel blanco; el crema es solo para la tinta negra. */
+export function soloPapelBlanco(destino: Destino, tinta: Tinta): boolean {
+  return tinta !== 'negro' && destino !== 'imprenta'
 }
 
 /** IngramSpark pide la ultima pagina en blanco («si no, la añaden ellos»). */

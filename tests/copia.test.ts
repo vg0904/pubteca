@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { archivosDeZip, leerCopia, type Copia } from '../src/app/abrir-copia'
+import { archivosDeZip, leerCopia, libroDeCopia, type Copia } from '../src/app/abrir-copia'
 import { NOMBRE_JSON, zipDeCopia } from '../src/app/copia'
 import { exportar } from '../src/app/exportar'
 import {
@@ -171,6 +171,16 @@ describe('la copia de Pubteca se abre SIN perdidas', () => {
     expect(c.proyecto.descargado).toEqual(p.descargado)
     // Y cuando se hizo la copia.
     expect(c.proyecto.ultimaCopia).toBe(Date.parse('2026-10-22T10:00:00Z'))
+  })
+
+  it('el libro que se guarda dice de que copia viene, y no de cual venia el original', () => {
+    const { p, imagenes, bytes } = libroRico()
+    const c = abrir(copiaDe({ ...p, deCopia: 5 }, imagenes, bytes))
+    expect(libroDeCopia(c).deCopia).toBe(Date.parse('2026-10-22T10:00:00Z'))
+    // Una carpeta comprimida a mano no dice cuando se hizo, pero sigue siendo una copia.
+    const archivos = archivosDeZip(copiaDe(p, imagenes, bytes))
+    archivos?.delete(NOMBRE_JSON)
+    expect(libroDeCopia(abrir(archivos ?? new Map())).deCopia).toBeNull()
   })
 
   it('el diseño de la portadilla vuelve por los dos caminos de la copia', () => {

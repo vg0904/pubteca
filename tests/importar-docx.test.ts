@@ -8,12 +8,15 @@ import { strToU8, zipSync } from 'fflate'
 import {
   aplicarCortes,
   cabeceraSugerida,
+  DESCARTABLES,
   finDeCabecera,
   importarDocx,
   propuestaDesdeHtml,
   type CorteSugerido,
   type Propuesta,
 } from '../src/app/importar/docx'
+import { ui as en } from '../src/i18n/en'
+import { ui as es } from '../src/i18n/es'
 import { alinear, parrafosDeDocx } from '../src/app/importar/saltos'
 import { capituloDesdeDialecto, reiniciarIds, resumir } from '../src/app/importar/dialecto'
 import { serializarCapitulo } from '../src/app/serializar'
@@ -269,8 +272,18 @@ describe('lo que Word trae y el EPUB no puede: se informa, no se tira en silenci
     expect(que).toContain('table')
     expect(que).toContain('s')
     for (const d of p.descartado) {
-      expect(d.porque.length).toBeGreaterThan(20)
       expect(d.cuantos).toBeGreaterThan(0)
+    }
+  })
+
+  it('todo lo que se puede descartar tiene su nombre y su motivo, en los dos idiomas', () => {
+    for (const ui of [es, en]) {
+      expect(Object.keys(ui.importar.descartadoPorque).sort()).toEqual([...DESCARTABLES].sort())
+      expect(Object.keys(ui.importar.descartadoQue).sort()).toEqual([...DESCARTABLES].sort())
+    }
+    // Y ninguno se quedo en español, que es como estaban todos.
+    for (const que of DESCARTABLES) {
+      expect((en.importar.descartadoPorque as Record<string, string>)[que], que).not.toBe(es.importar.descartadoPorque[que])
     }
   })
 
@@ -727,7 +740,8 @@ describe('saltos de linea sueltos (Mayus+Intro)', () => {
 
   it('el aviso dice lo que de verdad pasa', async () => {
     const p = await importar('saltos-de-linea')
-    expect(p.descartado.find((d) => d.que === 'br')?.porque).toMatch(/párrafo nuevo/u)
+    expect(p.descartado.map((d) => d.que)).toContain('br')
+    expect(es.importar.descartadoPorque['br']).toMatch(/párrafo nuevo/u)
   })
 
   it('en una cita: un parrafo por estrofa si hay saltos sueltos, un verso por parrafo si no', () => {

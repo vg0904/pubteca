@@ -220,6 +220,36 @@ export function inspeccionarImagen(b: Uint8Array): InfoImagen {
   return { ...base, impostor: detectarImpostor(b) }
 }
 
+/**
+ * Si un JPEG se VE con el ancho y el alto cambiados: la etiqueta de orientacion
+ * de su EXIF (0x0112) vale de 5 a 8, que son los giros de un cuarto de vuelta.
+ * Asi guarda el iPhone una foto vertical, y los lectores la enderezan.
+ *
+ * Va aparte de `InfoImagen` porque sus medidas son las del archivo, como en el
+ * Python, y los mensajes de paridad dependen de ellas. Es Pubteca.
+ */
+export function giradaPorExif(b: Uint8Array): boolean {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return false
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  // Las cabeceras van seguidas; el EXIF, antes de la imagen (0xda).
+  for (let i = 2; i + 4 <= b.length && b[i] === 0xff && b[i + 1] !== 0xda; i += 2 + dv.getUint16(i + 2)) {
+    if (b[i + 1] !== 0xe1) continue
+    const fin = Math.min(i + 2 + dv.getUint16(i + 2), b.length)
+    const tiff = i + 10
+    // «Exif» y dos ceros. El otro APP1 es XMP, que es texto.
+    if (tiff + 8 > fin || dv.getUint32(i + 4) !== 0x45786966) continue
+    const menor = dv.getUint16(tiff) === 0x4949
+    const ifd = tiff + dv.getUint32(tiff + 4, menor)
+    if (ifd + 2 > fin) return false
+    const n = dv.getUint16(ifd, menor)
+    for (let k = 0, e = ifd + 2; k < n && e + 12 <= fin; k++, e += 12) {
+      if (dv.getUint16(e, menor) === 0x0112) return dv.getUint16(e + 8, menor) >= 5
+    }
+    return false
+  }
+  return false
+}
+
 /** `media_type()`: el tipo MIME para el manifiesto del OPF. */
 export function mediaType(tipo: TipoImagen): string {
   return tipo === 'png' ? 'image/png' : 'image/jpeg'

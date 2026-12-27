@@ -5,27 +5,22 @@ import { construir } from '../src/core/construir'
 import { Diagnosticos } from '../src/core/mensajes'
 import { agrupar, cuentas, porTienda, tiendasDe, TIENDAS, type ClaveGrupo } from '../src/app/avisos'
 import { exportar } from '../src/app/exportar'
-import {
-  DATOS_POR_DEFECTO,
-  VERSION_PROYECTO,
-  type Bloque,
-  type Imagen,
-  type Proyecto,
-} from '../src/app/modelo'
+import { DATOS_POR_DEFECTO, VERSION_PROYECTO, type Bloque, type Imagen, type Proyecto, type Capitulo, type Extra } from '../src/app/modelo'
 import {
   bloquea,
   cambioDeIdentidad,
   etiquetaReconocida,
-  imagenesDelLote,
+  nombreDeCapitulo,
+  nombreDeExtra,
   nombresLegibles,
   pendientesDeImagenes,
-  pendientesDeKindle,
   revisar,
   rolesDeImagenes,
 } from '../src/app/revision'
 import { ARREGLABLES_EN_LOTE, ajusteEnLote } from '../src/app/imagen-ajuste'
 import { MAX_PIXELES } from '../src/core/imagen-validacion'
 import { identificador } from '../src/core/identificador'
+import { ui as en } from '../src/i18n/en'
 
 /**
  * Los avisos AGRUPADOS. Treinta ilustraciones de Procreate daban una pared de
@@ -126,6 +121,28 @@ describe('agrupar', () => {
   })
 })
 
+describe('los nombres de las cosas, en el idioma de la interfaz', () => {
+  it('lo que el autor no nombro sale en ingles si la interfaz esta en ingles', () => {
+    const cap: Capitulo = { id: 'c', etiqueta: '', titulo: [], aperturas: [], bloques: [] }
+    expect(nombreDeCapitulo(cap, 2)).toBe('Capítulo sin título (3.º)')
+    expect(nombreDeCapitulo(cap, 2, en.nombres)).toBe('Untitled chapter (no. 3)')
+    const extra: Extra = { id: 'x', donde: 'inicio', tipo: 'dedicatoria', titulo: [], bloques: [], nombreArchivo: 'dedicatoria' }
+    expect(nombreDeExtra(extra)).toBe('Dedicatoria')
+    expect(nombreDeExtra(extra, en.nombres)).toBe('Dedication')
+  })
+
+  it('en la revision y en los nombres de las imagenes tampoco queda español', () => {
+    const { p, imagenes, bytes } = libroIlustrado(2)
+    const sin = { ...p, datos: { ...p.datos, titulo: '' }, capitulos: [...p.capitulos, { id: 'v', etiqueta: '', titulo: [], aperturas: [], bloques: [] }] }
+    const lam = { ...sin, laminas: ['img-0'], portada: { portada: 'img-1' } }
+    // La etiqueta del capitulo la escribio el autor: esa si esta en español.
+    expect(revisar(lam, new Map(), new Map(), en.nombres).map((x) => x.que.replace('Capítulo 1: Uno', '')).join(' | ')).not.toMatch(/[áéíóúñ]|sin título|libro/iu)
+    const nombres = nombresLegibles(lam, imagenes, exportar(lam, imagenes, bytes).nombres, en.nombres)
+    expect([...nombres.values()].map((x) => x.replace('Capítulo 1: Uno', '')).join(' | ')).not.toMatch(/[áéíóúñ]|portada|lámina/iu)
+    expect([...nombres.values()].join()).toContain('illustration 1')
+  })
+})
+
 describe('revision antes de generar', () => {
   const base = (): Proyecto => libroIlustrado(0).p
 
@@ -168,7 +185,7 @@ describe('revision antes de generar', () => {
   })
 
   it('etiquetaReconocida: el motor solo separa las etiquetas que conoce', () => {
-    for (const e of ['', 'Capítulo 3', 'CAPÍTULO UNO', 'Cap. 7', 'Prólogo', 'Epílogo', 'Interludio']) {
+    for (const e of ['', 'Capítulo 3', 'CAPÍTULO UNO', 'Cap. 7', 'Prólogo', 'Epílogo', 'Interludio', 'Chapter 3', 'Prologue', 'Epilogue', 'Interlude']) {
       expect(etiquetaReconocida(e)).toBe(true)
     }
     for (const e of ['Parte uno', 'Libro I', '3']) expect(etiquetaReconocida(e)).toBe(false)
@@ -285,11 +302,12 @@ describe('lo que les queda a las imagenes antes de descargar', () => {
     expect(r.find((x) => x.clave === 'p3')?.imagenes).toEqual(['img-1', 'img-3'])
   })
 
-  it('cada renglon sabe a que tiendas les importa', () => {
-    const { p, imagenes } = conBanderas([{ alfa: true }, { p3: true }])
-    const r = pendientesDeImagenes(p, imagenes)
-    expect(r.find((x) => x.clave === 'transparencia')?.tiendas).toEqual(['kindle'])
-    expect(r.find((x) => x.clave === 'p3')?.tiendas).toEqual(['apple', 'kindle'])
+  it('la que ya tiene su ajuste de Kindle no se queja de Kindle, pero si de Apple Books', () => {
+    const { p, imagenes } = conBanderas([{ alfa: true }, { alfa: true }, { p3: true }])
+    const propio = { calidad: 80, grises: false, ladoLargo: 0 }
+    const r = pendientesDeImagenes({ ...p, kindlePorImagen: { 'img-0': propio, 'img-2': propio } }, imagenes)
+    expect(r.find((x) => x.clave === 'transparencia')?.imagenes).toEqual(['img-1'])
+    expect(r.find((x) => x.clave === 'p3')?.imagenes).toEqual(['img-2'])
   })
 
   it('sin imagenes no hay nada que recordar: la seccion no sale', () => {
@@ -309,30 +327,6 @@ describe('lo que les queda a las imagenes antes de descargar', () => {
     expect(ARREGLABLES_EN_LOTE).not.toContain('horizontal')
     // Ni aplana la transparencia: el fondo de un dibujo no tiene por que ser blanco.
     expect(ARREGLABLES_EN_LOTE).not.toContain('transparencia')
-  })
-
-  it('lo que solo le pasa a Kindle es lo que contesta la casilla de comprimir', () => {
-    const { p, imagenes } = conBanderas([{ alfa: true, bytes: 3_000_000 }, { p3: true }])
-    const soloKindle = pendientesDeKindle(pendientesDeImagenes(p, imagenes))
-    // La transparencia (el JPEG no la guarda) y el peso (la tarifa es por MB).
-    expect(soloKindle.map((x) => x.clave).sort()).toEqual(['peso', 'transparencia'])
-    // El P3 NO: comprimir para Kindle no arregla el color del EPUB de Apple.
-    expect(soloKindle.map((x) => x.clave)).not.toContain('p3')
-  })
-
-  it('el lote solo lista las imagenes que de verdad va a tocar, sin repetir', () => {
-    // La 1 y la 3 estan en P3 Y pesan de mas: dos renglones, una sola imagen
-    // cada una en la lista del lote. La 0 solo tiene transparencia, que el
-    // lote no toca.
-    const { p, imagenes } = conBanderas([
-      { alfa: true },
-      { p3: true, bytes: 3_000_000 },
-      { alfa: true },
-      { p3: true, bytes: 3_000_000 },
-    ])
-    const r = pendientesDeImagenes(p, imagenes)
-    expect(r.filter((x) => x.enLote).map((x) => x.clave).sort()).toEqual(['p3', 'peso'])
-    expect(imagenesDelLote(r)).toEqual(['img-1', 'img-3'])
   })
 
   it('el ajuste del lote no recorta y baja del tope de Apple Books', () => {

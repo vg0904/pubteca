@@ -295,6 +295,17 @@ export const DE_COMPORTAMIENTO = [
     donde: 'src/core/parser.ts, secuencia.ts, medios.ts, libro.ts, opf.ts, nav.ts, css.ts',
   },
   {
+    nombre: 'Cabeceras de capitulo en ingles',
+    motivo:
+      'RE_TITULO solo conocia «Capitulo», «Prologo», «Epilogo» e «Interludio». La app se puede ' +
+      'usar en ingles y el libro puede estar en ingles, y entonces «Chapter 3: The Lighthouse» ' +
+      'salia entero como titulo, sin su etiqueta encima; al importar un manuscrito en ingles no se ' +
+      'proponia ni un capitulo, y la interfaz avisaba de que «Chapter 3» no era una etiqueta. Se ' +
+      'añaden las cuatro palabras en ingles, con la misma forma. Un libro en español sale byte a ' +
+      'byte igual: ningun caso del oraculo ni ningun golden cambia. Los casos, en CABECERAS_EN_INGLES.',
+    donde: 'src/core/parser.ts (RE_TITULO), que usan libro.ts, impreso/contenido.ts y la app',
+  },
+  {
     nombre: 'n_ilus muerto',
     motivo:
       'seccion_con_titulo declaraba un n_ilus que solo contaba las ilustraciones del cuerpo, ' +
@@ -303,3 +314,13 @@ export const DE_COMPORTAMIENTO = [
     donde: 'src/core/libro.ts',
   },
 ] as const
+
+/** Lo que RE_TITULO separa y el Python no: [linea, etiqueta, titulo o null si no lo trae]. */
+export const CABECERAS_EN_INGLES: readonly (readonly [string, string, string | null])[] = [
+  ['Chapter 3: The Lighthouse', 'Chapter 3', 'The Lighthouse'],
+  ['CHAPTER ONE', 'CHAPTER ONE', null],
+  ['Chapter XII — Salt', 'Chapter XII', 'Salt'],
+  ['Prologue', 'Prologue', null],
+  ['Epilogue. Home', 'Epilogue', 'Home'],
+  ['Interlude: rain', 'Interlude', 'rain'],
+]

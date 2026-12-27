@@ -1,7 +1,7 @@
 /**
  * El idioma de la INTERFAZ.
  *
- * No es el idioma del libro, que se elige en «Descargar EPUB» y decide el
+ * No es el idioma del libro, que se elige en «Datos del libro» y decide el
  * `lang` del EPUB y sus textos internos. Aqui solo se cambia en que idioma
  * habla Pubteca, y se recuerda en este navegador.
  *

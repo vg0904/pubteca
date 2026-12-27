@@ -12,8 +12,9 @@
  */
 import { archivo, type Archivo } from '../core/proyecto'
 import { esHueco, type Segmento } from '../core/zip'
-import { entregaKindle, paraKindle, type Codificador } from './entrega'
+import { conAjustePropio, entregaKindle, paraKindle, type Codificador } from './entrega'
 import { exportar, type Exportado } from './exportar'
+import { HiloRoto, pedirAlHilo } from './hilo'
 import { ajustarImagen } from './imagen-canvas'
 import { idsDeImagenes, type Imagen, type Proyecto } from './modelo'
 import type { LibroGenerado, PedidoMotor, RespuestaMotor } from './motor'
@@ -99,31 +100,18 @@ async function aqui(pedido: PedidoMotor): Promise<RespuestaMotor> {
  * los mismos bytes, y las fuentes se reutilizan entre generaciones. Lo que
  * vuelve (los EPUB) si llega transferido.
  */
-export function enSuHilo(pedido: PedidoMotor): Promise<RespuestaMotor> {
+export async function enSuHilo(pedido: PedidoMotor): Promise<RespuestaMotor> {
   const w = hiloDelMotor()
   if (!w) return aqui(pedido)
-  return new Promise((resolver, rechazar) => {
-    const limpiar = (): void => {
-      w.removeEventListener('message', alResponder)
-      w.removeEventListener('error', alFallar)
-    }
-    const alResponder = (e: MessageEvent<{ ok: true; respuesta: RespuestaMotor } | { ok: false; error: string }>): void => {
-      limpiar()
-      if (e.data.ok) resolver(e.data.respuesta)
-      else rechazar(new Error(e.data.error))
-    }
-    const alFallar = (e: ErrorEvent): void => {
-      limpiar()
-      e.preventDefault()
-      // El hilo no se pudo usar: no se vuelve a intentar, y esta vez se corre aqui.
-      w.terminate()
-      hilo = null
-      aqui(pedido).then(resolver, rechazar)
-    }
-    w.addEventListener('message', alResponder)
-    w.addEventListener('error', alFallar)
-    w.postMessage(pedido)
-  })
+  try {
+    return await pedirAlHilo<PedidoMotor, RespuestaMotor>(w, pedido)
+  } catch (e) {
+    if (!(e instanceof HiloRoto)) throw e
+    // El hilo no se pudo usar: no se vuelve a intentar, y esta vez se corre aqui.
+    w.terminate()
+    hilo = null
+    return aqui(pedido)
+  }
 }
 
 /**
@@ -140,12 +128,12 @@ export const conLienzo: Codificador = async (origen, _imagen, ajuste) => {
 /**
  * Genera los dos EPUB.
  *
- * Si el autor no pidio comprimir para Kindle, el motor corre UNA vez y saca los
- * dos libros del mismo proyecto, como siempre. Si lo pidio, corre dos veces: la
- * primera con las imagenes originales (de ahi sale el EPUB de Apple Books, y
- * tambien la revision y el reporte, que tienen que hablar de las imagenes que
- * el autor subio, no de las copias comprimidas) y la segunda con las imagenes
- * de Kindle, de la que solo se queda su EPUB.
+ * Si el autor no pidio comprimir para Kindle (ni todas ni ninguna suelta), el
+ * motor corre UNA vez y saca los dos libros del mismo proyecto, como siempre. Si
+ * lo pidio, corre dos veces: la primera con las imagenes originales (de ahi sale
+ * el EPUB de Apple Books, y tambien la revision y el reporte, que tienen que
+ * hablar de las imagenes que el autor subio, no de las copias comprimidas) y la
+ * segunda con las imagenes de Kindle, de la que solo se queda su EPUB.
  *
  * De la segunda vuelta si se recogen los ERRORES que no estuvieran ya en la
  * primera: son los que dicen que el paquete de Kindle ha salido roto, y eso hay
@@ -179,8 +167,11 @@ export async function generarLibros(
   const exportado = exportar(p, imagenes, bytes, fuentes, repo.medios())
   const motor = await enSuHilo({ proyecto: exportado.proyecto, ahora: ahora.getTime() })
 
+  // Con el general apagado, una imagen puede llevar su propio ajuste para Kindle
+  // (cuadro «Ajustar»). Antes se salia aqui sin mirarlo: la tarjeta de esa imagen
+  // daba el aviso por resuelto y el EPUB llevaba el original.
   const k = entregaKindle(p)
-  if (!k.comprimir || motor.bloqueado !== null) {
+  if ((!k.comprimir && conAjustePropio(p).length === 0) || motor.bloqueado !== null) {
     return { exportado, motor, sinFuentes: fuentes.length === 0, kindle: null, portadaConTexto }
   }
 
@@ -248,6 +239,21 @@ export function blobDeSegmentos(
     return b
   })
   return new Blob(partes, { type: tipo })
+}
+
+/** La portada en JPG que se sube a KDP aparte del EPUB, con su URL para enseñarla. */
+export interface PortadaParaKindle {
+  readonly blob: Blob
+  readonly url: string
+  readonly ancho: number
+  readonly alto: number
+}
+
+/** La misma que se descarga desde «Cubierta»: con su texto, por el corte y a 2560 px de alto. */
+export async function portadaParaKindle(p: Proyecto, imagenes: ReadonlyMap<string, Imagen>, repo: Repositorio, componer: PortadaConTexto = portadaDelLienzo): Promise<PortadaParaKindle> {
+  const { imagen, bytes } = await componer(p, imagenes, repo)
+  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })
+  return { blob, url: URL.createObjectURL(blob), ancho: imagen.ancho, alto: imagen.alto }
 }
 
 /** El EPUB listo para descargar. */
